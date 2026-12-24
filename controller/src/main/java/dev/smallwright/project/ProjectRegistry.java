@@ -69,7 +69,7 @@ public final class ProjectRegistry {
                 syncDirectory(root);
             }
             if (!Files.exists(metadata, LinkOption.NOFOLLOW_LINKS)) {
-                writeMetadata(directory, LEGACY_ID, "Counter alpha");
+                writeMetadata(directory, LEGACY_ID, "My first app");
             }
             return readProject(directory, LEGACY_ID);
         }

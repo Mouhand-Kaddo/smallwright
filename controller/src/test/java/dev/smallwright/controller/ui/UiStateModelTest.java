@@ -25,9 +25,8 @@ public final class UiStateModelTest {
     }
 
     @Test
-    public void theThinkingLevelStartsLowAndClosed() {
+    public void theThinkingLevelStartsLow() {
         UiState ui = new UiState();
         assertEquals(ReasoningLevel.LOW, ui.getReasoning());
-        assertEquals(false, ui.getReasoningOpen());
     }
 }

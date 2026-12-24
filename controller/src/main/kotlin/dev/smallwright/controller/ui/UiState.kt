@@ -191,6 +191,29 @@ object StepLog {
     }
 }
 
+/** What the apps list says about one app. */
+data class AppRow(
+    val id: String,
+    val name: String,
+    /** The title of the chat the app opens on, empty when it has none yet. */
+    val chat: String,
+    val state: AppRowState,
+    /** When its files or chats last changed, in epoch milliseconds. */
+    val changedAt: Long,
+    /** The icon of the installed app, or null for the letter of its name. */
+    val icon: Bitmap? = null,
+)
+
+enum class AppRowState {
+    WORKING,
+    /** The newest version is built and not installed. */
+    INSTALL,
+    /** The newest version is installed. */
+    INSTALLED,
+    /** No build of the newest version. */
+    IDLE,
+}
+
 /** A skill in Settings: one found at a link, ticked to add, or one added, turned on. */
 data class SkillRow(
     val name: String,
@@ -238,7 +261,7 @@ enum class ModelListState {
 class UiState {
     val status = TextBox("Smallwright\nConnecting to isolated compiler worker...")
     val source = TextBox(hint = "The app's main source file")
-    val modelRequest = TextBox(hint = "Message the builder")
+    val modelRequest = TextBox(hint = "Message")
     val providerKey = TextBox(hint = "sk-or-...")
     val signInCode = TextBox(hint = "Code from OpenRouter")
     val serverBase = TextBox(hint = "https://api.example.com/v1")
@@ -257,6 +280,7 @@ class UiState {
     val generate = Control(Labels.GENERATE)
     val install = Control(Labels.INSTALL)
     val acceptTest = Control(Labels.ACCEPT)
+    val openApp = Control(Labels.OPEN_APP)
     val build = Control(Labels.BUILD_SOURCE)
     val undo = Control(Labels.UNDO)
     val previewContext = Control(Labels.PREVIEW_CONTEXT)
@@ -316,9 +340,14 @@ class UiState {
     var skills by mutableStateOf(listOf<SkillRow>())
     var skillsMessage by mutableStateOf("")
     var skillsDamaged by mutableStateOf(false)
-    var menuOpen by mutableStateOf(false)
-    /** True while the open menu slides shut; taps on it then do nothing. */
-    var menuClosing by mutableStateOf(false)
+    /** True while the screen shows the list of apps; false in one app's chat. */
+    var appsOpen by mutableStateOf(false)
+    /** What the list says about each app, in the order of [projectPicker]; empty until read. */
+    var apps by mutableStateOf(listOf<AppRow>())
+    /** Reads [apps] again. */
+    var onReadApps: Runnable = Runnable {}
+    /** True while the chats of the open app are listed under its title. */
+    var chatsOpen by mutableStateOf(false)
     /** Sends the answers to an open question round as the next message. */
     var sendAnswers: (String) -> Unit = {}
     /** True from picking another project until its chats are loaded. */
@@ -348,7 +377,6 @@ class UiState {
     var onLoadServerModels: Runnable = Runnable {}
     var onPickModel: Consumer<ModelChoice> = Consumer {}
     var reasoning by mutableStateOf(ReasoningLevel.DEFAULT)
-    var reasoningOpen by mutableStateOf(false)
     var onPickReasoning: Consumer<ReasoningLevel> = Consumer {}
     var onFinishOnboarding: Runnable = Runnable {}
     var onGetPlatform: Runnable = Runnable {}

@@ -90,16 +90,18 @@ public final class RoundAnswersTest {
     }
 
     @Test
-    public void sendLooksLikeTheNextStepWhileARoundWaitsOnlyWhenThereAreWordsToSend() {
+    public void sendLooksLikeTheNextStepOnlyWhenThereAreWordsToSend() {
         UiState ui = new UiState();
         Turn person = new Turn("user", 0, "Make a tracker");
         ui.setTranscript(List.of(person, new Turn("question", 0, "{}")));
-        assertFalse(ChatKt.sendIsNext(ui));
+        assertFalse(ChatKt.typing(ui));
         ui.getModelRequest().setText("Make it blue");
-        assertTrue(ChatKt.sendIsNext(ui));
+        assertTrue(ChatKt.typing(ui));
         ui.getModelRequest().setText("");
         ui.setTranscript(List.of(person, new Turn("assistant", 0, "Here it is.")));
-        assertTrue(ChatKt.sendIsNext(ui));
+        assertFalse(ChatKt.typing(ui));
+        ui.getModelRequest().setText("  \n");
+        assertFalse(ChatKt.typing(ui));
     }
 
     @Test

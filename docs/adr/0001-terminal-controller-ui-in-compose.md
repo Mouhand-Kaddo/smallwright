@@ -225,3 +225,35 @@ project tools and the model row in the menu confusing.
   build says "Your app is ready." once, in the chat, above the Install button;
   the status line stays empty. The line under the primary action ("Installed.
   Try it, ...") is gone; a failed install check goes to the status line.
+
+## Update, 2026-12-24: an apps list and a quieter chat
+
+The user disliked the sidebar and the chat and asked for something more
+minimal, inspired by the T3 Code mobile app, in this app's own theme with hints
+of a terminal. They approved a drawing of it. Where this differs from the text
+above, this is the decision.
+
+- Apps list. The sidebar is gone. The app opens on a list of every project with
+  its latest chat and one state word. Back from a chat returns to it. A tap on
+  the project name over the chat lists its chats; the three dots open its
+  tools, which now hold the model and deletion too. How it works is in
+  Settings.
+- Type. Two families. Cascadia Mono for names, buttons, build lines and the
+  prompt; Archivo (SIL OFL 1.1) for sentences, which people read more of than
+  they read labels.
+- Colour. The same navy and four meanings, with `raised` `#343B58` for a picked
+  or pressed surface and `bright` `#DFE5FF` for titles.
+- Chat. The builder's replies are plain text without a bubble or a name. The
+  steps of a run fold to one line that a tap opens. The prompt is one line with
+  a blue `>` and a block cursor. The next step is one filled button, with Open
+  or Undo beside it.
+- Building shows moving blocks without a count, because the worker reports no
+  stages.
+- Status. A message that only says a project is opening or ready shows in the
+  project tools and not over the chat. Every other harness message still shows
+  word for word.
+- Failures. The reason and its one button stand over the prompt, where the next
+  tap is; a build worker from another copy also shows them on the apps list.
+- Icons. Back, tools, settings, send, stop and add are drawn icons with spoken
+  labels. This replaces "there are no icons" in principle 4; state is still
+  words and a coloured dot.

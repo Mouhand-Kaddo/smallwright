@@ -22,6 +22,7 @@ import dev.smallwright.agent.ModelCatalog;
 import dev.smallwright.agent.ModelChoice;
 import dev.smallwright.agent.ModelProvider;
 import dev.smallwright.agent.OpenRouterSignIn;
+import dev.smallwright.controller.ui.AppRow;
 import dev.smallwright.controller.ui.Control;
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.controller.ui.Labels;
@@ -82,7 +83,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private ProjectSourceStore sourceStore;
     private ProjectRegistry projects;
     private ProjectIdentity activeProject;
+    static final String CHAT_SELECTION = "chat-selection";
+    private static final String APPS_OPEN = "apps-open";
     private final UiState ui = new UiState();
+    private int appsSequence;
     private Picker projectPicker;
     private Control newProject;
     private final List<ProjectIdentity> projectList = new ArrayList<>();
@@ -305,11 +309,20 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         acceptTest = ui.getAcceptTest();
         acceptTest.setOnClickListener(() -> confirmTestAcceptance());
         runs.attach(screen, () -> worker);
+        boolean sentToChat = false;
         if (OpenProjectActivity.fromBuilder(getIntent())) {
-            openNoticeChat(getIntent());
-            openCrashProject(getIntent());
+            sentToChat = openNoticeChat(getIntent()) != null;
+            sentToChat |= openCrashProject(getIntent()) != null;
         }
         setUpModelAndOnboarding();
+        // Someone new starts in an empty chat, where they can say what to build.
+        ui.setAppsOpen(
+                !sentToChat
+                        && (state == null
+                                ? ui.getOnboardingDone()
+                                : state.getBoolean(APPS_OPEN, false)));
+        ui.setOnReadApps(this::readApps);
+        ui.getOpenApp().setOnClickListener(this::openInstalledApp);
         dev.smallwright.controller.ui.ControllerHost.show(this, ui);
         build.setOnClickListener(() -> startBuild());
         undo.setOnClickListener(() -> confirmUndo());
@@ -534,7 +547,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         String keep =
                 restorable(project)
                         ? "If you have a backup of this project, restore it instead to keep the old copy."
-                        : "To keep the old copy, start a new project instead.";
+                        : "To keep the old copy, start a new app instead.";
         new AlertDialog.Builder(this)
                 .setTitle("Replace the old copy?")
                 .setMessage(
@@ -875,6 +888,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             return;
         }
         ui.setToolsOpen(false);
+        ui.setAppsOpen(true);
         bindProject(next, doomed);
     }
 
@@ -911,7 +925,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         title.setHint("Project name");
         title.setSingleLine(true);
         new AlertDialog.Builder(this)
-                .setTitle("New project")
+                .setTitle(Labels.NEW_PROJECT)
                 .setView(title)
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(
@@ -920,7 +934,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             try {
                                 if (!canLeaveProject(origin))
                                     throw new IllegalStateException(
-                                            "Project changed; open New project again");
+                                            "Project changed; open New app again");
                                 String requestedTitle = title.getText().toString().trim();
                                 createAndSelectProject(requestedTitle, origin);
                             } catch (Exception failure) {
@@ -932,14 +946,53 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void createAndSelectProject(String title, ProjectIdentity origin) {
         if (!canLeaveProject(origin)) {
-            setStatus("Project changed before creation. Open New project again.");
+            setStatus("Project changed before creation. Open New app again.");
             return;
         }
         try {
             ProjectIdentity created = projects.create(title);
+            ui.setAppsOpen(false);
             switchProject(created, origin);
         } catch (Exception failure) {
             setStatus("Could not create project: " + failure.getMessage());
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        state.putBoolean(APPS_OPEN, ui.getAppsOpen());
+    }
+
+    /** Reads what the list of apps says; a later read replaces one still going on. */
+    private void readApps() {
+        int sequence = ++appsSequence;
+        List<ProjectIdentity> listed = List.copyOf(projectList);
+        ProjectIdentity running = runs.runningProject();
+        String runningId = running == null ? null : running.id();
+        try {
+            RECOVERY_TASKS.execute(
+                    () -> {
+                        List<AppRow> rows = AppsList.read(this, listed, chatStore, runningId);
+                        runOnUiThread(
+                                () -> {
+                                    if (!destroyed && sequence == appsSequence) ui.setApps(rows);
+                                });
+                    });
+        } catch (RuntimeException rejected) {
+            Log.w("SmallwrightApps", "Could not read the list of apps", rejected);
+        }
+    }
+
+    /** Opens the installed app as its icon would. */
+    private void openInstalledApp() {
+        if (activeProject == null || destroyed) return;
+        Intent launch = getPackageManager().getLaunchIntentForPackage(activeProject.packageName());
+        try {
+            if (launch == null) throw new android.content.ActivityNotFoundException();
+            startActivity(launch);
+        } catch (RuntimeException unavailable) {
+            setStatus("Could not open the app. Open it from your phone's home screen.");
         }
     }
 
@@ -967,6 +1020,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         super.onNewIntent(intent);
         if (!OpenProjectActivity.fromBuilder(intent)) return;
         String crashed = openCrashProject(intent);
+        if (crashed != null) ui.setAppsOpen(false);
         if (crashed != null && activeProject != null) {
             if (crashed.equals(activeProject.id())) showCrashDraft();
             else
@@ -978,6 +1032,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             return;
         }
         String projectId = openNoticeChat(intent);
+        if (projectId != null) ui.setAppsOpen(false);
         if (projectId == null || activeProject == null) return;
         if (!projectId.equals(activeProject.id())) {
             try {
@@ -1037,7 +1092,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             return null;
         }
         boolean saved =
-                getSharedPreferences("chat-selection", MODE_PRIVATE)
+                getSharedPreferences(CHAT_SELECTION, MODE_PRIVATE)
                         .edit()
                         .putString(projectId, chatId)
                         .commit();
@@ -1157,6 +1212,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         refreshNotificationsAllowed();
         connectWorker();
         if (testHandoff != null && !isBusy()) checkTestHandoff(false);
+        if (ui.getAppsOpen()) readApps();
     }
 
     private void checkTestHandoff(boolean accept) {
@@ -1632,6 +1688,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 idle
                         && signedArtifact != null
                         && testState == AppTestStatus.State.INSTALLED_UNTESTED);
+        ui.getOpenApp()
+                .setEnabled(
+                        idle
+                                && signedArtifact != null
+                                && (testState == AppTestStatus.State.INSTALLED_UNTESTED
+                                        || testState == AppTestStatus.State.USER_ACCEPTED));
         exportApk.setEnabled(idle && signedArtifact != null);
         exportSource.setEnabled(idle);
         deleteProject.setEnabled(
@@ -1759,7 +1821,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         for (ChatStore.Chat chat : chats) titles.add(chat.title);
         chatPicker.setItems(titles);
         String savedId =
-                getSharedPreferences("chat-selection", MODE_PRIVATE)
+                getSharedPreferences(CHAT_SELECTION, MODE_PRIVATE)
                         .getString(activeProject.id(), null);
         int selectedIndex = 0;
         for (int i = 0; i < chats.size(); i++) {
@@ -1796,7 +1858,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void saveSelectedChat() {
         if (selectedChat != null
-                && !getSharedPreferences("chat-selection", MODE_PRIVATE)
+                && !getSharedPreferences(CHAT_SELECTION, MODE_PRIVATE)
                         .edit()
                         .putString(activeProject.id(), selectedChat.id)
                         .commit()) {
@@ -2315,13 +2377,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         if (done && ui.getOnboarding() == null) askForNotificationsOnce();
         ui.setOnPickModel(
                 model -> {
-                    ui.setReasoningOpen(false);
                     if (modelChoices.save(model)) ui.setModel(model);
                     else setStatus("Could not save the model choice. The previous model stays.");
                 });
         ui.setOnPickReasoning(
                 level -> {
-                    ui.setReasoningOpen(false);
                     if (modelChoices.saveReasoning(level)) ui.setReasoning(level);
                     else setStatus("Could not save the thinking level. The previous one stays.");
                 });

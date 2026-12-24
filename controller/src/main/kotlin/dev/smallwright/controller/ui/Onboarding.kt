@@ -22,8 +22,10 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 private val HOW_IT_WORKS =
@@ -50,9 +52,9 @@ internal fun Onboarding(ui: UiState, step: OnboardingStep) {
             .imePadding(),
     ) {
         BasicText(
-            "step " + (step.ordinal + 1) + " of " + OnboardingStep.entries.size,
+            "Step " + (step.ordinal + 1) + " of " + OnboardingStep.entries.size,
             Modifier.padding(horizontal = 24.dp).padding(top = 20.dp),
-            style = Type.small.copy(color = Ink.dim),
+            style = Type.code.copy(color = Ink.dim),
         )
         when (step) {
             OnboardingStep.WELCOME -> Welcome(ui)
@@ -71,7 +73,7 @@ private fun ColumnScope.Welcome(ui: UiState) {
         Spacer(Modifier.padding(top = 48.dp))
         BasicText(
             "Describe an app.\nYour phone builds it.",
-            style = Type.display.copy(color = Ink.text),
+            style = Type.display.copy(color = Ink.bright),
         )
         Spacer(Modifier.padding(top = 32.dp))
         TypedLines(HOW_IT_WORKS)
@@ -103,8 +105,8 @@ private fun TypedLines(lines: List<String>) {
         val shown = line.take(left.coerceAtLeast(0))
         left -= line.length
         Row(Modifier.padding(bottom = 10.dp)) {
-            BasicText("> ", style = Type.body.copy(color = Ink.prompt))
-            BasicText(shown, style = Type.body.copy(color = Ink.text))
+            BasicText("> ", style = Type.line.copy(color = Ink.prompt))
+            BasicText(shown, style = Type.line.copy(color = Ink.text))
         }
     }
 }
@@ -115,7 +117,10 @@ private fun ColumnScope.ConnectKey(ui: UiState) {
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.padding(top = 32.dp))
-        BasicText("Connect OpenRouter", style = Type.title.copy(color = Ink.text))
+        BasicText(
+            "Connect OpenRouter",
+            style = Type.title.copy(color = Ink.bright, fontSize = 20.sp, lineHeight = 28.sp),
+        )
         BasicText(
             "OpenRouter gives this app access to AI models. You pay OpenRouter for what you " +
                 "use. Sign in to make a key for this app, or paste a key you have; it is stored " +
@@ -139,7 +144,7 @@ private fun ColumnScope.ConnectKey(ui: UiState) {
             )
             TerminalButton(
                 ui.saveProviderKey,
-                tone = Ink.prompt,
+                tone = Ink.bright,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
         }
@@ -151,7 +156,10 @@ private fun ColumnScope.ConnectKey(ui: UiState) {
             )
         }
     }
-    Primary(if (ui.hasKey) "Continue" else "Skip for now") {
+    Primary(
+        if (ui.hasKey) "Continue" else "Skip for now",
+        tone = if (ui.hasKey) Ink.prompt else Ink.text,
+    ) {
         ui.providerKey.clear()
         ui.signInCode.clear()
         ui.keyResult = ""
@@ -163,9 +171,12 @@ private fun ColumnScope.ConnectKey(ui: UiState) {
 private fun ColumnScope.PickModel(ui: UiState) {
     Column(Modifier.padding(horizontal = 24.dp)) {
         Spacer(Modifier.padding(top = 32.dp))
-        BasicText("Pick a model", style = Type.title.copy(color = Ink.text))
         BasicText(
-            "This model writes your apps. You can change it later from the bottom of the screen.",
+            "Pick a model",
+            style = Type.title.copy(color = Ink.bright, fontSize = 20.sp, lineHeight = 28.sp),
+        )
+        BasicText(
+            "This model writes your apps. You can change it later from an app's Project tools.",
             Modifier.padding(top = 12.dp),
             style = Type.body.copy(color = Ink.dim),
         )
@@ -189,7 +200,10 @@ private fun ColumnScope.GetPlatformFiles(ui: UiState) {
         Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
     ) {
         Spacer(Modifier.padding(top = 32.dp))
-        BasicText("Get Android's developer files", style = Type.title.copy(color = Ink.text))
+        BasicText(
+            "Get Android's developer files",
+            style = Type.title.copy(color = Ink.bright, fontSize = 20.sp, lineHeight = 28.sp),
+        )
         BasicText(
             "To build real apps, this phone needs Android's developer files from Google. It is " +
                 "one 66 MB download, straight from Google, kept only on this phone and never " +
@@ -201,7 +215,7 @@ private fun ColumnScope.GetPlatformFiles(ui: UiState) {
         BasicText(
             "Google's Android SDK License Agreement",
             Modifier.padding(top = 28.dp),
-            style = Type.action.copy(color = Ink.text),
+            style = Type.strong.copy(color = Ink.bright),
         )
         BasicText(
             terms,
@@ -234,11 +248,11 @@ private fun PlatformProgress(ui: UiState) {
             BasicText(
                 DownloadProgress.bar(ui.platformBytes, ui.platformTotal),
                 Modifier.padding(top = 20.dp),
-                style = Type.body.copy(color = Ink.waiting),
+                style = Type.code.copy(color = Ink.waiting),
             )
             BasicText(
                 DownloadProgress.sizes(ui.platformBytes, ui.platformTotal),
-                style = Type.small.copy(color = Ink.dim),
+                style = Type.code.copy(color = Ink.dim),
             )
         }
         PlatformState.FAILED ->
@@ -265,7 +279,7 @@ private fun PrimaryWithNotNow(ui: UiState, label: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Primary(label, modifier = Modifier.weight(1f)) { ui.onGetPlatform.run() }
-        TerminalButton(notNow, tone = Ink.dim, modifier = Modifier.padding(start = 12.dp))
+        TerminalButton(notNow, tone = Ink.text, modifier = Modifier.padding(start = 12.dp))
     }
 }
 
@@ -273,6 +287,7 @@ private fun PrimaryWithNotNow(ui: UiState, label: String) {
 private fun Primary(
     label: String,
     enabled: Boolean = true,
+    tone: Color = Ink.prompt,
     modifier: Modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
     onClick: () -> Unit,
 ) {
@@ -282,7 +297,7 @@ private fun Primary(
     control.onClick = Runnable(onClick)
     TerminalButton(
         control,
-        tone = Ink.prompt,
+        tone = tone,
         modifier = modifier,
     )
 }

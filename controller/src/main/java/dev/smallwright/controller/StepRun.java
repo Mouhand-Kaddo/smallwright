@@ -1,4 +1,5 @@
 package dev.smallwright.controller;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.smallwright.agent.ImageClient;
@@ -32,8 +33,8 @@ import java.util.function.BooleanSupplier;
 final class StepRun {
     static final String PLATFORM_NEEDED =
             "Building needs the Android platform files from Google, and they are not on this phone"
-                    + " yet. They are one 66 MB download. Tap \"Get Android platform files\" below"
-                    + " (or find it in the menu), then send a message to build. The changes so far"
+                    + " yet. They are one 66 MB download. Tap \"Get Android platform files\" at"
+                    + " the top of this chat or on your list of apps, then send a message to build. The changes so far"
                     + " are saved.";
 
     static final String ASK_FAILED = "Could not ask the questions";

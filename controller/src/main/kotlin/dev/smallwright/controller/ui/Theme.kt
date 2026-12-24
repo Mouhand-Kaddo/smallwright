@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.HoverInteraction
 import androidx.compose.foundation.interaction.Interaction
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
@@ -28,17 +29,30 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.smallwright.controller.R
 import kotlinx.coroutines.launch
 
-/** The terminal palette. Every hue carries one meaning; nothing is decorative. */
+/**
+ * The terminal palette. Every hue carries one meaning; only the letters that stand in for an app's
+ * icon use hues freely, to tell apps apart.
+ */
 object Ink {
     val background = Color(0xFF1A1B26)
     val panel = Color(0xFF24283B)
+
+    /** A picked row or an idle key, one step above [panel]. */
+    val raised = Color(0xFF343B58)
     val rule = Color(0xFF636C99)
     val text = Color(0xFFC0CAF5)
+
+    /** Names and headings. */
+    val bright = Color(0xFFDFE5FF)
     val dim = Color(0xFF8A93BE)
+
+    /** Words and marks of something that cannot be used now. */
+    val off = Color(0x808A93BE)
     val prompt = Color(0xFF7AA2F7)
     val done = Color(0xFF9ECE6A)
     val waiting = Color(0xFFE0AF68)
@@ -46,27 +60,62 @@ object Ink {
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun mono(weight: FontWeight) =
+private fun variable(font: Int, weight: FontWeight) =
     Font(
-        resId = R.font.cascadia_mono,
+        resId = font,
         weight = weight,
         variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
     )
 
-val Mono = FontFamily(mono(FontWeight.Normal), mono(FontWeight.SemiBold), mono(FontWeight.Bold))
+/** The terminal's own words: app names, titles, buttons, states, build lines and the prompt. */
+val Mono =
+    FontFamily(
+        variable(R.font.cascadia_mono, FontWeight.Normal),
+        variable(R.font.cascadia_mono, FontWeight.SemiBold),
+        variable(R.font.cascadia_mono, FontWeight.Bold),
+    )
+
+/** Whole sentences, which are easier to read in a proportional face. */
+val Sans =
+    FontFamily(
+        variable(R.font.archivo, FontWeight.Normal),
+        variable(R.font.archivo, FontWeight.SemiBold),
+        variable(R.font.archivo, FontWeight.Bold),
+    )
 
 /**
- * One monospace family at five sizes; line height about 1.5 for reading, 1.2 for display. Each
- * paragraph takes its direction from its first letters, so English reads left to right and Arabic
- * right to left whichever way the phone lays out the screen.
+ * Two families: [Sans] for sentences, [Mono] for everything the terminal says. Each paragraph takes
+ * its direction from its first letters, so English reads left to right and Arabic right to left
+ * whichever way the phone lays out the screen.
  */
 object Type {
     private val mono = TextStyle(fontFamily = Mono, textDirection = TextDirection.Content)
-    val small = mono.copy(fontSize = 11.sp, lineHeight = 16.sp)
-    val body = mono.copy(fontSize = 13.sp, lineHeight = 20.sp)
-    val action = mono.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-    val title = mono.copy(fontSize = 18.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
-    val display = mono.copy(fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+    private val sans = TextStyle(fontFamily = Sans, textDirection = TextDirection.Content)
+
+    /** A sentence, and the size of the chat. */
+    val body = sans.copy(fontSize = 16.sp, lineHeight = 24.sp)
+
+    /** A sentence beside something more important. */
+    val small = sans.copy(fontSize = 14.sp, lineHeight = 20.sp)
+
+    /** A question or a section's name. */
+    val strong = body.copy(fontWeight = FontWeight.SemiBold)
+
+    /** A state, a step or a detail. */
+    val code = mono.copy(fontSize = 13.sp, lineHeight = 20.sp)
+
+    /** A row to tap, an answer or a field. */
+    val line = mono.copy(fontSize = 15.sp, lineHeight = 22.sp)
+    val action = mono.copy(fontSize = 14.5.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    val title = mono.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
+    val display = mono.copy(fontSize = 24.sp, lineHeight = 34.sp, fontWeight = FontWeight.SemiBold)
+}
+
+/** Corners: a page's panels and the prompt, buttons, then rows and keys. */
+internal object Corner {
+    val panel = RoundedCornerShape(14.dp)
+    val button = RoundedCornerShape(10.dp)
+    val row = RoundedCornerShape(8.dp)
 }
 
 /** Fast at the start, so motion answers the touch at once. For things arriving or leaving. */

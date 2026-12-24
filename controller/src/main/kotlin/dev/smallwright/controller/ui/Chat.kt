@@ -4,29 +4,33 @@ import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateValue
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
@@ -43,14 +47,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,18 +64,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.smallwright.controller.PictureShrink
 import dev.smallwright.project.ChatStore
 import kotlinx.coroutines.delay
-
-/** Ideas for an empty chat. Tapping one puts it in the prompt; nothing is sent until Send. */
-private val IDEAS =
-    listOf(
-        "A water tracker that counts glasses per day",
-        "A checklist I can tick off and clear",
-        "Notes with titles, search and delete",
-    )
 
 /** The chat: your words in bubbles on the right, the builder's steps and replies on the left. */
 @Composable
@@ -80,75 +80,59 @@ internal fun Conversation(ui: UiState, scroll: ScrollState, modifier: Modifier) 
         withFrameNanos {}
         scroll.scrollTo(scroll.maxValue)
     }
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(scroll)
-            .padding(horizontal = 16.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (turns.isEmpty() && live == null) Ideas(ui)
-        val open = openRound(turns, live != null)
-        for ((index, turn) in turns.withIndex()) {
-            if (turn.role == "tool" && turns.getOrNull(index - 1)?.role == "tool") continue
-            key(ui.selectedChatId, index) {
-                when (turn.role) {
-                    "user" -> YourBubble(turn.text.trim(), turn.images)
-                    "tool" -> {
-                        val logs =
-                            turns
-                                .subList(index, turns.size)
-                                .takeWhile { it.role == "tool" }
-                                .map {
-                                    it.text
-                                }
-                        val steps = remember(logs) { logs.flatMap { StepLog.decode(it) } }
-                        PlanChecklist(steps)
-                        StepGroup(withoutPlan(steps), true)
-                    }
-                    ChatStore.QUESTION -> QuestionTurn(ui, turn.text, index == open)
-                    ChatStore.UNDO -> UndoNote(turn.text)
-                    else -> BuilderReply(turn.text)
-                }
-                if (index == ui.undoUnder) UndoUnderReply(ui.undo)
-            }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val tall = maxHeight
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(scroll)
+                .heightIn(min = tall)
+                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.Bottom),
+        ) {
+            if (!ui.openingProject) Feed(ui, turns, live)
         }
-        if (live != null) {
-            live.request?.let { YourBubble(it.trim(), ui.sending) }
-            PlanChecklist(live.steps)
-            val steps = withoutPlan(live.steps)
-            StepGroup(steps.dropLast(1), ended = false)
-            steps.lastOrNull()?.let { StepRow(it) }
-            if (live.steps.lastOrNull()?.kind == StepKind.ASKING) LibraryAnswer(ui)
-        }
-        PrimaryAction(ui)
     }
 }
 
 @Composable
-private fun Ideas(ui: UiState) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-        BasicText("What should we build?", style = Type.title.copy(color = Ink.text))
-        BasicText(
-            "Describe it in your own words, or start from one of these.",
-            Modifier.padding(top = 6.dp, bottom = 8.dp),
-            style = Type.body.copy(color = Ink.dim),
-        )
-        for (idea in IDEAS) {
-            Row(
-                Modifier.fillMaxWidth()
-                    .clickable(enabled = ui.modelRequest.isEnabled, role = Role.Button) {
-                        ui.modelRequest.setText(idea)
-                    }
-                    .heightIn(min = 48.dp)
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                BasicText("›", Modifier.width(20.dp), style = Type.body.copy(color = Ink.prompt))
-                BasicText(idea, style = Type.body.copy(color = Ink.text))
+private fun Feed(ui: UiState, turns: List<Turn>, live: LiveRun?) {
+    val beside = undoBeside(ui)
+    val installed = primaryAction(ui) === ui.acceptTest
+    val open = openRound(turns, live != null)
+    for ((index, turn) in turns.withIndex()) {
+        if (turn.role == "tool" && turns.getOrNull(index - 1)?.role == "tool") continue
+        if (installed && turn.role == "status" && turn.text == READY) continue
+        key(ui.selectedChatId, index) {
+            when (turn.role) {
+                "user" -> YourBubble(turn.text.trim(), turn.images)
+                "tool" -> {
+                    val logs =
+                        turns
+                            .subList(index, turns.size)
+                            .takeWhile { it.role == "tool" }
+                            .map {
+                                it.text
+                            }
+                    val steps = remember(logs) { logs.flatMap { StepLog.decode(it) } }
+                    PlanChecklist(steps)
+                    StepGroup(withoutPlan(steps), true)
+                }
+                ChatStore.QUESTION -> QuestionTurn(ui, turn.text, index == open)
+                ChatStore.UNDO -> UndoNote(turn.text)
+                else -> BuilderReply(turn.text)
             }
+            if (index == ui.undoUnder && !beside) UndoUnderReply(ui.undo)
         }
     }
+    if (live != null) {
+        live.request?.let { YourBubble(it.trim(), ui.sending) }
+        PlanChecklist(live.steps)
+        val steps = withoutPlan(live.steps)
+        StepGroup(steps.dropLast(1), ended = false)
+        steps.lastOrNull()?.let { StepRow(it) }
+        if (live.steps.lastOrNull()?.kind == StepKind.ASKING) LibraryAnswer(ui)
+    }
+    NextStep(ui, beside)
 }
 
 @Composable
@@ -166,7 +150,7 @@ private fun YourBubble(text: String, images: List<Bitmap>) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
         BasicText(
             text,
-            Modifier.widthIn(max = 300.dp)
+            Modifier.widthIn(max = 290.dp)
                 .clip(
                     RoundedCornerShape(
                         topStart = 12.dp,
@@ -176,7 +160,7 @@ private fun YourBubble(text: String, images: List<Bitmap>) {
                     ),
                 )
                 .background(Ink.panel)
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             style = Type.body.copy(color = Ink.text),
         )
     }
@@ -184,7 +168,7 @@ private fun YourBubble(text: String, images: List<Bitmap>) {
 
 @Composable
 internal fun BuilderReply(text: String) {
-    Marked(Ink.text) {
+    Box(Modifier.fillMaxWidth()) {
         Column {
             val blocks = remember(text) { ReplyText.parse(text) }
             for ((index, block) in blocks.withIndex()) {
@@ -212,7 +196,7 @@ internal fun BuilderReply(text: String) {
 /** The note left by an undo, quieter than the builder's words. */
 @Composable
 private fun UndoNote(text: String) {
-    Marked(Ink.dim) { BasicText(text, style = Type.body.copy(color = Ink.dim)) }
+    BasicText(text, style = Type.small.copy(color = Ink.dim))
 }
 
 /** A plain Undo under the summary of the run that made the latest change. */
@@ -221,7 +205,9 @@ private fun UndoUnderReply(undo: Control) {
     if (!undo.isEnabled) return
     Rendered(undo)
     Box(
-        Modifier.padding(start = 8.dp)
+        Modifier.snug()
+            .offset(x = (-12).dp)
+            .clip(Corner.row)
             .semantics { contentDescription = "Undo the builder's last change" }
             .clickable(role = Role.Button) { undo.onClick.run() }
             .heightIn(min = 48.dp)
@@ -233,56 +219,74 @@ private fun UndoUnderReply(undo: Control) {
     }
 }
 
-/** Two or more steps as one bordered row that says what they did; tapping it lists them. */
+/** Finished steps as one line that says what they did; tapping it lists them. */
 @Composable
 private fun StepGroup(steps: List<Step>, ended: Boolean) {
-    if (steps.size <= 1) {
-        steps.forEach { StepRow(it) }
+    if (steps.isEmpty()) return
+    val only = steps.singleOrNull()
+    if (only != null && (only.kind == StepKind.FAILED || !folds(only))) {
+        StepRow(only)
         return
     }
     var open by remember { mutableStateOf(false) }
     val summary = remember(steps, ended) { StepSummaries.of(steps, ended) }
+    val picture = steps.lastOrNull { it.picture != null }?.picture
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth()
-                .border(1.dp, Ink.rule)
+            Modifier.snug()
+                .clip(Corner.row)
                 .semantics { stateDescription = if (open) "expanded" else "collapsed" }
                 .clickable(role = Role.Button) { open = !open }
-                .heightIn(min = 48.dp)
-                .padding(horizontal = 12.dp, vertical = 14.dp),
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
+            Dot(if (summary.failure.isEmpty()) Ink.done else Ink.failed)
             BasicText(
-                if (open) "▾" else foldedMark(),
-                Modifier.width(20.dp).clearAndSetSemantics {},
-                style = Type.body.copy(color = Ink.dim),
+                if (only != null) buildAnnotatedString { append(only.text) }
+                else
+                    buildAnnotatedString {
+                        append(summary.done)
+                        if (summary.done.isNotEmpty() && summary.failure.isNotEmpty()) append(", ")
+                        withStyle(SpanStyle(color = Ink.failed)) { append(summary.failure) }
+                    },
+                Modifier.weight(1f, fill = false),
+                style = Type.code.copy(color = Ink.dim),
             )
-            BasicText(
-                buildAnnotatedString {
-                    append(summary.done)
-                    if (summary.done.isNotEmpty() && summary.failure.isNotEmpty()) append(", ")
-                    withStyle(SpanStyle(color = Ink.failed)) { append(summary.failure) }
-                },
-                style = Type.body.copy(color = Ink.text),
-            )
+            FoldMark(open)
         }
         AnimatedVisibility(open, enter = Reveal, exit = Fold) {
             Column(
-                Modifier.padding(start = 12.dp, top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(start = 18.dp, top = 4.dp, bottom = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                steps.forEach { StepRow(it) }
+                if (only != null) StepDetail(only) else steps.forEach { StepRow(it) }
             }
         }
-        val picture = steps.lastOrNull { it.picture != null }?.picture
         if (picture != null)
             AnimatedVisibility(!open, enter = Reveal, exit = Fold) { LookPicture(picture) }
     }
 }
 
 /**
- * A dot in the step's hue, its words, and an indented detail line when there is one. A detail
- * longer than three lines is cut there; tapping the step shows all of it.
+ * Takes less room in the feed than the finger gets: a line keeps its 48 dp to tap, and the 10 dp
+ * above and below its words reach into the gaps between messages.
  */
+internal fun Modifier.snug(): Modifier = layout { measurable, constraints ->
+    val line = measurable.measure(constraints)
+    val reach = 10.dp.roundToPx()
+    layout(line.width, (line.height - 2 * reach).coerceAtLeast(0)) { line.place(0, -reach) }
+}
+
+/** Whether a step on its own has more to show than its one line. */
+private fun folds(step: Step): Boolean =
+    step.detail.isNotEmpty() || step.trace.isNotEmpty() || step.picture != null
+
+/** Whether a step is the phone building the app. */
+internal fun isBuilding(step: Step?): Boolean =
+    step?.kind == StepKind.RUNNING && step.text == "Building on this phone"
+
+/** A dot in the step's hue, its words, and what else it has to show under them. */
 @Composable
 private fun StepRow(step: Step) {
     val tone =
@@ -296,28 +300,82 @@ private fun StepRow(step: Step) {
             StepKind.FAILED -> Ink.failed
         }
     val working = step.kind == StepKind.THINKING || step.kind == StepKind.RUNNING
+    Marked(tone, pulse = working) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            BasicText(
+                step.text,
+                style =
+                    if (working || step.kind == StepKind.ASKING)
+                        Type.code.copy(color = Ink.text, fontSize = 14.sp)
+                    else Type.code.copy(color = Ink.dim),
+            )
+            StepDetail(step)
+            if (isBuilding(step)) BuildingBlocks(Modifier.padding(top = 10.dp))
+        }
+    }
+}
+
+/**
+ * A step's detail, the model's thinking and the picture of the app, whichever it has. A detail
+ * longer than three lines is cut there; tapping it shows all of it.
+ */
+@Composable
+private fun StepDetail(step: Step) {
     var full by remember { mutableStateOf(false) }
     var clipped by remember { mutableStateOf(false) }
-    Marked(tone, pulse = working) {
-        Column(
+    if (step.detail.isNotEmpty()) {
+        BasicText(
+            step.detail,
             if (clipped || full)
                 Modifier.semantics { stateDescription = if (full) "expanded" else "collapsed" }
                     .clickable(role = Role.Button) { full = !full }
+                    .heightIn(min = 48.dp)
             else Modifier,
-        ) {
-            BasicText(step.text, style = Type.body.copy(color = Ink.text))
-            if (step.detail.isNotEmpty()) {
-                BasicText(
-                    "└ " + step.detail,
-                    style = Type.small.copy(color = Ink.dim),
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = if (full) Int.MAX_VALUE else 3,
-                    onTextLayout = { if (!full) clipped = it.hasVisualOverflow },
+            style = Type.code.copy(color = Ink.dim),
+            overflow = TextOverflow.Ellipsis,
+            maxLines = if (full) Int.MAX_VALUE else 3,
+            onTextLayout = { if (!full) clipped = it.hasVisualOverflow },
+        )
+    }
+    if (step.trace.isNotEmpty()) ThinkingTrace(step.trace, live = step.kind == StepKind.THINKING)
+    step.picture?.let { LookPicture(it) }
+}
+
+private const val BLOCKS = 20
+private const val LIT = 6
+
+/**
+ * A build under way: a run of lit blocks that crosses the row and starts over. The compiler does
+ * not say how far it is, so neither do these. They stand still when animations are off.
+ */
+@Composable
+private fun BuildingBlocks(modifier: Modifier = Modifier) {
+    val at =
+        if (animationsOn()) {
+            rememberInfiniteTransition(label = "build")
+                .animateValue(
+                    0,
+                    BLOCKS + LIT,
+                    Int.VectorConverter,
+                    infiniteRepeatable(tween(1800, easing = LinearEasing)),
+                    label = "blocks",
                 )
-            }
-            if (step.trace.isNotEmpty())
-                ThinkingTrace(step.trace, live = step.kind == StepKind.THINKING)
-            step.picture?.let { LookPicture(it) }
+        } else null
+    Blocks(BLOCKS, modifier) { index ->
+        val front = at?.value ?: LIT
+        if (index in front - LIT until front) Ink.waiting else Ink.panel
+    }
+}
+
+/** [count] blocks across the row, each in the hue [tone] gives it. Not read out. */
+@Composable
+internal fun Blocks(count: Int, modifier: Modifier = Modifier, tone: (Int) -> Color) {
+    Canvas(modifier.fillMaxWidth().height(12.dp)) {
+        val gap = 3.dp.toPx()
+        val width = (size.width - gap * (count - 1)) / count
+        for (index in 0 until count) {
+            val place = if (layoutDirection == LayoutDirection.Rtl) count - 1 - index else index
+            drawRect(tone(index), Offset(place * (width + gap), 0f), Size(width, size.height))
         }
     }
 }
@@ -329,7 +387,7 @@ private fun LookPicture(jpeg: ByteArray) {
     Image(
         image.asImageBitmap(),
         "The picture of the app the builder sent",
-        Modifier.padding(top = 6.dp).height(160.dp).border(1.dp, Ink.rule),
+        Modifier.padding(top = 6.dp).height(200.dp).clip(Corner.row),
         contentScale = ContentScale.Fit,
     )
 }
@@ -343,7 +401,7 @@ private fun ThinkingTrace(trace: String, live: Boolean) {
     var open by remember { mutableStateOf(false) }
     val style = Type.small.copy(color = Ink.dim)
     Box(
-        Modifier.padding(top = 4.dp)
+        Modifier.clip(Corner.row)
             .semantics {
                 contentDescription = traceDescription(trace, open, live)
                 stateDescription = if (open) "expanded" else "collapsed"
@@ -407,11 +465,11 @@ fun traceDescription(trace: String, open: Boolean, live: Boolean = false): Strin
 @Composable
 private fun LibraryAnswer(ui: UiState) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        TerminalButton(ui.addLibrary, tone = Ink.prompt, modifier = Modifier.weight(1f))
-        TerminalButton(ui.skipLibrary, tone = Ink.dim, modifier = Modifier.weight(1f))
+        TerminalButton(ui.addLibrary, tone = Ink.prompt)
+        TerminalButton(ui.skipLibrary, tone = Ink.text)
     }
 }
 
@@ -432,12 +490,12 @@ private fun Marked(tone: Color, pulse: Boolean = false, content: @Composable () 
         } else null
     Row(Modifier.fillMaxWidth()) {
         Box(
-            Modifier.padding(top = 7.dp, end = 12.dp)
-                .size(8.dp)
-                .graphicsLayer { this.alpha = alpha?.value ?: 1f }
-                .clip(CircleShape)
-                .background(tone),
-        )
+            Modifier.padding(top = 6.dp, end = 10.dp).graphicsLayer {
+                this.alpha = alpha?.value ?: 1f
+            },
+        ) {
+            Dot(tone)
+        }
         content()
     }
 }
@@ -477,34 +535,68 @@ internal fun primaryAction(ui: UiState): Control? =
         else -> null
     }
 
-/** Once words are in the prompt, Send is the outlined action and the state action is plain. */
+/**
+ * Whether there are words to send. Send is then the next step and the state's action steps back.
+ */
 internal fun typing(ui: UiState): Boolean = ui.modelRequest.getText().isNotBlank()
 
 /**
- * Send looks like the next step when there are words to send, or when nothing else waits: no
- * primary action and no question round to answer.
+ * Whether Undo stands beside Install: the app just built is the change it would undo. Otherwise it
+ * stays under the reply it belongs to.
  */
-internal fun sendIsNext(ui: UiState): Boolean =
-    typing(ui) || primaryAction(ui) == null && openRound(ui.transcript, ui.live != null) < 0
+internal fun undoBeside(ui: UiState): Boolean =
+    ui.live == null &&
+        ui.undo.isEnabled &&
+        primaryAction(ui) === ui.install &&
+        ui.undoUnder >= 0 &&
+        ui.transcript.drop(ui.undoUnder + 1).none { it.role == "user" }
+
+/** What a finished build leaves in the chat; once the app is installed, the next step says more. */
+private const val READY = "Your app is ready."
+
+/** What the project waits for: its one main action, with Open or Undo beside it. */
+@Composable
+private fun NextStep(ui: UiState, undo: Boolean) {
+    val main = primaryAction(ui)
+    if (main == null && !ui.openApp.isEnabled) return
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        if (main === ui.acceptTest)
+            BasicText(
+                "Installed. Try it, then tell me what to change.",
+                style = Type.body.copy(color = Ink.text),
+            )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            // Words to send or a failure to fix come first; the action then steps back.
+            val next = !typing(ui) && ui.fix == null
+            if (main != null) TerminalButton(main, tone = if (next) Ink.prompt else Ink.text)
+            if (ui.openApp.isEnabled) TerminalButton(ui.openApp, tone = Ink.text)
+            if (undo) UndoBeside(ui.undo)
+        }
+    }
+}
 
 @Composable
-private fun PrimaryAction(ui: UiState) {
-    val control = primaryAction(ui) ?: return
+private fun UndoBeside(undo: Control) {
+    Rendered(undo)
+    val short = remember { Control("Undo").apply { isEnabled = true } }
+    short.onClick = Runnable { undo.onClick.run() }
     TerminalButton(
-        control,
-        tone = Ink.prompt,
-        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-        outlined = !typing(ui),
+        short,
+        tone = Ink.text,
+        modifier = Modifier.semantics { contentDescription = "Undo the builder's last change" },
     )
 }
 
-/** A picture as a small square with a one-pixel rule, read out as [description]. */
+/** A picture as a small square, read out as [description]. */
 @Composable
 internal fun Thumbnail(image: Bitmap, description: String) {
     Image(
         image.asImageBitmap(),
         description,
-        Modifier.size(64.dp).border(1.dp, Ink.rule),
+        Modifier.size(64.dp).clip(Corner.row),
         contentScale = ContentScale.Crop,
     )
 }

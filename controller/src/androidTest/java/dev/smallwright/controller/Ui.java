@@ -98,22 +98,26 @@ final class Ui {
         return found != null && found.isVisibleToUser();
     }
 
-    static void openMenu(Instrumentation in, Activity ui) throws Exception {
-        if (state(ui).getMenuOpen()) return;
+    /** Goes to the list of apps, where a new one is started, the way a person does. */
+    static void openApps(Instrumentation in, Activity ui) throws Exception {
         if (state(ui).getToolsOpen() || state(ui).getSettingsOpen()) closePages(in, ui);
-        tap(in, ui, Labels.MENU);
+        if (state(ui).getAppsOpen()) return;
+        tap(in, ui, Labels.APPS);
     }
 
-    /** Opens the project tools the way a person does: a long press on the project name. */
+    /** Lists the chats of the open app: a tap on its name. */
+    static void openChats(Instrumentation in, Activity ui) throws Exception {
+        if (state(ui).getChatsOpen()) return;
+        closePages(in, ui);
+        Picker projects = state(ui).getProjectPicker();
+        tap(in, ui, projects.getItems().get(projects.getSelectedItemPosition()));
+    }
+
+    /** Opens the project tools the way a person does: the three dots beside the app's name. */
     static void showTools(Instrumentation in, Context target, Activity ui) throws Exception {
         if (state(ui).getToolsOpen()) return;
-        if (state(ui).getMenuOpen() || state(ui).getSettingsOpen()) closePages(in, ui);
-        Picker projects = state(ui).getProjectPicker();
-        String name = projects.getItems().get(projects.getSelectedItemPosition());
-        AccessibilityNodeInfo node = node(in, target, BUTTON, name);
-        if (!node.performAction(AccessibilityNodeInfo.ACTION_LONG_CLICK))
-            throw new AssertionError("Action not tappable: " + Labels.TOOLS);
-        in.waitForIdleSync();
+        closePages(in, ui);
+        tap(in, target, Labels.TOOLS);
     }
 
     /** Runs the control's action as a tap would, without the screen. Prefer tap. */
@@ -123,6 +127,7 @@ final class Ui {
         return true;
     }
 
+    /** Closes every page and the lists of apps and chats, so the open app's chat shows. */
     static void closePages(Instrumentation in, Activity ui) {
         in.runOnMainSync(
                 () -> {
@@ -130,7 +135,9 @@ final class Ui {
                         UiState state = state(ui);
                         state.setToolsOpen(false);
                         state.setSettingsOpen(false);
-                        state.setMenuOpen(false);
+                        state.setModelPageOpen(false);
+                        state.setAppsOpen(false);
+                        state.setChatsOpen(false);
                     } catch (Exception failure) {
                         throw new AssertionError(failure);
                     }

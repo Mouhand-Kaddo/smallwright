@@ -15,6 +15,8 @@ version, SHA-256, license and where the text is. Both APKs package
   `toolchain/licenses/core-lambda-stubs/`.
 - `controller/src/main/res/font/cascadia_mono.ttf`: Cascadia Mono, SIL OFL 1.1.
   Text in `toolchain/licenses/CascadiaMono-OFL.txt`.
+- `controller/src/main/res/font/archivo.ttf`: Archivo, SIL OFL 1.1. Text in
+  `toolchain/licenses/Archivo-OFL.txt`.
 - `controller/src/main/assets/android-sdk-terms.txt`: Google's Android SDK
   License Agreement, shown at setup before the platform download. It is
   Google's text and is not licensed by this project.

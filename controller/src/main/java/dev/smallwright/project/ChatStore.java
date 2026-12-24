@@ -115,6 +115,18 @@ public final class ChatStore {
         }
     }
 
+    /** When a chat of the project was last started or written to, or 0 when it has none. */
+    public long changedAt(String projectId) throws IOException {
+        synchronized (LOCK) {
+            long newest = 0;
+            for (Chat chat : listChats(projectId)) {
+                Path directory = project(projectId).resolve(chat.id);
+                newest = Math.max(newest, Files.getLastModifiedTime(directory).toMillis());
+            }
+            return newest;
+        }
+    }
+
     public Message appendMessage(
             String projectId, String chatId, String role, String text, int sourceRevision)
             throws IOException {

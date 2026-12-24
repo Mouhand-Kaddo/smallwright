@@ -224,7 +224,7 @@ final class CompilerMeasurementProbe {
     }
 
     static void createProject(Instrumentation inst, Activity ui, String title) throws Exception {
-        Ui.openMenu(inst, ui);
+        Ui.openApps(inst, ui);
         Ui.tap(inst, ui, Labels.NEW_PROJECT);
         stage = "TITLE_INPUT";
         marker(inst, "COMPILER_CREATE_STAGE TITLE_INPUT");

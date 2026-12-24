@@ -95,7 +95,7 @@ final class PersistentChatsAcceptanceProbe {
                                 state.firstRevision);
 
                 stage = "NEW_CHAT_" + index;
-                Ui.openMenu(instrumentation, activity);
+                Ui.openChats(instrumentation, activity);
                 click(instrumentation, activity, Labels.NEW_CHAT);
                 state.secondChat =
                         value(instrumentation, activity, "selectedChat", ChatStore.Chat.class).id;

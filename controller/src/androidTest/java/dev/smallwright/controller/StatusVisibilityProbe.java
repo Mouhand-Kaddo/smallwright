@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.SystemClock;
+import dev.smallwright.controller.ui.ControllerScreenKt;
 import dev.smallwright.controller.ui.Labels;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -12,6 +13,7 @@ final class StatusVisibilityProbe {
     static void run(Instrumentation instrumentation) throws Exception {
         Activity activity = launch(instrumentation);
         try {
+            ControllerUi.awaitProjectBinding(instrumentation, activity);
             if (!Ui.node(instrumentation, activity, "android.widget.Button", Labels.GENERATE)
                     .isVisibleToUser()) throw new AssertionError("Build it is not on the screen");
             long deadline = SystemClock.elapsedRealtime() + 10_000;
@@ -20,6 +22,11 @@ final class StatusVisibilityProbe {
                         PhoneAlphaCounterProbe.mainValue(
                                 instrumentation,
                                 () -> Ui.state(activity).getStatus().getText().split("\\n", 2)[1]);
+                // The chat leaves out a message that only says the project is open and ready; the
+                // project tools show every message.
+                if (ControllerScreenKt.isRoutine(message))
+                    Ui.showTools(instrumentation, activity, activity);
+                else Ui.closePages(instrumentation, activity);
                 if (Ui.find(
                                 instrumentation.getUiAutomation().getRootInActiveWindow(),
                                 null,

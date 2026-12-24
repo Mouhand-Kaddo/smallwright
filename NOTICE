@@ -19,6 +19,10 @@ In this repository
   Microsoft Corporation. SIL Open Font License 1.1.
   Text: toolchain/licenses/CascadiaMono-OFL.txt.
 
+- controller/src/main/res/font/archivo.ttf: Archivo, Copyright the Archivo
+  Project Authors. SIL Open Font License 1.1.
+  Text: toolchain/licenses/Archivo-OFL.txt.
+
 - gradle/wrapper/gradle-wrapper.jar, gradlew, gradlew.bat: Gradle wrapper,
   Copyright Gradle, Inc. and contributors. Apache License 2.0.
   Text: toolchain/licenses/Apache-2.0.txt.
@@ -45,7 +49,8 @@ In the APKs
 - Controller: AndroidX, Jetpack Compose, Kotlin standard library,
   kotlinx-coroutines, kotlinx-serialization, JetBrains annotations, JSpecify,
   Guava listenablefuture, Gson and apksig (Apache License 2.0), Bouncy Castle
-  (Bouncy Castle Licence, MIT), and the Cascadia Mono font (SIL OFL 1.1).
+  (Bouncy Castle Licence, MIT), and the Cascadia Mono and Archivo fonts
+  (SIL OFL 1.1).
 
 toolchain/licenses/INDEX.md lists each of these with its version, SHA-256,
 source and license text. Both APKs include that folder as assets.

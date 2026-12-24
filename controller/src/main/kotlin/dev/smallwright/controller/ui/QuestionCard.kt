@@ -1,35 +1,25 @@
 package dev.smallwright.controller.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import dev.smallwright.agent.QuestionRound
 import dev.smallwright.project.ChatStore
@@ -86,7 +76,7 @@ fun openRound(turns: List<Turn>, live: Boolean): Int {
 @Composable
 internal fun QuestionTurn(ui: UiState, saved: String, open: Boolean) {
     val round = remember(saved) { QuestionRound.fromSaved(saved) }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         if (round.intro.isNotEmpty()) BuilderReply(round.intro)
         if (open) QuestionCard(ui, remember(round) { RoundAnswers(round) })
         else AnsweredRound(round)
@@ -96,10 +86,10 @@ internal fun QuestionTurn(ui: UiState, saved: String, open: Boolean) {
 @Composable
 private fun QuestionCard(ui: UiState, answers: RoundAnswers) {
     val idle = ui.modelRequest.isEnabled
-    Ruled(Ink.prompt) {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         answers.round.questions.forEachIndexed { number, question ->
             Column(Modifier.fillMaxWidth().selectableGroup()) {
-                QuestionText(number, question.text)
+                QuestionText(question.text)
                 question.choices.forEachIndexed { choice, text ->
                     Choice(
                         text,
@@ -116,7 +106,7 @@ private fun QuestionCard(ui: UiState, answers: RoundAnswers) {
                 if (answers.typing(number)) {
                     val own = answers.own[number]
                     LaunchedEffect(idle) { own.isEnabled = idle }
-                    TerminalField(own, Modifier.fillMaxWidth().padding(start = 28.dp, top = 4.dp))
+                    TerminalField(own, Modifier.fillMaxWidth().padding(top = 8.dp))
                 }
             }
         }
@@ -129,15 +119,14 @@ private fun recommended(reason: String) =
 
 @Composable
 private fun AnsweredRound(round: QuestionRound) {
-    Ruled(Ink.rule) {
-        round.questions.forEachIndexed { number, question ->
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        for (question in round.questions) {
             Column {
-                QuestionText(number, question.text)
+                QuestionText(question.text)
                 BasicText(
                     question.choices.first() +
                         " (recommended)" +
                         question.choices.drop(1).joinToString("") { ", $it" },
-                    Modifier.padding(start = 28.dp, top = 4.dp),
                     style = Type.small.copy(color = Ink.dim),
                 )
             }
@@ -145,35 +134,16 @@ private fun AnsweredRound(round: QuestionRound) {
     }
 }
 
-/** A round's questions behind one vertical rule in [tone]. */
 @Composable
-private fun Ruled(tone: Color, content: @Composable () -> Unit) {
-    Column(
-        Modifier.fillMaxWidth()
-            .drawBehind {
-                val x = fromStart(1.dp.toPx())
-                drawLine(tone, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
-            }
-            .padding(start = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        content()
-    }
+private fun QuestionText(text: String) {
+    BasicText(
+        text,
+        Modifier.padding(bottom = 8.dp).semantics { heading() },
+        style = Type.strong.copy(color = Ink.bright),
+    )
 }
 
-@Composable
-private fun QuestionText(number: Int, text: String) {
-    Row(Modifier.semantics(mergeDescendants = true) { heading() }) {
-        BasicText(
-            "${number + 1}",
-            Modifier.width(28.dp),
-            style = Type.body.copy(color = Ink.dim),
-        )
-        BasicText(text, style = Type.action.copy(color = Ink.text))
-    }
-}
-
-/** One answer to tap: a round mark, filled in the prompt colour while picked. */
+/** One answer to tap, with the prompt's mark before it while picked. */
 @Composable
 private fun Choice(
     text: String,
@@ -185,28 +155,22 @@ private fun Choice(
     val tone = if (picked) Ink.prompt else Ink.text
     Row(
         Modifier.fillMaxWidth()
+            .clip(Corner.row)
+            .then(if (picked) Modifier.background(Ink.panel) else Modifier)
             .selectable(picked, enabled = enabled, role = Role.RadioButton, onClick = onPick)
             .heightIn(min = 48.dp)
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier.width(28.dp).clearAndSetSemantics {},
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Box(
-                Modifier.size(16.dp)
-                    .clip(CircleShape)
-                    .border(1.dp, if (picked) Ink.prompt else Ink.rule, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (picked) Box(Modifier.size(8.dp).clip(CircleShape).background(Ink.prompt))
-            }
-        }
+        PickedMark(picked)
         Column {
             BasicText(
                 text,
-                style = Type.body.copy(color = if (enabled) tone else Ink.dim),
+                style =
+                    Type.line.copy(
+                        color = if (enabled) tone else Ink.dim,
+                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                    ),
             )
             if (note.isNotEmpty()) BasicText(note, style = Type.small.copy(color = Ink.dim))
         }
@@ -215,15 +179,8 @@ private fun Choice(
 
 @Composable
 private fun SendAnswers(enabled: Boolean, onSend: () -> Unit) {
-    val color = if (enabled) Ink.prompt else Ink.dim.copy(alpha = 0.5f)
-    Box(
-        Modifier.fillMaxWidth()
-            .border(1.dp, color)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onSend)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        BasicText(SEND_ANSWERS, style = Type.action.copy(color = color))
-    }
+    val send = remember { Control(SEND_ANSWERS) }
+    send.isEnabled = enabled
+    send.onClick = Runnable(onSend)
+    TerminalButton(send, tone = Ink.prompt)
 }

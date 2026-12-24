@@ -107,6 +107,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private BuilderChanges.Undoable undoable;
     private boolean undoInProgress;
     private boolean buildAfterUndo;
+    private String failureDetails;
     private int undoSequence;
     private List<String> shownMessageIds = new ArrayList<>();
     private Control install;
@@ -114,7 +115,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private Control exportSource;
     private Control deleteProject;
     private TextBox modelRequest;
-    private Control previewContext;
     private Control generate;
     private Control selectScreenshot;
     private Control importCrashReport;
@@ -252,8 +252,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
 
                     @Override
-                    public void failed(String message, Fix fix) {
-                        showFailure(message, fix);
+                    public void failed(String message, String details, Fix fix) {
+                        showFailure(message, details, fix);
                     }
 
                     @Override
@@ -299,7 +299,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         exportSource = ui.getExportSource();
         deleteProject = ui.getDeleteProject();
         modelRequest = ui.getModelRequest();
-        previewContext = ui.getPreviewContext();
         generate = ui.getGenerate();
         selectScreenshot = ui.getSelectScreenshot();
         importCrashReport = ui.getImportCrashReport();
@@ -339,7 +338,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         exportApk.setOnClickListener(() -> showApkExportPreview());
         exportSource.setOnClickListener(() -> showSourceExportPreview());
         deleteProject.setOnClickListener(() -> confirmDeleteProject());
-        previewContext.setOnClickListener(() -> showContextPreview());
         generate.setOnClickListener(() -> sendRequest(null));
         ui.setSendAnswers(
                 answers -> {
@@ -522,7 +520,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void askBuilderToFix(String failure) {
         String draft = modelRequest.getText().toString();
-        sendRequest(failure + "\n\nPlease fix this and build the app again.");
+        String ask = "\n\nPlease fix this and build the app again.";
+        sendRequest(failure + ask, (failureDetails == null ? failure : failureDetails) + ask);
         if (runs.isBusy()) modelRequest.setText(draft);
     }
 
@@ -663,8 +662,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                                 setStatus(
                                                         "Project: "
                                                                 + prepared.identity.title()
-                                                                + ". Source revision "
-                                                                + editorRevision
                                                                 + (worker == null
                                                                         ? "; connecting to compiler."
                                                                         : " ready."));
@@ -788,7 +785,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         startupBlocked = false;
         startupRecoveryMessage =
                 pending != null
-                        ? "A committed revision is saved. Reconnecting to rebuild it locally."
+                        ? "Your app is saved. Connecting to build it again."
                         : recovered > 0
                                 ? "An interrupted run was closed at its last saved"
                                         + " version. Send a message to continue."
@@ -820,7 +817,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         ProjectIdentity origin = activeProject;
         if (!canLeaveProject(origin)) {
             restoreProjectPicker();
-            setStatus("Finish current work and save source with Build before switching projects.");
+            setStatus("Finish the current work before switching projects.");
             return;
         }
         switchProject(next, origin);
@@ -1176,7 +1173,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         ? "The run has already finished. Waiting for its result."
                         : result == StopToken.Result.HISTORY_UNCERTAIN
                                 ? "Stop requested and model connection closed. Run history could not be confirmed; "
-                                        + "review saved source after this step settles."
+                                        + "check the app after this step ends."
                                 : "Stop requested. A local build already running may finish or time out; "
                                         + "its result will not be offered for installation. Provider usage may already have occurred.");
     }
@@ -1332,7 +1329,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             int revision = sourceStore.revision();
             if (revision != editorRevision
                     || !source.getText().toString().equals(sourceStore.readSource())) {
-                setStatus("Save source with Build before exporting it.");
+                setStatus("This project changed. Open it again from your apps, then retry.");
                 return;
             }
             SourceExport selected =
@@ -1370,7 +1367,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                     })
                             .showing(selected.preview()));
         } catch (Exception failure) {
-            setStatus("Could not prepare current source export. Check the saved revision.");
+            setStatus("Could not prepare the source export. Try again.");
         }
     }
 
@@ -1395,7 +1392,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 return;
             }
         } catch (Exception failure) {
-            setStatus("Could not verify the saved source revision for export.");
+            setStatus("Could not check the saved source for export.");
             return;
         }
         exportInProgress = true;
@@ -1417,7 +1414,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                 () -> {
                                     if (!destroyed)
                                         setStatus(
-                                                "Source revision "
+                                                "Source version "
                                                         + selected.revision()
                                                         + " exported.");
                                 });
@@ -1442,16 +1439,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void exportApkToSelectedDocument(
             VerifiedArtifact artifact, android.net.Uri destination) {
         if (artifact == null || artifact != signedArtifact || isBusy() || destroyed) {
-            setStatus("APK export canceled because the verified build changed.");
+            setStatus("The export was cancelled because the app was built again.");
             return;
         }
         if (destination == null || !"content".equals(destination.getScheme())) {
-            setStatus("Android did not return a document destination for APK export.");
+            setStatus("Android did not give a place to save the app file.");
             return;
         }
         exportInProgress = true;
         refreshControls();
-        setStatus("Rechecking signed APK before export...");
+        setStatus("Checking the app file before export...");
         executor.execute(
                 () -> {
                     try {
@@ -1473,7 +1470,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                 () -> {
                                     if (!destroyed)
                                         setStatus(
-                                                "Could not export verified APK. "
+                                                "Could not export the app file. "
                                                         + "The selected document may be incomplete; remove it before retrying.");
                                 });
                     } finally {
@@ -1520,16 +1517,15 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                     refreshControls();
                                     ui.ask(
                                             new Ask(
-                                                            "Review crash report on phone",
-                                                            "Only the report below goes with your next message. Cancel keeps it on this phone.",
-                                                            "Add to my next message",
-                                                            () -> {
-                                                                selectedCrashReport = report;
-                                                                refreshControls();
-                                                                setStatus(
-                                                                        "Crash report added. It goes with your next message.");
-                                                            })
-                                                    .showing(report));
+                                                    "Add this crash report?",
+                                                    "It tells the builder what kind of error stopped the app and where. It holds nothing you typed or saved in the app. It goes with your next message.",
+                                                    "Add to my next message",
+                                                    () -> {
+                                                        selectedCrashReport = report;
+                                                        refreshControls();
+                                                        setStatus(
+                                                                "Crash report added. It goes with your next message.");
+                                                    }));
                                 });
                     } catch (Exception failure) {
                         runOnUiThread(
@@ -1629,14 +1625,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         ? Labels.RETRY_SAVED_BUILD
                         : buildAfterUndo && signedArtifact == null
                                 ? Labels.BUILD_APP
-                                : Labels.BUILD_SOURCE);
+                                : Labels.BUILD_VERSION);
         build.setEnabled(idle && worker != null);
         undo.setEnabled(
                 idle
                         && runs.pendingRecovery() == null
                         && BuilderChanges.refusal(false, unsavedEdits(), undoable) == null);
         generate.setEnabled(addsNote || idle && worker != null && runs.pendingRecovery() == null);
-        previewContext.setEnabled(idle);
         providerKey.setEnabled(idle);
         saveProviderKey.setEnabled(idle);
         ui.getSignIn().setEnabled(idle && !signInExchanging);
@@ -1810,7 +1805,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             clearAttachments();
             refreshControls();
         } catch (IOException | IllegalArgumentException failure) {
-            setStatus("Could not create a chat. Saved project source was not changed.");
+            setStatus("Could not create a chat. Your app was not changed.");
         }
     }
 
@@ -1874,7 +1869,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         } catch (IOException | IllegalArgumentException failure) {
             shownMessageIds = new ArrayList<>();
             ui.setTranscript(new ArrayList<>());
-            chatHistory.setText("Could not read this chat. Project source was not changed.");
+            chatHistory.setText("Could not read this chat. Your app was not changed.");
         }
     }
 
@@ -2025,8 +2020,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                             problem != null
                                                     ? problem
                                                     : text == null
-                                                            ? "Undone, but the restored source"
-                                                                    + " could not be shown. Open"
+                                                            ? "Undone, but the older version"
+                                                                    + " could not be opened. Open"
                                                                     + " the project again before"
                                                                     + " you build."
                                                             : !result.noted()
@@ -2063,6 +2058,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
 
     private void sendRequest(String answers) {
+        sendRequest(answers, answers);
+    }
+
+    private void sendRequest(String answers, String answersForModel) {
         if (answers == null
                 && selectedChat != null
                 && runs.takesNotes(selectedChat.id)
@@ -2083,13 +2082,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 return;
             }
             if (!source.getText().toString().equals(sourceStore.readSource())) {
-                setStatus("Save source with Build before sending a message.");
+                setStatus("This project changed. Open it again from your apps, then retry.");
                 return;
             }
+            String told = answersForModel != null ? answersForModel : typed;
             String request =
                     selectedCrashReport == null
-                            ? typed
-                            : CrashReportImport.composeFeedback(typed, selectedCrashReport);
+                            ? told
+                            : CrashReportImport.composeFeedback(told, selectedCrashReport);
             if (picturesPending > 0) {
                 setStatus("Getting your pictures ready. Send again in a moment.");
                 return;
@@ -2110,7 +2110,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         } catch (RunSkills.Refused refused) {
             setStatus(refused.getMessage());
         } catch (Exception failure) {
-            setStatus("Could not send your message. Check the app's code and try again.");
+            setStatus("Could not send your message. Try again.");
         }
     }
 
@@ -2125,37 +2125,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             modelRequest.setText("");
             setStatus("");
         } else setStatus("The builder can't take that message now. Send it when this is done.");
-    }
-
-    private void showContextPreview() {
-        if (isBusy() || destroyed) return;
-        try {
-            int revision = editorRevision;
-            if (!source.getText().toString().equals(sourceStore.readSource())) {
-                throw new IllegalStateException("Save source with Build before previewing it");
-            }
-            ContextPreviewGate.Preview preview =
-                    contextGate.previewChat(
-                            selectedChat == null ? null : selectedChat.id,
-                            modelRequest.getText().toString(),
-                            revision,
-                            new AttachedImages(attached),
-                            ui.getModel().contextTokens);
-            ui.ask(
-                    Ask.reading(
-                            "Model context for revision " + preview.revision(),
-                            "This is what the builder sends first: its instructions, your message with"
-                                    + " the chat so far, and the list of the app's files. It then reads"
-                                    + " only the files it needs."
-                                    + (attached.isEmpty()
-                                            ? ""
-                                            : "\n\nWith "
-                                                    + attached.size()
-                                                    + " picture(s) after your words."),
-                            preview.payload()));
-        } catch (Exception exception) {
-            setStatus("Could not preview model context: " + exception.getMessage());
-        }
     }
 
     private void saveOpenRouterKey() {
@@ -2688,10 +2657,15 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
 
     private void showFailure(FailureHelp help) {
-        showFailure(help.reason, help.fix);
+        showFailure(help.reason, help.details, help.fix);
     }
 
     private void showFailure(String message, Fix fix) {
+        showFailure(message, message, fix);
+    }
+
+    private void showFailure(String message, String details, Fix fix) {
+        failureDetails = details;
         setStatus(message);
         ui.setFix(fix);
     }
@@ -2727,12 +2701,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     refreshControls();
                     if (ui.getFix() != null) return;
                     if (startupRecoveryMessage == null)
-                        setStatus(
-                                "Compiler worker disconnected. Reconnecting; retry the local build when ready.");
+                        setStatus("The build worker stopped. Connecting to it again.");
                     else
                         setStatus(
                                 startupRecoveryMessage
-                                        + "\nCompiler worker disconnected; reconnecting.");
+                                        + "\nThe build worker stopped. Connecting to it again.");
                 }
 
                 @Override

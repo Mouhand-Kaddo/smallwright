@@ -198,7 +198,7 @@ final class A33Counter03Probe {
                 onMain(in, () -> requireIdle(ui));
                 save(pins.edit().putBoolean("baselineBuildAttempted", true));
                 ActiveWorkerStopProbe.showTools(in, ui);
-                Control build = mainValue(in, () -> button(ui, Labels.BUILD_SOURCE));
+                Control build = mainValue(in, () -> button(ui, Labels.BUILD_VERSION));
                 onMain(in, () -> reveal(build));
                 in.waitForIdleSync();
                 PowerManager power = target.getSystemService(PowerManager.class);

@@ -594,20 +594,9 @@ private fun ToolsPage(ui: UiState) {
             Modifier.padding(top = 4.dp),
             style = Type.small.copy(color = Ink.dim),
         )
-        Heading("Source")
-        TerminalField(
-            ui.source,
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            minLines = 8,
-            maxLines = 24,
-        )
-        TerminalButton(
-            ui.build,
-            tone = Ink.bright,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-        )
         val status = ui.status.getText().substringAfter('\n', "")
-        if (status.isNotBlank()) BasicText(status, style = Type.small.copy(color = Ink.dim))
+        if (status.isNotBlank() && !isRoutine(status))
+            BasicText(status, style = Type.small.copy(color = Ink.dim))
         Spacer(Modifier.height(24.dp))
         ToolRow(ui.deleteProject, tone = Ink.failed)
     }
@@ -616,8 +605,8 @@ private fun ToolsPage(ui: UiState) {
 internal fun projectTools(ui: UiState): List<Control> =
     listOf(
         ui.install,
+        ui.build,
         ui.undo,
-        ui.previewContext,
         ui.exportApk,
         ui.exportSource,
         ui.selectScreenshot,

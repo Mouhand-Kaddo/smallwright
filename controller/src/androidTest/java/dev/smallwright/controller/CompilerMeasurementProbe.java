@@ -114,7 +114,7 @@ final class CompilerMeasurementProbe {
                 stage = "BEFORE_BUILD_" + version;
                 gate(inst, ui, pins, "before" + version);
                 AtomicLong start = new AtomicLong(), end = new AtomicLong();
-                Control build = Ui.button(ui, Labels.BUILD_SOURCE);
+                Control build = Ui.button(ui, Labels.BUILD_VERSION);
                 PhoneAlphaCounterProbe.onMain(inst, () -> PhoneAlphaCounterProbe.reveal(build));
                 inst.waitForIdleSync();
                 stage = "REAL_BUILD_" + version;

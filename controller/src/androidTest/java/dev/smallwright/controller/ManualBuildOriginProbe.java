@@ -272,7 +272,7 @@ final class ManualBuildOriginProbe {
         try {
             if (!parked.await(5, TimeUnit.SECONDS))
                 throw new AssertionError("Executor queue not parked");
-            ActiveWorkerStopProbe.visible(in, activity, Labels.BUILD_SOURCE);
+            ActiveWorkerStopProbe.visible(in, activity, Labels.BUILD_VERSION);
             if (!value(in, activity, "buildInProgress", Boolean.class))
                 throw new AssertionError("Normal Build did not queue");
             selectChat(in, activity, browsed);

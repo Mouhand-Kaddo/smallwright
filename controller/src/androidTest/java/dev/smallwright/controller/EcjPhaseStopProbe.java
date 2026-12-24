@@ -114,7 +114,7 @@ final class EcjPhaseStopProbe {
                                 + " controllerPid="
                                 + android.os.Process.myPid());
                 stage = "BUILD";
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 Object token = field(ui, "activeStop");
                 Control stop = (Control) field(ui, "stop");
                 PhoneAlphaCounterProbe.onMain(inst, () -> PhoneAlphaCounterProbe.reveal(stop));
@@ -187,7 +187,7 @@ final class EcjPhaseStopProbe {
                     return "ECJ Stop restart PASS exact source1; no auto-build/receipt/Install/export\n";
                 stage = "FRESH_BUILD";
                 ActiveWorkerStopProbe.showTools(inst, ui);
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 ActiveWorkerStopProbe.awaitIdle(inst, ui);
             } else if (!pins.getBoolean("recovered", false))
                 throw new AssertionError("No completed recovery");

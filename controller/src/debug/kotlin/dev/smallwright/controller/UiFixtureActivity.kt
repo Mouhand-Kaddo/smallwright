@@ -215,8 +215,7 @@ private fun failed(): UiState =
         )
         .apply {
             status.setText(
-                "Smallwright\nThe app's code has a mistake in GlassView.java line 41: undefined " +
-                    "method, and 2 more.",
+                "Smallwright\nThe app's code has a mistake.",
             )
             fix = Fix.ASK_BUILDER
         }

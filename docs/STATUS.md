@@ -19,6 +19,7 @@ Tested on the A33:
 
 - The new look with an apps list.
 - New app opening straight on the chat, the project taking the finished app's name, and questions such as Delete drawn in the app's own look.
+- Hiding the app's code, file names and line numbers from people, while the model still gets them.
 - One encrypted backup of every project, and restoring it.
 - A short reason when a build or install fails, and the buttons other than asking the builder to fix it.
 - The install prompt waiting for as long as it is open, and the model comparing its newest eight pictures of the app.

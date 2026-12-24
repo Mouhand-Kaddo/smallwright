@@ -222,7 +222,7 @@ enum class ModelListState {
 
 class UiState {
     val status = TextBox("Smallwright\nConnecting to isolated compiler worker...")
-    val source = TextBox(hint = "The app's main source file")
+    val source = TextBox()
     val modelRequest = TextBox(hint = "Message")
     val providerKey = TextBox(hint = "sk-or-...")
     val signInCode = TextBox(hint = "Code from OpenRouter")
@@ -243,9 +243,8 @@ class UiState {
     val install = Control(Labels.INSTALL)
     val acceptTest = Control(Labels.ACCEPT)
     val openApp = Control(Labels.OPEN_APP)
-    val build = Control(Labels.BUILD_SOURCE)
+    val build = Control(Labels.BUILD_VERSION)
     val undo = Control(Labels.UNDO)
-    val previewContext = Control(Labels.PREVIEW_CONTEXT)
     val exportApk = Control(Labels.EXPORT_APK)
     val exportSource = Control(Labels.EXPORT_SOURCE)
     val selectScreenshot = Control(Labels.SELECT_SCREENSHOT)
@@ -371,7 +370,6 @@ class UiState {
     init {
         newProject.isEnabled = true
         newChat.isEnabled = true
-        previewContext.isEnabled = true
         selectScreenshot.isEnabled = true
         importCrashReport.isEnabled = true
         clearCrashReport.isEnabled = true

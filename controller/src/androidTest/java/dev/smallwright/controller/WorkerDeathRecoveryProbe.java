@@ -124,7 +124,7 @@ final class WorkerDeathRecoveryProbe {
                         });
                 ActiveWorkerStopProbe.showTools(inst, ui);
                 stage = "START_AND_OBSERVE_ADMISSION";
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 stage = "AWAIT_EXACT_DRAIN";
                 if (!held.draining.await(5, TimeUnit.SECONDS)
                         || held.finished.getCount() == 0
@@ -198,7 +198,7 @@ final class WorkerDeathRecoveryProbe {
                 save(pins.edit().putBoolean("retryAttempted", true));
                 stage = "VISIBLE_FRESH_BUILD";
                 ActiveWorkerStopProbe.showTools(inst, ui);
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 ActiveWorkerStopProbe.awaitIdle(inst, ui);
             }
             stage = "VERIFY_NATIVE_READY";

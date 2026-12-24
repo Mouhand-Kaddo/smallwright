@@ -1,17 +1,14 @@
 package dev.smallwright.agent;
 
 import static org.junit.Assert.*;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
-import org.junit.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.Test;
 
 /** One request of a run over a fake connection: tool calls parsed, bad replies refused. */
 public final class StepProtocolTest {
@@ -131,6 +128,7 @@ public final class StepProtocolTest {
                         "write_brief",
                         "update_plan",
                         "read_crash_report",
+                        "install_app",
                         "look_at_app"),
                 names);
     }

@@ -1,19 +1,16 @@
 package dev.smallwright.agent;
 
 import static org.junit.Assert.*;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
-import org.junit.Test;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import org.junit.Test;
 
 /** A streamed reply put back together from its fragments, and how a failed stream is classed. */
 public final class ReplyStreamTest {

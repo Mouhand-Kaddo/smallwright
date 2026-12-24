@@ -1,11 +1,8 @@
 package dev.smallwright.controller;
-
 import android.content.pm.PackageInstaller;
-
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import dev.smallwright.security.ContextFilter;
-
 import java.io.IOException;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -13,6 +10,7 @@ import java.util.regex.Pattern;
 
 /** Why a build or an installation failed, in a few plain words, and the one tap that fixes it. */
 final class FailureHelp {
+    static final String CANCELLED = "Installation cancelled.";
     private static final int MAX_DETAIL_CHARS = 200;
 
     /** An AAPT2 error in one of the project's own files. */
@@ -112,7 +110,7 @@ final class FailureHelp {
             return new FailureHelp(
                     "The phone's app check, usually Play Protect, blocked the installation.", null);
         if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
-            return new FailureHelp("Installation cancelled.", null);
+            return new FailureHelp(CANCELLED, null);
         if (status == PackageInstaller.STATUS_FAILURE_STORAGE
                 || detail.contains("INSUFFICIENT_STORAGE"))
             return new FailureHelp("Not installed: your phone's storage is full.", Fix.FREE_SPACE);

@@ -1,8 +1,6 @@
 package dev.smallwright.controller;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-
 import dev.smallwright.agent.ImageClient;
 import dev.smallwright.agent.ModelClient;
 import dev.smallwright.agent.QuestionRound;
@@ -14,7 +12,6 @@ import dev.smallwright.libraries.LibraryList;
 import dev.smallwright.project.ProjectStore;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import dev.smallwright.security.ContextFilter;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.CharacterCodingException;
@@ -336,7 +333,7 @@ final class StepRun {
         javaDirectory = "java/" + source.packageName().replace('.', '/') + "/";
     }
 
-    /** Gives the run read_crash_report and look_at_app for the project's app. */
+    /** Gives the run read_crash_report, install_app and look_at_app for the project's app. */
     StepRun appLink(AppLink link) {
         this.link = java.util.Objects.requireNonNull(link);
         return this;
@@ -675,6 +672,8 @@ final class StepRun {
                 return libraries.lookUp(call.symbol, call.offset, files, steps, active);
             case RunTools.READ_CRASH_REPORT:
                 return link.readCrashReport(steps);
+            case RunTools.INSTALL_APP:
+                return link.install(files.changed() ? -1 : revision, active, steps);
             case RunTools.LOOK_AT_APP:
                 return link.look(call.activity, files.changed() ? -1 : revision, active, steps);
             case RunTools.WRITE_BRIEF:

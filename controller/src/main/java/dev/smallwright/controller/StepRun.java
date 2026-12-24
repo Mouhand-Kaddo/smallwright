@@ -1061,7 +1061,8 @@ final class StepRun {
             if (StorageFull.causedBy(failure)) throw storageFull(failure);
             lastBuildErrors = "The build failed: " + bounded(failure.getMessage());
             watch.buildFailed(lastBuildErrors);
-            steps.finishLast(StepKind.FAILED, "The build failed", "");
+            steps.finishLast(
+                    StepKind.FAILED, "The build failed", FailureHelp.build(failure).reason);
             result = lastBuildErrors;
         }
         ensureActive(active);

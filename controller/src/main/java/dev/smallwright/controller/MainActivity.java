@@ -31,6 +31,7 @@ import dev.smallwright.agent.ModelChoice;
 import dev.smallwright.agent.ModelProvider;
 import dev.smallwright.agent.OpenRouterSignIn;
 import dev.smallwright.controller.ui.Control;
+import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.controller.ui.Labels;
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Picker;
@@ -171,6 +172,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private byte[] pendingRecoveryExport;
     private int pendingRecoveryRevision;
     private InstallCoordinator installs;
+
+    /** The project whose old installed copy the person agreed to replace. */
+    private ProjectIdentity replacing;
+
     private boolean startupBlocked;
     private boolean projectBindingInProgress;
     private int projectBindingSequence;
@@ -226,6 +231,11 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     @Override
                     public void status(String message) {
                         setStatus(message);
+                    }
+
+                    @Override
+                    public void failed(String message, Fix fix) {
+                        showFailure(message, fix);
                     }
 
                     @Override
@@ -384,14 +394,23 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         installs =
                 new InstallCoordinator(
                         this,
-                        message ->
+                        new InstallCoordinator.Listener() {
+                            @Override
+                            public void onInstallStatus(String message, Fix fix) {
                                 runOnUiThread(
                                         () -> {
-                                            setStatus(message);
+                                            showFailure(message, fix);
                                             connectWorker();
                                             if (!isBusy()) checkTestHandoff(false);
                                             refreshUndo();
-                                        }));
+                                        });
+                            }
+
+                            @Override
+                            public void onRemoved(boolean worker) {
+                                runOnUiThread(() -> afterRemoval(worker));
+                            }
+                        });
         installs.register();
         try {
             bindProject(null);
@@ -403,8 +422,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             setStatus(startupRecoveryMessage);
         }
         ui.setOnInstallWorker(this::installWorker);
-        String workerProblem = workerProblem(connectWorker());
-        if (workerProblem != null && startupRecoveryMessage == null) setStatus(workerProblem);
+        ui.setOnFix(this::applyFix);
+        WorkerState workerState = connectWorker();
+        String workerProblem = workerProblem(workerState);
+        if (workerProblem != null && startupRecoveryMessage == null)
+            showFailure(
+                    workerProblem,
+                    workerState == WorkerState.OTHER_KEY ? Fix.REINSTALL_WORKER : null);
     }
 
     private WorkerState connectWorker() {
@@ -426,8 +450,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         + Labels.UPDATE_WORKER
                         + " before building.";
             case OTHER_KEY:
-                return "The installed build worker is signed with a different key. "
-                        + "Uninstall Smallwright Worker, then come back here to install it.";
+                return FailureHelp.otherWorker().reason;
             case READY:
             default:
                 return bound ? null : "The build worker refused the connection.";
@@ -442,13 +465,108 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     try {
                         installs.installWorker();
                     } catch (Exception exception) {
-                        runOnUiThread(
-                                () ->
-                                        setStatus(
-                                                "Could not start installation: "
-                                                        + exception.getMessage()));
+                        runOnUiThread(() -> showFailure(FailureHelp.installStart(exception)));
                     }
                 });
+    }
+
+    /** One tap on the button under a failure. */
+    private void applyFix(Fix fix) {
+        if (destroyed || isBusy()) return;
+        String failure = status.getText().substring(status.getText().indexOf('\n') + 1);
+        switch (fix) {
+            case ASK_BUILDER -> askBuilderToFix(failure);
+            case BUILD_AGAIN -> buildAgain();
+            case REMOVE_OLD_APP -> confirmReplaceOldApp();
+            case REINSTALL_WORKER -> {
+                if (!installsAllowed(Fix.REINSTALL_WORKER.label)) {
+                    ui.setFix(fix);
+                    return;
+                }
+                removeForFix(installs::removeWorker, fix);
+            }
+            case FREE_SPACE ->
+                    openSettingsForFix(
+                            new Intent(android.os.storage.StorageManager.ACTION_MANAGE_STORAGE));
+            case CONNECT ->
+                    openSettingsForFix(new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY));
+            case GET_PLATFORM -> {
+                ui.setPlatform(dev.smallwright.controller.ui.PlatformState.OFFER);
+                ui.setOnboarding(dev.smallwright.controller.ui.OnboardingStep.PLATFORM);
+                showFailure("Once the files are here, build again.", Fix.BUILD_AGAIN);
+            }
+        }
+    }
+
+    /** Sends the failure as an ordinary message; the tap stands for Send. A typed draft stays. */
+    private void askBuilderToFix(String failure) {
+        String draft = modelRequest.getText().toString();
+        sendRequest(failure + "\n\nPlease fix this and build the app again.");
+        if (runs.isBusy()) modelRequest.setText(draft);
+    }
+
+    private void buildAgain() {
+        if (worker == null) {
+            connectWorker();
+            showFailure(
+                    "Connecting to the build worker. Try again in a moment.", Fix.BUILD_AGAIN);
+            return;
+        }
+        startBuild();
+    }
+
+    /** Leaves for an Android settings page; the button then offers the next step. */
+    private void openSettingsForFix(Intent settings) {
+        try {
+            startActivity(settings);
+            showFailure("When that is done, build again.", Fix.BUILD_AGAIN);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            setStatus("This phone cannot open that settings page from here.");
+        }
+    }
+
+    private void confirmReplaceOldApp() {
+        ProjectIdentity project = activeProject;
+        if (project == null) return;
+        new AlertDialog.Builder(this)
+                .setTitle("Replace the old copy?")
+                .setMessage(
+                        "Android will remove the copy on your phone, and everything saved inside that"
+                                + " app is deleted. Then the app is built again, ready to install. To keep"
+                                + " the old copy, start a new project instead.")
+                .setNegativeButton("Keep it", null)
+                .setPositiveButton(
+                        "Delete and build again",
+                        (dialog, which) -> {
+                            if (destroyed || isBusy() || !project.equals(activeProject)) return;
+                            replacing = project;
+                            removeForFix(() -> installs.removeApp(project), Fix.REMOVE_OLD_APP);
+                        })
+                .show();
+    }
+
+    private void removeForFix(Runnable removal, Fix fix) {
+        try {
+            removal.run();
+        } catch (RuntimeException refused) {
+            showFailure("Android could not start the removal.", fix);
+        }
+    }
+
+    /** Carries on with what the removed copy was blocking. */
+    private void afterRemoval(boolean removedWorker) {
+        if (destroyed) return;
+        if (removedWorker) {
+            installWorker();
+            return;
+        }
+        ProjectIdentity project = replacing;
+        replacing = null;
+        if (project == null || !project.equals(activeProject) || isBusy()) {
+            setStatus("The old copy was removed. Build the app again to install the new one.");
+            return;
+        }
+        buildAgain();
     }
 
     /** Opens Android's setting when this app may not install apps yet; then it needs a new tap. */
@@ -1177,7 +1295,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             installs.install(signedArtifact, activeProject);
             setStatus("Opening Android's installer...");
         } catch (Exception exception) {
-            setStatus("Could not start installation: " + exception.getMessage());
+            showFailure(FailureHelp.installStart(exception));
         }
     }
 
@@ -2094,6 +2212,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void refreshControls() {
         boolean idle = !isBusy() && !destroyed && !startupBlocked;
+        if (runs.isBusy()) ui.setFix(null);
         boolean canSwitch =
                 idle
                         && runs.pendingRecovery() == null
@@ -3188,6 +3307,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private void setStatus(String message) {
         status.setText("Smallwright\n" + message);
+        ui.setFix(null);
+    }
+
+    private void showFailure(FailureHelp help) {
+        showFailure(help.reason, help.fix);
+    }
+
+    /** A status message with the one tap that fixes what it says, if there is one. */
+    private void showFailure(String message, Fix fix) {
+        setStatus(message);
+        ui.setFix(fix);
     }
 
     private final ServiceConnection connection =
@@ -3197,7 +3327,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     worker = IBuildService.Stub.asInterface(service);
                     try {
                         String workerStatus = worker.handshake(1);
-                        if (startupRecoveryMessage == null)
+                        if (ui.getFix() != null) {
+                            // The failure and its button stay on screen after a reconnection.
+                        } else if (startupRecoveryMessage == null)
                             setStatus(
                                     workerStatus
                                             + "\nReady to build controller-owned Java source.");
@@ -3221,6 +3353,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 public void onServiceDisconnected(ComponentName name) {
                     worker = null;
                     refreshControls();
+                    if (ui.getFix() != null) return;
                     if (startupRecoveryMessage == null)
                         setStatus(
                                 "Compiler worker disconnected. Reconnecting; retry the local build when ready.");

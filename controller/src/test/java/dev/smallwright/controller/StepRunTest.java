@@ -678,6 +678,19 @@ public final class StepRunTest {
     }
 
     @Test
+    public void aBuildThatFailsOutsideTheJavaCodeShowsWhyInItsStep() throws Exception {
+        source();
+        ScriptedModel script =
+                new ScriptedModel().calls("build", "{}").answer("The app is too large.");
+        run(script, builds(new java.io.IOException("ERROR: Generated APK exceeds size limit")));
+        Step failedBuild = shown().get(0);
+        assertEquals("The build failed", failedBuild.getText());
+        assertEquals(
+                "The app or one of its files is too large. An app may be at most 32 MB.",
+                failedBuild.getDetail());
+    }
+
+    @Test
     public void aRunWhoseLastBuildFailedEndsWithoutAnApp() throws Exception {
         source();
         ScriptedModel script =

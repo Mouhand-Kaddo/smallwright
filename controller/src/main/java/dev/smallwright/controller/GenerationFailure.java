@@ -1,5 +1,6 @@
 package dev.smallwright.controller;
 
+import dev.smallwright.controller.ui.Fix;
 import java.io.IOException;
 
 /** Fixed, nonsecret status for the boundary where a generation run stopped. */
@@ -66,7 +67,18 @@ final class GenerationFailure {
             return "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build.";
         if (failure instanceof StepRun.StaleRevision) return STALE;
         if (failure instanceof StepRun.StorageFull) return STORAGE_FULL;
+        if (stage == Stage.BUILD)
+            return "The build could not finish. "
+                    + FailureHelp.build(failure).reason
+                    + " Changes the builder saved remain.";
         return describe(stage, providerMessage);
+    }
+
+    /** The tap that fixes what {@link #runEnded} describes, or null. */
+    static Fix fix(boolean published, Exception failure, Stage stage) {
+        if (published || failure instanceof StepRun.StaleRevision) return null;
+        if (failure instanceof StepRun.StorageFull) return Fix.FREE_SPACE;
+        return stage == Stage.BUILD ? FailureHelp.build(failure).fix : null;
     }
 
     static String describe(Stage stage, String providerMessage) {

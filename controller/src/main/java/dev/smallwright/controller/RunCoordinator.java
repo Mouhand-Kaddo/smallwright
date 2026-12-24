@@ -10,6 +10,7 @@ import dev.smallwright.agent.ModelChoice;
 import dev.smallwright.agent.ModelClient;
 import dev.smallwright.agent.ReasoningLevel;
 import dev.smallwright.agent.WebPages;
+import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.controller.ui.Labels;
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
@@ -58,6 +59,9 @@ final class RunCoordinator {
 
         /** The saved source and revision the editor follows; null keeps what it shows. */
         default void saved(String source, Integer revision) {}
+
+        /** A build failed: what the status now says and the tap that fixes it. */
+        default void failed(String message, Fix fix) {}
 
         /** The note about the saved build waiting at startup; null clears it. */
         default void recoveryNote(String message) {}
@@ -283,9 +287,16 @@ final class RunCoordinator {
                             main.execute(() -> listener.saved(null, sourceRevision));
                             stopToken.ensureActive();
                             VerifiedArtifact artifact =
-                                    new LocalBuildCoordinator(context, projectSource, project)
-                                            .buildCommittedRevision(
-                                                    sourceRevision, version, worker.get());
+                                    BuildRetry.run(
+                                            () ->
+                                                    new LocalBuildCoordinator(
+                                                                    context, projectSource, project)
+                                                            .buildCommittedRevision(
+                                                                    sourceRevision,
+                                                                    version,
+                                                                    worker.get()),
+                                            () -> !stopToken.requested,
+                                            Thread::sleep);
                             stopToken.ensureActive();
                             stopToken.completion.finish(
                                     () -> !stopToken.requested,
@@ -309,23 +320,15 @@ final class RunCoordinator {
                         } catch (Exception exception) {
                             Log.w("SmallwrightBuild", "Local build failed", exception);
                             main.execute(
-                                    () ->
+                                    () -> {
+                                        FailureHelp help = FailureHelp.build(exception);
+                                        if (stopToken.requested)
                                             listener.status(
-                                                    stopToken.requested
-                                                            ? "Local build stopped. Saved source remains; no new APK is ready."
-                                                            : exception
-                                                                            instanceof
-                                                                            JavaCompileFailure
-                                                                    ? "Java source did not compile. Saved source remains; edit it and Build again. No new APK is ready."
-                                                                    : exception
-                                                                                    instanceof
-                                                                                    ArtifactValidator
-                                                                                            .Refused
-                                                                            ? "Local build failed: "
-                                                                                    + exception
-                                                                                            .getMessage()
-                                                                                    + ". No new APK is ready."
-                                                                            : "Local build failed. No new APK is ready."));
+                                                    "Local build stopped. Saved source remains; no new APK is ready.");
+                                        else
+                                            listener.failed(
+                                                    "Local build failed. " + help.reason, help.fix);
+                                    });
                         } finally {
                             main.execute(
                                     () -> {
@@ -446,10 +449,17 @@ final class RunCoordinator {
                                                                 ? "Saved build stopped. Source remains; no APK is ready."
                                                                 : stopToken.completion.isFinished()
                                                                         ? "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build."
-                                                                        : "Saved source remains, but its interrupted build could not "
-                                                                                + "be verified. Review the source and start a new build.";
+                                                                        : "Saved source remains, but its interrupted build failed. "
+                                                                                + FailureHelp.build(
+                                                                                                failure)
+                                                                                        .reason;
                                         listener.recoveryNote(note);
-                                        listener.status(note);
+                                        if (workerBusy
+                                                || stopToken.requested
+                                                || stopToken.completion.isFinished())
+                                            listener.status(note);
+                                        else
+                                            listener.failed(note, FailureHelp.build(failure).fix);
                                     });
                         } finally {
                             main.execute(
@@ -773,9 +783,17 @@ final class RunCoordinator {
                         if (!platformFiles.isPresent()) throw new StepRun.PlatformFilesMissing();
                         int version = buildVersion[0];
                         VerifiedArtifact built =
-                                new LocalBuildCoordinator(context, projectSource, project)
-                                        .buildCommittedRevision(
-                                                revision, version, buildId, approvedWorker);
+                                BuildRetry.run(
+                                        () ->
+                                                new LocalBuildCoordinator(
+                                                                context, projectSource, project)
+                                                        .buildCommittedRevision(
+                                                                revision,
+                                                                version,
+                                                                buildId,
+                                                                currentWorker(approvedWorker)),
+                                        () -> !stopToken.requested,
+                                        Thread::sleep);
                         built.verifyUnchanged();
                         saveNextVersion(project, version);
                         SignedArtifactReceipt.publish(context, project, revision, version, built);
@@ -858,8 +876,12 @@ final class RunCoordinator {
             main.execute(
                     () -> {
                         listener.offer(offer);
-                        listener.status(
-                                stopToken.requested ? GenerationFailure.RUN_STOPPED : message);
+                        if (stopToken.requested) listener.status(GenerationFailure.RUN_STOPPED);
+                        else
+                            listener.failed(
+                                    message,
+                                    GenerationFailure.fix(
+                                            stopToken.completion.isFinished(), failure, stage[0]));
                         if (stopToken.requested) notices.stopped();
                         else notices.failed(message);
                     });
@@ -894,6 +916,15 @@ final class RunCoordinator {
                         listener.changed();
                     });
         }
+    }
+
+    /**
+     * The worker connection to build with: the one approved at the send, or the new one Android made
+     * after the worker restarted. Both reach the same installed worker, checked when it was bound.
+     */
+    private IBuildService currentWorker(IBuildService approved) {
+        if (approved.asBinder().isBinderAlive()) return approved;
+        return worker.get();
     }
 
     /** Keeps the steps shown so far, so the chat can tell them if the process ends now. */

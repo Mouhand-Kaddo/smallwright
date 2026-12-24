@@ -22,6 +22,13 @@ import java.util.Collections;
 import javax.security.auth.x500.X500Principal;
 
 final class ProjectSigner {
+    /** The project's app is installed, but signed with a key this project does not have. */
+    static final class InstalledWithOtherKey extends SecurityException {
+        InstalledWithOtherKey() {
+            super("Installed app signer is incompatible with this project signer");
+        }
+    }
+
     private static final String ALIAS = "generated-counter-alpha";
     private static final String PROJECT_ID = "counter-alpha";
     private final String oldAlias;
@@ -254,8 +261,7 @@ final class ProjectSigner {
                 }
             }
         }
-        throw new SecurityException(
-                "Installed app signer is incompatible with this project signer");
+        throw new InstalledWithOtherKey();
     }
 
     private Signature installedSigner(Context context) throws Exception {

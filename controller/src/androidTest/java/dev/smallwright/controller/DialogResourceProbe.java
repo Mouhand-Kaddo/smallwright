@@ -495,8 +495,7 @@ final class DialogResourceProbe {
                     String status =
                             mainValue(
                                     in, () -> ((TextBox) field(ui, "status")).getText().toString());
-                    if (!status.equals(
-                            "Java source did not compile. Saved source remains; edit it and Build again. No new APK is ready."))
+                    if (!status.contains("The app's code has a mistake"))
                         throw new AssertionError("Expected actual JavaCompileFailure status");
                     requireNotReady(in, ui, target, project, source.revision());
                     save(pins.edit().putBoolean("redVerified", true));

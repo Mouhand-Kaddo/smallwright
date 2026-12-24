@@ -29,10 +29,12 @@ Updated 2026-12-24. The full history up to 2026-10-25 is in
 
 ## Latest verification
 
-- 2026-12-24, host only, not yet on a phone: a failed build or install now says
-  why and what to do (`FailureHelp`), including an installed app signed with
-  another key. 789 controller tests pass; lint and the format check were not
-  run.
+- 2026-12-24, host only, not yet on a phone: a failed build or install shows a
+  short reason and one button that fixes it (`FailureHelp`, `Fix`), and a build
+  the worker dropped is retried by itself (`BuildRetry`). Replacing an app or
+  worker signed with another key uses Android's uninstall prompt, which needs
+  the new `REQUEST_DELETE_PACKAGES` permission. 794 controller tests pass; lint
+  and the format check were not run.
 
 - 2026-11-09, A33, debug builds beside the release app: presses show, folded
   steps open in place, the menu keeps the finger's speed, and right-to-left

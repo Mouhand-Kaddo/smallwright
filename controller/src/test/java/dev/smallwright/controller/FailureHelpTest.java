@@ -1,11 +1,11 @@
 package dev.smallwright.controller;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import android.content.pm.PackageInstaller;
 
+import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
 
 import org.junit.Test;
@@ -20,147 +20,172 @@ public final class FailureHelpTest {
     private static final String WORKER_CACHE =
             "/data/user/0/dev.smallwright.worker/cache/active-build/";
 
-    /** The failure the controller raises for this answer from the worker. */
-    private static String worker(String answer) {
+    /** What the person sees for this answer from the worker. */
+    private static FailureHelp worker(String answer) {
         try {
             LocalBuildCoordinator.requireWorkerSuccess(answer);
         } catch (IOException failure) {
-            return FailureHelp.build(failure).toString();
+            return FailureHelp.build(failure);
         }
         throw new AssertionError("Not a failure: " + answer);
     }
 
-    private static void has(String text, String... parts) {
-        for (String part : parts) assertTrue(text, text.contains(part));
+    private static void shows(FailureHelp help, String reason, Fix fix) {
+        assertEquals(reason, help.reason);
+        assertEquals(fix, help.fix);
     }
 
     @Test
-    public void anAppInstalledWithAnotherKeySaysWhyAndWhatUninstallingCosts() {
-        String help = FailureHelp.build(new ProjectSigner.InstalledWithOtherKey()).toString();
-        has(help, "signed with a different key", "Uninstall that copy", "deletes its saved data");
-        String run =
-                GenerationFailure.runEnded(
-                        false,
-                        false,
-                        new ProjectSigner.InstalledWithOtherKey(),
-                        GenerationFailure.Stage.BUILD,
-                        null);
+    public void anAppInstalledWithAnotherKeyOffersToReplaceIt() {
+        ProjectSigner.InstalledWithOtherKey failure = new ProjectSigner.InstalledWithOtherKey();
+        shows(
+                FailureHelp.build(failure),
+                "An older copy of this app is on your phone, and Android cannot update it.",
+                Fix.REMOVE_OLD_APP);
+        GenerationFailure.Stage build = GenerationFailure.Stage.BUILD;
         assertEquals(
-                "The builder stopped during a build on this phone. "
-                        + help
-                        + " Changes it saved remain; send a message to continue.",
-                run);
+                "The build could not finish. An older copy of this app is on your phone, and"
+                        + " Android cannot update it. Changes the builder saved remain.",
+                GenerationFailure.runEnded(false, false, failure, build, null));
+        assertEquals(Fix.REMOVE_OLD_APP, GenerationFailure.fix(false, failure, build));
+        assertNull(GenerationFailure.fix(true, failure, build));
+        assertNull(GenerationFailure.fix(false, failure, GenerationFailure.Stage.MODEL));
+        assertEquals(
+                Fix.FREE_SPACE,
+                GenerationFailure.fix(
+                        false,
+                        new StepRun.StorageFull(new IOException("ENOSPC")),
+                        GenerationFailure.Stage.MODEL));
     }
 
     @Test
-    public void compileErrorsNameTheFirstLinesInPlainWords() throws Exception {
+    public void codeMistakesNameTheFirstAndGoToTheBuilder() throws Exception {
         TreeMap<String, byte[]> sources = new TreeMap<>();
-        sources.put("java/app/Main.java", "a\nb\nc\nd\n".getBytes(StandardCharsets.UTF_8));
+        sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
-        for (int line = 1; line <= 4; line++)
+        for (int line = 1; line <= 3; line++)
             problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);
-        String help =
+        shows(
                 FailureHelp.build(
-                                new JavaCompileFailure(
-                                        CompilerDiagnostics.decode(report.toBytes(), sources)))
-                        .toString();
-        has(help, "Main.java line 1: undefined method.", "Main.java line 3:", "And 1 more.");
-        assertFalse(help, help.contains("line 4"));
-        has(worker("COMPILE_ERROR"), "The Java code has errors. Ask the builder");
+                        new JavaCompileFailure(
+                                CompilerDiagnostics.decode(report.toBytes(), sources))),
+                "The app's code has a mistake in Main.java line 1: undefined method, and 2 more.",
+                Fix.ASK_BUILDER);
+        shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
     }
 
     @Test
-    public void resourceErrorsNameTheProjectFileWithoutPrivateFolders() {
-        String help =
+    public void resourceMistakesNameTheProjectFileWithoutPrivateFolders() {
+        shows(
                 worker(
                         "ERROR: Packaged AAPT2 failed: "
                                 + WORKER_CACHE
                                 + "res/layout/main.xml:5: error: resource string/hello not found.\n"
-                                + "error: failed linking references.");
-        has(help, "in res/layout/main.xml line 5: resource string/hello not found. Ask");
-        assertFalse(help, help.contains("/data/"));
-        String library =
+                                + "error: failed linking references."),
+                "The app's screens or texts have a mistake in res/layout/main.xml line 5: resource"
+                        + " string/hello not found.",
+                Fix.ASK_BUILDER);
+        shows(
                 worker(
                         "ERROR: Packaged AAPT2 failed: "
                                 + WORKER_CACHE
                                 + "libraries/1/res/values/a.xml:2: error: bad value in "
                                 + WORKER_CACHE
-                                + "libraries/1/res/values/a.xml");
-        assertFalse(library, library.contains("/data/") || library.contains("line 2"));
-        has(library, "bad value in a.xml.");
-        has(worker("ERROR: Packaged AAPT2 failed: "), "manifest have an error. Ask");
+                                + "libraries/1/res/values/a.xml"),
+                "The app's screens or texts have a mistake: bad value in a.xml.",
+                Fix.ASK_BUILDER);
+        shows(
+                worker("ERROR: Packaged AAPT2 failed: "),
+                "The app's screens or texts have a mistake.",
+                Fix.ASK_BUILDER);
     }
 
     @Test
-    public void workerAnswersSayWhatToDo() {
-        has(worker("ERROR: Worker busy"), "another build", "Wait a little");
-        has(worker("SNAPSHOT_TIMEOUT"), "took too long", "Close other apps");
-        has(worker("ERROR: Packaged AAPT2 timed out"), "took too long");
-        has(worker("ERROR: write failed: ENOSPC (No space left on device)"), "storage is full");
-        has(worker("ERROR: Could not create build scratch directory"), "low on storage");
-        has(worker("ERROR: Generated APK exceeds size limit"), "too large", "smaller pictures");
-        has(worker("ERROR: Input exceeds size limit"), "too large");
-        has(
+    public void everyWorkerAnswerHasItsFix() {
+        assertEquals(Fix.BUILD_AGAIN, worker("ERROR: Worker busy").fix);
+        assertEquals(Fix.BUILD_AGAIN, worker("SNAPSHOT_TIMEOUT").fix);
+        assertEquals(Fix.BUILD_AGAIN, worker("ERROR: Packaged AAPT2 timed out").fix);
+        assertEquals(
+                Fix.FREE_SPACE,
+                worker("ERROR: write failed: ENOSPC (No space left on device)").fix);
+        assertEquals(Fix.FREE_SPACE, worker("ERROR: Could not create build scratch directory").fix);
+        assertEquals(Fix.ASK_BUILDER, worker("ERROR: Generated APK exceeds size limit").fix);
+        shows(
                 worker("ERROR: Compilation failed to complete"),
-                "The build worker reported: Compilation failed to complete. Build again.");
+                "The build worker reported: Compilation failed to complete.",
+                Fix.ASK_BUILDER);
     }
 
     @Test
-    public void setupLibrariesAndUnknownFailuresSayWhatToDo() {
-        has(
-                FailureHelp.build(new StepRun.PlatformFilesMissing()).toString(),
-                "Get Android platform files");
-        has(
+    public void setupLibrariesAndUnknownFailuresHaveTheirFix() {
+        assertEquals(Fix.GET_PLATFORM, FailureHelp.build(new StepRun.PlatformFilesMissing()).fix);
+        assertEquals(
+                Fix.GET_PLATFORM,
                 FailureHelp.build(
                                 new IOException(
                                         "The Android platform files are missing or changed"))
-                        .toString(),
-                "Get Android platform files");
-        has(
+                        .fix);
+        String libraries = "The project's libraries could not be prepared: ";
+        assertEquals(
+                Fix.CONNECT,
                 FailureHelp.build(
                                 new IOException(
-                                        "The project's libraries could not be prepared: Could not"
-                                                + " reach Maven Central for a.pom: the phone may be"
-                                                + " offline"))
-                        .toString(),
-                "the phone may be offline. Check the phone's Internet connection");
-        String unknown = FailureHelp.build(new IllegalStateException("secret text")).toString();
-        has(unknown, "(IllegalStateException)", "Build again");
-        assertFalse(unknown, unknown.contains("secret"));
-        has(FailureHelp.build(new IOException()).toString(), "(IOException)");
+                                        libraries
+                                                + "Could not reach Maven Central for a.pom: the"
+                                                + " phone may be offline"))
+                        .fix);
+        assertEquals(
+                Fix.ASK_BUILDER,
+                FailureHelp.build(new IOException(libraries + "a:b:1 is not on Maven Central"))
+                        .fix);
+        shows(
+                FailureHelp.build(new IllegalStateException("secret text")),
+                "Something unexpected went wrong (IllegalStateException).",
+                Fix.BUILD_AGAIN);
+        shows(
+                FailureHelp.build(new IOException()),
+                "Something unexpected went wrong (IOException).",
+                Fix.BUILD_AGAIN);
+        assertEquals(
+                Fix.REINSTALL_WORKER,
+                FailureHelp.build(new SecurityException("Unauthorized build worker caller")).fix);
     }
 
     @Test
-    public void installFailuresSayWhatToDo() {
+    public void installFailuresHaveTheirFix() {
         int aborted = PackageInstaller.STATUS_FAILURE_ABORTED;
-        assertEquals(
+        shows(
+                FailureHelp.install(aborted, "INSTALL_FAILED_ABORTED: User rejected", false),
                 "Installation cancelled.",
-                FailureHelp.install(aborted, "INSTALL_FAILED_ABORTED: User rejected", false));
-        has(
+                null);
+        shows(
                 FailureHelp.install(aborted, "INSTALL_FAILED_VERIFICATION_FAILURE", false),
-                "Play Protect",
-                "tap Install on this phone again");
+                "The phone's app check, usually Play Protect, blocked the installation.",
+                null);
         int conflict = PackageInstaller.STATUS_FAILURE_CONFLICT;
         String otherKey = "INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match";
-        has(FailureHelp.install(conflict, otherKey, false), "Uninstall that copy", "saved data");
-        has(FailureHelp.install(conflict, otherKey, true), "Uninstall Smallwright Worker");
-        has(
-                FailureHelp.install(PackageInstaller.STATUS_FAILURE_STORAGE, null, false),
-                "Free some space");
-        has(
+        assertEquals(Fix.REMOVE_OLD_APP, FailureHelp.install(conflict, otherKey, false).fix);
+        assertEquals(Fix.REINSTALL_WORKER, FailureHelp.install(conflict, otherKey, true).fix);
+        assertEquals(
+                Fix.FREE_SPACE,
+                FailureHelp.install(PackageInstaller.STATUS_FAILURE_STORAGE, null, false).fix);
+        assertEquals(
+                Fix.BUILD_AGAIN,
                 FailureHelp.install(
-                        PackageInstaller.STATUS_FAILURE_INVALID,
-                        "INSTALL_FAILED_VERSION_DOWNGRADE",
-                        false),
-                "Build again");
-        has(FailureHelp.install(PackageInstaller.STATUS_FAILURE_BLOCKED, null, false), "blocked");
-        String unknown = FailureHelp.install(PackageInstaller.STATUS_FAILURE, null, false);
-        assertFalse(unknown, unknown.contains("null"));
-        has(
-                FailureHelp.installStart(new IOException("Artifact changed after verification")),
-                "Build again");
+                                PackageInstaller.STATUS_FAILURE_INVALID,
+                                "INSTALL_FAILED_VERSION_DOWNGRADE",
+                                false)
+                        .fix);
+        shows(
+                FailureHelp.install(PackageInstaller.STATUS_FAILURE, null, false),
+                "Installation failed.",
+                null);
+        assertEquals(
+                Fix.BUILD_AGAIN,
+                FailureHelp.installStart(new IOException("Artifact changed after verification"))
+                        .fix);
     }
 }

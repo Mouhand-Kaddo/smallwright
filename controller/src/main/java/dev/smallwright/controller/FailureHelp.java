@@ -2,7 +2,7 @@ package dev.smallwright.controller;
 
 import android.content.pm.PackageInstaller;
 
-import dev.smallwright.controller.ui.Labels;
+import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import dev.smallwright.security.ContextFilter;
 
@@ -11,13 +11,9 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Why a build or an installation failed, and what the person can do about it, in plain words. */
+/** Why a build or an installation failed, in a few plain words, and the one tap that fixes it. */
 final class FailureHelp {
-    private static final int MAX_DETAIL_CHARS = 300;
-    private static final int MAX_COMPILE_ERRORS = 3;
-    private static final String FIX_IN_CHAT =
-            "Ask the builder in the chat to fix it, then build again.";
-    private static final String BUILD_AGAIN = "Build again.";
+    private static final int MAX_DETAIL_CHARS = 200;
 
     /** An AAPT2 error in one of the project's own files. */
     private static final Pattern PROJECT_FILE_ERROR =
@@ -25,210 +21,168 @@ final class FailureHelp {
 
     private static final Pattern PRIVATE_DIRECTORY = Pattern.compile("/(?:data|storage)/\\S*/");
 
-    /** What went wrong, in one or more sentences. */
+    /** What went wrong, for the person. */
     final String reason;
 
-    /** What to do next. */
-    final String fix;
+    /** What the button under the reason does, or null when there is nothing to offer. */
+    final Fix fix;
 
-    private FailureHelp(String reason, String fix) {
+    private FailureHelp(String reason, Fix fix) {
         this.reason = reason;
         this.fix = fix;
     }
 
-    @Override
-    public String toString() {
-        return reason + " " + fix;
+    /** The build worker died, stalled or lost its connection; the project is not at fault. */
+    static boolean workerStumbled(Throwable failure) {
+        if (failure instanceof android.os.DeadObjectException) return true;
+        String message = failure.getMessage() == null ? "" : failure.getMessage();
+        return message.equals("Worker is not connected")
+                || message.startsWith("Worker snapshot transfer timed out");
     }
 
     static FailureHelp build(Throwable failure) {
         if (StepRun.StorageFull.causedBy(failure))
-            return new FailureHelp(
-                    "Your phone's storage is full.",
-                    "Free some space on the phone, then build again.");
-        if (failure instanceof ProjectSigner.InstalledWithOtherKey)
-            return new FailureHelp(
-                    "The copy of this app on your phone was signed with a different key, so Android"
-                            + " would refuse the update. This usually happens when Smallwright was"
-                            + " reinstalled or its data was cleared after that copy was made.",
-                    "Uninstall that copy, which deletes its saved data, then build again. To keep"
-                            + " it, start a new project instead.");
+            return new FailureHelp("Your phone's storage is full.", Fix.FREE_SPACE);
+        if (failure instanceof ProjectSigner.InstalledWithOtherKey) return oldCopy();
         if (failure instanceof WorkerBusyFailure)
-            return new FailureHelp(
-                    "The build worker is still finishing another build.",
-                    "Wait a little, then build again.");
+            return new FailureHelp("The build worker is still busy.", Fix.BUILD_AGAIN);
         if (failure instanceof JavaCompileFailure)
             return new FailureHelp(
-                    "The Java code has errors." + compileErrors((JavaCompileFailure) failure),
-                    FIX_IN_CHAT);
-        if (failure instanceof android.os.RemoteException) return workerStopped();
+                    "The app's code has a mistake" + compileError((JavaCompileFailure) failure),
+                    Fix.ASK_BUILDER);
         String message = failure.getMessage() == null ? "" : failure.getMessage();
+        if (failure instanceof android.os.RemoteException
+                || message.contains("REQUEST_TIMEOUT")
+                || workerStumbled(failure))
+            return new FailureHelp(
+                    "The build worker stopped. Closing other apps can help.", Fix.BUILD_AGAIN);
         if (failure instanceof StepRun.PlatformFilesMissing
                 || message.contains("platform files are missing")
                 || message.contains("platform files are not on this phone"))
             return new FailureHelp(
-                    "The Android platform files are missing or damaged on this phone.",
-                    "Download them with "
-                            + Labels.GET_PLATFORM
-                            + " in the menu, then build again.");
-        if (message.equals("Worker is not connected"))
-            return new FailureHelp(
-                    "The build worker is not connected.",
-                    "Close Smallwright and open it again, then build again.");
-        if (message.contains("REQUEST_TIMEOUT")) return workerStopped();
+                    "The Android platform files are missing or damaged.", Fix.GET_PLATFORM);
         if (message.contains("timed out"))
-            return new FailureHelp(
-                    "The build took too long, which can happen when the phone is busy.",
-                    "Close other apps, then build again.");
+            return new FailureHelp("The build took too long.", Fix.BUILD_AGAIN);
         if (message.startsWith("The project's libraries could not be prepared"))
-            return new FailureHelp(
-                    sentence(message),
-                    message.contains("Could not reach")
-                            ? "Check the phone's Internet connection, then build again."
-                            : "Build again, or ask the builder in the chat to use another"
-                                  + " library.");
+            return message.contains("Could not reach")
+                    ? new FailureHelp(
+                            "A library could not be downloaded. The phone may be offline.",
+                            Fix.CONNECT)
+                    : new FailureHelp(sentence(message), Fix.ASK_BUILDER);
         if (message.contains("size limit") || message.contains("invalid artifact size"))
             return new FailureHelp(
                     "The app or one of its files is too large. An app may be at most 32 MB.",
-                    "Ask the builder in the chat to use smaller pictures or fewer libraries, then"
-                            + " build again.");
+                    Fix.ASK_BUILDER);
         if (message.contains("Packaged AAPT2 failed"))
             return new FailureHelp(
-                    "The app's screens, texts or manifest have an error" + resourceError(message),
-                    FIX_IN_CHAT);
+                    "The app's screens or texts have a mistake" + resourceError(message),
+                    Fix.ASK_BUILDER);
         if (message.startsWith("ERROR: Could not create"))
-            return new FailureHelp(
-                    "The build worker could not write its files. The phone may be low on storage.",
-                    "Free some space on the phone, then build again.");
+            return new FailureHelp("The phone may be low on storage.", Fix.FREE_SPACE);
         if (message.equals("Stale project revision")
                 || message.equals("Saved source revision changed")
                 || message.equals("Project is busy"))
-            return new FailureHelp(
-                    "The project changed or was in use during the build.", BUILD_AGAIN);
+            return new FailureHelp("The project changed during the build.", Fix.BUILD_AGAIN);
         if (message.contains("Unauthorized build worker caller"))
             return new FailureHelp(
-                    "The build worker does not recognize this copy of Smallwright.",
-                    "Uninstall Smallwright Worker, open Smallwright again and tap "
-                            + Labels.INSTALL_WORKER
-                            + ".");
+                    "The build worker does not match this copy of Smallwright.",
+                    Fix.REINSTALL_WORKER);
         if (failure instanceof ArtifactValidator.Refused)
             return new FailureHelp(
-                    "The finished app was refused: " + sentence(message), FIX_IN_CHAT);
+                    "The finished app was refused: " + sentence(message), Fix.ASK_BUILDER);
         if (message.startsWith("ERROR: "))
             return new FailureHelp(
                     "The build worker reported: " + sentence(message.substring(7)),
-                    "Build again. If it fails the same way, ask the builder in the chat to fix"
-                        + " it.");
+                    Fix.ASK_BUILDER);
         if (failure instanceof IOException && !message.isEmpty())
-            return new FailureHelp(sentence(message), BUILD_AGAIN);
+            return new FailureHelp(sentence(message), Fix.BUILD_AGAIN);
         return new FailureHelp(
                 "Something unexpected went wrong (" + failure.getClass().getSimpleName() + ").",
-                "Build again. If it keeps failing, report it on Smallwright's GitHub page with this"
-                        + " message.");
+                Fix.BUILD_AGAIN);
     }
 
     /**
      * What an unsuccessful {@link PackageInstaller} status means. Android's own text is read first:
-     * one public status covers several causes, and a blocked app arrives as an aborted install.
+     * one public status covers several causes, and a blocked app arrives as an aborted install. No
+     * button is offered where the Install button already on screen is the way to try again.
      */
-    static String install(int status, String message, boolean worker) {
+    static FailureHelp install(int status, String message, boolean worker) {
         String detail = message == null ? "" : message;
-        String retry = worker ? "try again" : "tap " + Labels.INSTALL + " again";
         if (detail.contains("VERIFICATION"))
-            return "Installation blocked: the phone's app check, usually Google Play Protect, did"
-                    + " not allow it. To see why, "
-                    + retry
-                    + " and read what the check says; it may offer a way to continue.";
-        if (status == PackageInstaller.STATUS_FAILURE_ABORTED) return "Installation cancelled.";
-        if (detail.contains("VERSION_DOWNGRADE"))
-            return worker
-                    ? "Installation failed: a newer build worker is already on this phone. Update"
-                            + " Smallwright, or uninstall Smallwright Worker and install it again."
-                    : "Installation failed: a newer version of this app is already on this phone."
-                            + " Build again to get a higher version, then install that.";
+            return new FailureHelp(
+                    "The phone's app check, usually Play Protect, blocked the installation.", null);
+        if (status == PackageInstaller.STATUS_FAILURE_ABORTED)
+            return new FailureHelp("Installation cancelled.", null);
         if (status == PackageInstaller.STATUS_FAILURE_STORAGE
                 || detail.contains("INSUFFICIENT_STORAGE"))
-            return "Installation failed: the phone does not have enough free storage. Free some"
-                    + " space, then "
-                    + retry
-                    + ".";
-        if (detail.contains("UPDATE_INCOMPATIBLE"))
+            return new FailureHelp("Not installed: your phone's storage is full.", Fix.FREE_SPACE);
+        if (detail.contains("UPDATE_INCOMPATIBLE")) return worker ? otherWorker() : oldCopy();
+        if (detail.contains("VERSION_DOWNGRADE"))
             return worker
-                    ? "Installation failed: the installed build worker is signed with a different"
-                            + " key. Uninstall Smallwright Worker, then come back here to install"
-                            + " it."
-                    : "Installation failed: the copy of this app on your phone was signed with a"
-                            + " different key. Uninstall that copy, which deletes its saved data,"
-                            + " then "
-                            + retry
-                            + ".";
-        if (status == PackageInstaller.STATUS_FAILURE_CONFLICT)
-            return "Installation failed: it conflicts with an app already on this phone."
-                    + android(detail);
+                    ? new FailureHelp(
+                            "A newer build worker is already installed.", Fix.REINSTALL_WORKER)
+                    : new FailureHelp(
+                            "A newer version of this app is already installed.", Fix.BUILD_AGAIN);
         if (status == PackageInstaller.STATUS_FAILURE_BLOCKED)
-            return "Installation blocked by the phone. A work profile, parental controls or a"
-                    + " security setting such as Samsung's Auto Blocker can do this. Allow it"
-                    + " there, then "
-                    + retry
-                    + "."
-                    + android(detail);
+            return new FailureHelp(
+                    "The phone's security settings, such as Samsung's Auto Blocker, blocked the"
+                            + " installation.",
+                    null);
         if (status == PackageInstaller.STATUS_FAILURE_INCOMPATIBLE)
-            return "Installation failed: this phone cannot run the app."
-                    + (worker
-                            ? " Smallwright needs Android 12 or newer on a 64-bit ARM phone."
-                            : " A library in it may not support this phone; ask the builder in the"
-                                    + " chat to replace it.")
-                    + android(detail);
-        if (status == PackageInstaller.STATUS_FAILURE_INVALID)
-            return "Installation failed: Android could not accept the app file. "
-                    + (worker
-                            ? "Install Smallwright again from its download page."
-                            : "Build again, then install the new version.")
-                    + android(detail);
-        return "Installation failed. To retry, " + retry + "." + android(detail);
+            return worker
+                    ? new FailureHelp(
+                            "This phone cannot run the build worker. It needs Android 12 or newer"
+                                    + " on a 64-bit ARM phone.",
+                            null)
+                    : new FailureHelp("This phone cannot run the app.", Fix.ASK_BUILDER);
+        if (status == PackageInstaller.STATUS_FAILURE_INVALID && !worker)
+            return new FailureHelp("Android did not accept the app file.", Fix.BUILD_AGAIN);
+        return new FailureHelp(
+                "Installation failed." + (detail.isEmpty() ? "" : " " + sentence(detail)), null);
     }
 
     /** Why an installation could not even be handed to Android. */
-    static String installStart(Throwable failure) {
+    static FailureHelp installStart(Throwable failure) {
         if (StepRun.StorageFull.causedBy(failure))
-            return "Could not start installation: your phone's storage is full. Free some space on"
-                    + " the phone, then try again.";
+            return install(PackageInstaller.STATUS_FAILURE_STORAGE, null, false);
         String message = failure.getMessage() == null ? "" : failure.getMessage();
         if (message.contains("after verification"))
-            return "Could not start installation: the app file changed since it was built. Build"
-                    + " again, then install the new version.";
-        return "Could not start installation: "
-                + (message.isEmpty() ? failure.getClass().getSimpleName() + "." : sentence(message))
-                + " Close Smallwright, open it again and retry.";
-    }
-
-    private static FailureHelp workerStopped() {
+            return new FailureHelp("The app file changed since it was built.", Fix.BUILD_AGAIN);
         return new FailureHelp(
-                "The build worker stopped before it finished. The phone may have run low on memory,"
-                        + " or the build took longer than 10 minutes.",
-                "Close other apps, then build again.");
+                "Could not start installation: "
+                        + (message.isEmpty()
+                                ? failure.getClass().getSimpleName() + "."
+                                : sentence(message)),
+                null);
     }
 
-    private static String compileErrors(JavaCompileFailure failure) {
+    /** The build worker on the phone is signed with another key, so it is never used. */
+    static FailureHelp otherWorker() {
+        return new FailureHelp(
+                "The build worker on this phone belongs to another copy of Smallwright.",
+                Fix.REINSTALL_WORKER);
+    }
+
+    private static FailureHelp oldCopy() {
+        return new FailureHelp(
+                "An older copy of this app is on your phone, and Android cannot update it.",
+                Fix.REMOVE_OLD_APP);
+    }
+
+    private static String compileError(JavaCompileFailure failure) {
         CompilerDiagnostics.Report report = failure.diagnostics;
-        if (report == null) return "";
-        StringBuilder text = new StringBuilder();
-        int shown = 0;
-        for (CompilerDiagnostics.Problem problem : report.problems) {
-            if (shown++ == MAX_COMPILE_ERRORS) break;
-            String path = problem.file < report.paths.size() ? report.paths.get(problem.file) : "?";
-            String name = EcjProblemNames.name(problem.id);
-            text.append(' ')
-                    .append(path.substring(path.lastIndexOf('/') + 1))
-                    .append(" line ")
-                    .append(problem.line)
-                    .append(": ")
-                    .append(name == null ? "problem " + problem.id : words(name))
-                    .append('.');
-        }
-        int more = report.problems.size() - MAX_COMPILE_ERRORS;
-        if (more > 0) text.append(" And ").append(more).append(" more.");
-        return text.toString();
+        if (report == null || report.problems.isEmpty()) return ".";
+        CompilerDiagnostics.Problem first = report.problems.get(0);
+        String path = first.file < report.paths.size() ? report.paths.get(first.file) : "?";
+        String name = EcjProblemNames.name(first.id);
+        int more = report.problems.size() - 1;
+        return " in "
+                + path.substring(path.lastIndexOf('/') + 1)
+                + " line "
+                + first.line
+                + ": "
+                + (name == null ? "problem " + first.id : words(name))
+                + (more > 0 ? ", and " + more + " more." : ".");
     }
 
     /** "UndefinedMethod" as "undefined method". */
@@ -251,10 +205,6 @@ final class FailureHelp {
             if (other == null) other = line.substring(line.indexOf("error: ") + 7);
         }
         return other == null ? "." : ": " + sentence(other);
-    }
-
-    private static String android(String detail) {
-        return detail.isEmpty() ? "" : " Android said: " + sentence(detail);
     }
 
     /** Text from a tool or Android, without private folders, cut to a length for the screen. */

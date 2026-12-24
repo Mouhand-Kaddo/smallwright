@@ -9,13 +9,18 @@ import android.content.IntentSender;
 import android.content.pm.PackageInstaller;
 import android.os.Build;
 import android.os.FileUtils;
+import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.project.ProjectIdentity;
 import java.io.InputStream;
 import java.io.OutputStream;
 
 final class InstallCoordinator {
     interface Listener {
-        void onInstallStatus(String status);
+        /** What the status now says, and the tap that fixes a failure, or null. */
+        void onInstallStatus(String status, Fix fix);
+
+        /** The person let Android remove the app or, for {@code worker}, the build worker. */
+        void onRemoved(boolean worker);
     }
 
     private interface ApkWriter {
@@ -24,12 +29,17 @@ final class InstallCoordinator {
 
     private static final String ACTION_STATUS = "dev.smallwright.controller.INSTALL_STATUS";
     private static final String EXTRA_WORKER = "dev.smallwright.controller.INSTALLS_WORKER";
+    private static final String EXTRA_REMOVAL = "dev.smallwright.controller.REMOVAL";
+    private static final int REMOVE_APP_REQUEST = -1;
+    private static final int REMOVE_WORKER_REQUEST = -2;
     private final Context context;
     private final Listener listener;
     private final BroadcastReceiver receiver =
             new BroadcastReceiver() {
                 @Override
                 public void onReceive(Context ignored, Intent intent) {
+                    boolean worker = intent.getBooleanExtra(EXTRA_WORKER, false);
+                    boolean removal = intent.getBooleanExtra(EXTRA_REMOVAL, false);
                     int status =
                             intent.getIntExtra(
                                     PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
@@ -38,19 +48,30 @@ final class InstallCoordinator {
                         if (confirmation != null) {
                             confirmation.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             context.startActivity(confirmation);
-                            listener.onInstallStatus("Installation needs your confirmation.");
+                            listener.onInstallStatus(
+                                    removal
+                                            ? "Android asks you to confirm."
+                                            : "Installation needs your confirmation.",
+                                    null);
                             return;
                         }
                     }
-                    if (status == PackageInstaller.STATUS_SUCCESS) {
-                        listener.onInstallStatus("Installation completed.");
+                    if (removal) {
+                        if (status == PackageInstaller.STATUS_SUCCESS) listener.onRemoved(worker);
+                        else
+                            listener.onInstallStatus(
+                                    "Nothing was removed.",
+                                    worker ? Fix.REINSTALL_WORKER : Fix.REMOVE_OLD_APP);
+                    } else if (status == PackageInstaller.STATUS_SUCCESS) {
+                        listener.onInstallStatus("Installation completed.", null);
                     } else {
-                        listener.onInstallStatus(
+                        FailureHelp help =
                                 FailureHelp.install(
                                         status,
                                         intent.getStringExtra(
                                                 PackageInstaller.EXTRA_STATUS_MESSAGE),
-                                        intent.getBooleanExtra(EXTRA_WORKER, false)));
+                                        worker);
+                        listener.onInstallStatus(help.reason, help.fix);
                     }
                 }
             };
@@ -76,9 +97,41 @@ final class InstallCoordinator {
         }
     }
 
-    private void install(VerifiedArtifact apk, String packageName) throws Exception {
+    /** Asks Android to remove the project's app; the person confirms in Android's own prompt. */
+    void removeApp(ProjectIdentity identity) {
+        requireGenerated(identity.packageName());
+        remove(identity.packageName(), false);
+    }
+
+    /** Asks Android to remove the build worker, which holds no projects. */
+    void removeWorker() {
+        remove(BuildWorker.SERVICE.getPackageName(), true);
+    }
+
+    private void remove(String packageName, boolean worker) {
+        Intent status =
+                new Intent(ACTION_STATUS)
+                        .setPackage(context.getPackageName())
+                        .putExtra(EXTRA_REMOVAL, true)
+                        .putExtra(EXTRA_WORKER, worker);
+        IntentSender sender =
+                android.app.PendingIntent.getBroadcast(
+                                context,
+                                worker ? REMOVE_WORKER_REQUEST : REMOVE_APP_REQUEST,
+                                status,
+                                android.app.PendingIntent.FLAG_UPDATE_CURRENT
+                                        | android.app.PendingIntent.FLAG_MUTABLE)
+                        .getIntentSender();
+        context.getPackageManager().getPackageInstaller().uninstall(packageName, sender);
+    }
+
+    private static void requireGenerated(String packageName) {
         if (!packageName.matches("dev\\.smallwright\\.generated\\.(?:counter|app[0-9a-f]{32})"))
             throw new IllegalArgumentException("Invalid generated package");
+    }
+
+    private void install(VerifiedArtifact apk, String packageName) throws Exception {
+        requireGenerated(packageName);
         apk.verifyPackage(context, packageName);
         commit(packageName, apk.length(), apk::copyTo);
     }

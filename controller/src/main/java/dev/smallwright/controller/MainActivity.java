@@ -1184,10 +1184,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        runs.builderInFront(true);
         refreshNotificationsAllowed();
         connectWorker();
         if (testHandoff != null && !isBusy()) checkTestHandoff(false);
         if (ui.getAppsOpen()) readApps();
+    }
+
+    @Override
+    protected void onPause() {
+        runs.builderInFront(false);
+        super.onPause();
     }
 
     private void checkTestHandoff(boolean accept) {
@@ -2695,13 +2702,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 public void onServiceConnected(ComponentName name, IBinder service) {
                     worker = IBuildService.Stub.asInterface(service);
                     try {
-                        String workerStatus = worker.handshake(1);
+                        worker.handshake(1);
                         if (ui.getFix() != null) {
-                        } else if (startupRecoveryMessage == null)
-                            setStatus(
-                                    workerStatus
-                                            + "\nReady to build controller-owned Java source.");
-                        else setStatus(startupRecoveryMessage + "\n" + workerStatus);
+                        } else if (startupRecoveryMessage == null) setStatus(Labels.READY_TO_BUILD);
+                        else setStatus(startupRecoveryMessage);
                         if (startupModelNote != null) {
                             setStatus(startupModelNote);
                             startupModelNote = null;

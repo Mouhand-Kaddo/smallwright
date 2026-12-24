@@ -82,6 +82,7 @@ final class RunCoordinator {
     private volatile StopToken activeStop;
     private volatile RunQuestion asking;
     private volatile PersonNotes notes;
+    private volatile boolean builderInFront;
     private String notesChat;
     private List<String> waitingNotes = List.of();
     private List<String> unsentNotes = List.of();
@@ -116,6 +117,10 @@ final class RunCoordinator {
 
     void detach(Listener screen) {
         if (listener == screen) listener = DETACHED;
+    }
+
+    void builderInFront(boolean inFront) {
+        builderInFront = inFront;
     }
 
     void viewing(String projectId, String chatId) {
@@ -716,7 +721,7 @@ final class RunCoordinator {
         if (AppLinkSources.applies(project.packageName()))
             stepRun.appLink(
                     new AppLink(
-                            new AppLinkAndroid(context, project),
+                            new AppLinkAndroid(context, project, () -> builderInFront),
                             new AppCrashReports(project.directory()),
                             project.packageName(),
                             model.readsImages,

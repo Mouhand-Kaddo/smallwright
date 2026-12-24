@@ -15,6 +15,7 @@ final class EcjProblemNames {
                     Map.entry(16777239, "IllegalEnclosingInstanceSpecification"),
                     Map.entry(16777522, "IllegalModifierForLocalClass"),
                     Map.entry(553648786, "IncompatibleLambdaParameterType"),
+                    Map.entry(268435846, "ImportNotFound"),
                     Map.entry(16777232, "IncompatibleTypesInConditionalOperator"),
                     Map.entry(16777231, "IncompatibleTypesInEqualityOperator"),
                     Map.entry(16777796, "IncompatibleTypesInForeach"),

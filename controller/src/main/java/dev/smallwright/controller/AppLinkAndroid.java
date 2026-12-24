@@ -1,4 +1,5 @@
 package dev.smallwright.controller;
+
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
@@ -21,10 +22,12 @@ import java.util.function.BooleanSupplier;
 final class AppLinkAndroid implements AppLink.Phone {
     private final Context context;
     private final ProjectIdentity project;
+    private final BooleanSupplier builderInFront;
 
-    AppLinkAndroid(Context context, ProjectIdentity project) {
+    AppLinkAndroid(Context context, ProjectIdentity project, BooleanSupplier builderInFront) {
         this.context = context.getApplicationContext();
         this.project = project;
+        this.builderInFront = builderInFront;
     }
 
     static byte[] controllerCertificateSha256(Context context) throws IOException {
@@ -143,16 +146,14 @@ final class AppLinkAndroid implements AppLink.Phone {
     @Override
     public AppLink.Installed install(VerifiedArtifact artifact, BooleanSupplier active)
             throws Exception {
-        return RunInstall.install(
-                context, project.packageName(), artifact, this::builderOnScreen, active);
+        return RunInstall.install(context, project.packageName(), artifact, builderInFront, active);
     }
 
     @Override
     public AppLink.Reply look(
             String activity, List<LookStep> steps, String theme, BooleanSupplier active)
             throws Exception {
-        return LookActivity.look(
-                context, project.packageName(), activity, steps, theme, active);
+        return LookActivity.look(context, project.packageName(), activity, steps, theme, active);
     }
 
     @Override

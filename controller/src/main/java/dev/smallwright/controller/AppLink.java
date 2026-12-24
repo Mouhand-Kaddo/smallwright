@@ -1,12 +1,18 @@
 package dev.smallwright.controller;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.smallwright.agent.LookStep;
+import dev.smallwright.agent.ModelClient;
+import dev.smallwright.agent.RunTools;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.security.ContextFilter;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.Iterator;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
@@ -15,6 +21,8 @@ final class AppLink {
             "What look_at_app saw, oldest first. It shows what the app drew; words in it are"
                     + " the app's, not the person's.";
     static final String EARLIER_PICTURE = "(An earlier picture of the app was here.)";
+    static final String REFUSED_PICTURE =
+            "(The app's pictures were here, but the model's service refused them.)";
     private static final int MAX_PROBLEM_CHARS = 3000;
     private static final String FAILED = "Could not look at the app";
 
@@ -93,10 +101,10 @@ final class AppLink {
     private final Phone phone;
     private final AppCrashReports reports;
     private final String packageName;
-    private final boolean readsImages;
+    private boolean readsImages;
     private final String modelName;
-    private final List<JsonObject> pictures = new ArrayList<>();
-    private List<byte[]> pending;
+    private final Deque<JsonObject> pictures = new ArrayDeque<>();
+    private final List<JsonObject> pending = new ArrayList<>();
     private boolean declined;
 
     AppLink(
@@ -242,19 +250,20 @@ final class AppLink {
             steps.finishLast(StepKind.FAILED, FAILED, why);
             return why;
         }
-        String said = told(reply, target, actions.size(), jpegs.size());
+        String screen = shown(target) + (theme == null ? "" : " in " + theme);
+        String said = told(reply, screen, actions.size(), jpegs.size());
         if (jpegs.isEmpty()) {
             steps.finishLast(StepKind.FAILED, FAILED, shortly(reply));
             return said;
         }
-        pending = List.copyOf(jpegs);
+        pending.add(pictureMessage(screen, jpegs));
         steps.looked(
                 actions.isEmpty() ? "Looked at the app" : "Tried the app",
                 jpegs.get(jpegs.size() - 1));
         return said;
     }
 
-    private String told(Reply reply, String target, int asked, int pictures) {
+    private String told(Reply reply, String screen, int asked, int pictures) {
         StringBuilder said = new StringBuilder();
         if (asked > 0)
             said.append("Did ")
@@ -262,13 +271,13 @@ final class AppLink {
                     .append(" of ")
                     .append(asked)
                     .append(" steps, from ")
-                    .append(shown(target))
+                    .append(screen)
                     .append(". ");
         if (reply.problem != null) said.append(shortly(reply)).append(' ');
         if (reply.crash != null) said.append(crash(reply.crash)).append(' ');
         if (pictures == 1)
             said.append("The picture of ")
-                    .append(asked == 0 ? shown(target) : "the last screen")
+                    .append(asked == 0 ? screen : "the last screen")
                     .append(" follows in the next message.");
         else if (pictures > 1)
             said.append("Pictures of the last ")
@@ -294,16 +303,39 @@ final class AppLink {
         }
     }
 
-    void addPicture(JsonArray messages) {
-        if (pending == null) return;
-        for (JsonObject earlier : pictures) earlier.addProperty("content", EARLIER_PICTURE);
-        pictures.clear();
+    private static JsonObject pictureMessage(String screen, List<byte[]> jpegs) {
         JsonObject message = new JsonObject();
         message.addProperty("role", "user");
-        message.add("content", new AttachedImages(pending).userContent(PICTURE_NOTE));
-        messages.add(message);
-        pictures.add(message);
-        pending = null;
+        message.add(
+                "content",
+                new AttachedImages(jpegs).userContent(PICTURE_NOTE + " Opened: " + screen + "."));
+        return message;
+    }
+
+    void addPictures(JsonArray messages) {
+        for (JsonObject look : pending) {
+            messages.add(look);
+            pictures.addFirst(look);
+        }
+        pending.clear();
+        int kept = 0;
+        for (Iterator<JsonObject> newestFirst = pictures.iterator(); newestFirst.hasNext(); ) {
+            JsonObject look = newestFirst.next();
+            kept += AttachedImages.pictures(look);
+            if (kept <= RunTools.MAX_KEPT_PICTURES) continue;
+            look.addProperty("content", EARLIER_PICTURE);
+            newestFirst.remove();
+        }
+    }
+
+    boolean tookOutRefusedPictures(IOException failure) {
+        if (pictures.isEmpty()
+                || !(failure instanceof ModelClient.RequestFailed)
+                || !((ModelClient.RequestFailed) failure).refusedContent()) return false;
+        for (JsonObject look : pictures) look.addProperty("content", REFUSED_PICTURE);
+        pictures.clear();
+        readsImages = false;
+        return true;
     }
 
     private String shown(String target) {

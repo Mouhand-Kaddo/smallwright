@@ -35,6 +35,7 @@ public final class RunTools {
     public static final String INSTALL_APP = "install_app";
     public static final String LOOK_AT_APP = "look_at_app";
     public static final int MAX_LOOK_PICTURES = 4;
+    public static final int MAX_KEPT_PICTURES = 2 * MAX_LOOK_PICTURES;
     private static final Set<String> THEMES = Set.of("light", "dark");
     public static final String WRITE_BRIEF = "write_brief";
     public static final String UPDATE_PLAN = "update_plan";
@@ -667,8 +668,11 @@ public final class RunTools {
                         "See and use the installed app: the phone opens it, does your steps and"
                                 + " closes it, and pictures of its screen after the last "
                                 + MAX_LOOK_PICTURES
-                                + " steps follow in the next message. A build only shows that the"
-                                + " code compiles; the pictures show what the person sees, such as"
+                                + " steps follow in the next message. The newest "
+                                + MAX_KEPT_PICTURES
+                                + " pictures from all your calls stay in the conversation, so you"
+                                + " can compare them. A build only shows that the code compiles;"
+                                + " the pictures show what the person sees, such as"
                                 + " text that is cut off, an empty screen or one that looks"
                                 + " unfinished. A crash comes back with its code lines. Every call"
                                 + " starts the app afresh, and what your steps changed in the app's"

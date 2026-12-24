@@ -1,4 +1,5 @@
 package dev.smallwright.controller;
+
 import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -25,7 +26,7 @@ final class RunInstall {
             Context context,
             String packageName,
             VerifiedArtifact apk,
-            BooleanSupplier onScreen,
+            BooleanSupplier builderInFront,
             BooleanSupplier active)
             throws Exception {
         apk.verifyPackage(context, packageName);
@@ -53,7 +54,7 @@ final class RunInstall {
                     apk::copyTo,
                     new Intent(action).setPackage(context.getPackageName()),
                     PendingIntent.FLAG_UPDATE_CURRENT);
-            return await(answer, onScreen, active, UNANSWERED_MILLIS, RETURN_MILLIS);
+            return await(answer, builderInFront, active, UNANSWERED_MILLIS, RETURN_MILLIS);
         } finally {
             context.unregisterReceiver(receiver);
         }
@@ -87,7 +88,7 @@ final class RunInstall {
 
     static AppLink.Installed await(
             BlockingQueue<AppLink.Installed> answer,
-            BooleanSupplier onScreen,
+            BooleanSupplier builderInFront,
             BooleanSupplier active,
             long unansweredMillis,
             long returnMillis)
@@ -98,7 +99,7 @@ final class RunInstall {
             if (installed == null) installed = answer.poll(200, TimeUnit.MILLISECONDS);
             else Thread.sleep(200);
             if (!active.getAsBoolean()) throw new IllegalStateException("Run is no longer active");
-            boolean back = onScreen.getAsBoolean();
+            boolean back = builderInFront.getAsBoolean();
             long waited = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - since);
             if (installed != null) {
                 if (installed != AppLink.Installed.DONE || back) return installed;

@@ -1,4 +1,5 @@
 package dev.smallwright.controller;
+
 import android.content.pm.PackageInstaller;
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
@@ -166,8 +167,9 @@ final class FailureHelp {
                 + path.substring(path.lastIndexOf('/') + 1)
                 + " line "
                 + first.line
-                + ": "
-                + (name == null ? "problem " + first.id : words(name))
+                + (name != null
+                        ? ": " + words(name)
+                        : first.message.isEmpty() ? "" : ": " + phrase(first.message))
                 + (more > 0 ? ", and " + more + " more." : ".");
     }
 
@@ -190,6 +192,11 @@ final class FailureHelp {
             if (other == null) other = line.substring(line.indexOf("error: ") + 7);
         }
         return other == null ? "." : ": " + sentence(other);
+    }
+
+    private static String phrase(String text) {
+        String sentence = sentence(text);
+        return sentence.endsWith(".") ? sentence.substring(0, sentence.length() - 1) : sentence;
     }
 
     private static String sentence(String text) {

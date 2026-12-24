@@ -6,15 +6,10 @@ import android.app.KeyguardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.PowerManager;
 import android.os.StatFs;
 import android.os.SystemClock;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.EditText;
 import com.android.apksig.ApkVerifier;
 import dev.smallwright.controller.ui.Control;
 import dev.smallwright.controller.ui.Labels;
@@ -223,36 +218,7 @@ final class CompilerMeasurementProbe {
     }
 
     static void createProject(Instrumentation inst, Activity ui, String title) throws Exception {
-        Ui.openApps(inst, ui);
-        Ui.tap(inst, ui, Labels.NEW_PROJECT);
-        stage = "TITLE_INPUT";
-        marker(inst, "COMPILER_CREATE_STAGE TITLE_INPUT");
-        android.view.View dialog = awaitOwnedProjectDialog(inst, ui);
-        PhoneAlphaCounterProbe.onMain(
-                inst,
-                () -> {
-                    if (!dialog.hasWindowFocus()) throw new AssertionError("Dialog lost focus");
-                    EditText input = projectNameInput(dialog, ui);
-                    requireVisibleView(input);
-                    input.setText(title);
-                });
-        stage = "CREATE_CLICK";
-        PhoneAlphaCounterProbe.onMain(
-                inst,
-                () -> {
-                    if (!dialog.hasWindowFocus()) throw new AssertionError("Dialog lost focus");
-                    EditText input = projectNameInput(dialog, ui);
-                    requireVisibleView(input);
-                    if (!title.contentEquals(input.getText()))
-                        throw new AssertionError("Title differs");
-                    Button create = findButton(dialog, "Create");
-                    requireVisible(create);
-                    if (!create.performClick())
-                        throw new AssertionError("Owned Create action failed");
-                });
-        stage = "AWAIT_CREATED_PROJECT";
-        marker(inst, "COMPILER_CREATE_STAGE AWAIT_CREATED_PROJECT");
-        ActiveWorkerStopProbe.awaitProject(inst, ui, title);
+        ControllerUi.createProject(inst, ui, title);
     }
 
     static SignedArtifactReceipt.Record requireReady(
@@ -319,75 +285,6 @@ final class CompilerMeasurementProbe {
             throw new AssertionError("Action not shown: " + control.getLabel());
     }
 
-    static void requireVisible(Button button) {
-        Rect bounds = new Rect();
-        if (button == null
-                || !button.isEnabled()
-                || !button.isShown()
-                || !button.getGlobalVisibleRect(bounds)
-                || bounds.width() != button.getWidth()
-                || bounds.height() != button.getHeight())
-            throw new AssertionError("Expected visible enabled control");
-    }
-
-    private static android.view.View awaitOwnedProjectDialog(Instrumentation inst, Activity ui)
-            throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (System.nanoTime() < deadline) {
-            android.view.View found =
-                    PhoneAlphaCounterProbe.mainValue(
-                            inst,
-                            () -> {
-                                android.view.View selected = null;
-                                for (android.view.View root :
-                                        android.view.inspector.WindowInspector
-                                                .getGlobalWindowViews()) {
-                                    if (!root.hasWindowFocus()
-                                            || projectNameInput(root, ui) == null) continue;
-                                    if (selected != null)
-                                        throw new AssertionError("Multiple fixture dialogs");
-                                    selected = root;
-                                }
-                                return selected;
-                            });
-            if (found != null) return found;
-            Thread.sleep(25);
-        }
-        marker(
-                inst,
-                "COMPILER_DIALOG_FOCUS_MISSING locked="
-                        + ui.getSystemService(KeyguardManager.class).isKeyguardLocked()
-                        + " interactive="
-                        + ui.getSystemService(PowerManager.class).isInteractive());
-        throw new AssertionError("No focused owned project dialog");
-    }
-
-    private static EditText projectNameInput(android.view.View view, Activity ui) {
-        if (view instanceof EditText input
-                && input.getContext() == ui
-                && "Project name".equals(String.valueOf(input.getHint()))
-                && input.isShown()
-                && input.isEnabled()) return input;
-        if (view instanceof android.view.ViewGroup group) {
-            for (int i = 0; i < group.getChildCount(); i++) {
-                EditText found = projectNameInput(group.getChildAt(i), ui);
-                if (found != null) return found;
-            }
-        }
-        return null;
-    }
-
-    private static void requireVisibleView(android.view.View view) {
-        Rect bounds = new Rect();
-        if (view == null
-                || !view.isEnabled()
-                || !view.isShown()
-                || !view.getGlobalVisibleRect(bounds)
-                || bounds.width() != view.getWidth()
-                || bounds.height() != view.getHeight())
-            throw new AssertionError("Expected visible enabled input");
-    }
-
     private static Object field(Activity ui, String name) throws Exception {
         return ActiveBuildInterruptionProbe.field(ui, name);
     }
@@ -400,15 +297,5 @@ final class CompilerMeasurementProbe {
         Bundle result = new Bundle();
         result.putString("stream", text + "\n");
         inst.sendStatus(0, result);
-    }
-
-    private static Button findButton(View root, String text) {
-        if (root instanceof Button button && text.contentEquals(button.getText())) return button;
-        if (root instanceof ViewGroup group)
-            for (int i = 0; i < group.getChildCount(); i++) {
-                Button found = findButton(group.getChildAt(i), text);
-                if (found != null) return found;
-            }
-        return null;
     }
 }

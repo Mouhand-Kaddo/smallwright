@@ -84,28 +84,8 @@ final class ProjectNavigationProbe {
                 Control newProject = (Control) field(activity, "newProject");
                 if (!newProject.isEnabled())
                     throw new AssertionError("New project is disabled at idle");
-                instrumentation.runOnMainSync(() -> Ui.click(newProject));
-                AccessibilityNodeInfo input = waitClass(instrumentation, "android.widget.EditText");
-                Bundle text = new Bundle();
-                text.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, title);
-                if (!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
-                    throw new AssertionError(
-                            "Project name was not editable: node package="
-                                    + input.getPackageName()
-                                    + ", hint="
-                                    + input.getHintText()
-                                    + ", enabled="
-                                    + input.isEnabled()
-                                    + ", editable="
-                                    + input.isEditable()
-                                    + ", focused="
-                                    + input.isFocused());
-                clickText(instrumentation, "Create");
-                instrumentation.waitForIdleSync();
-                ControllerUi.awaitProjectBinding(instrumentation, activity);
-                created = (ProjectIdentity) field(activity, "activeProject");
-                if (!title.equals(created.title()))
+                created = ControllerUi.createProject(instrumentation, activity, title);
+                if (!created.equals(field(activity, "activeProject")))
                     throw new AssertionError(
                             "Visible New project action selected the wrong project");
                 Picker chats = (Picker) field(activity, "chatPicker");
@@ -166,19 +146,6 @@ final class ProjectNavigationProbe {
         instrumentation.runOnMainSync(() -> picker.select(selected));
         instrumentation.waitForIdleSync();
         ControllerUi.awaitProjectBinding(instrumentation, activity);
-    }
-
-    private static AccessibilityNodeInfo waitClass(
-            Instrumentation instrumentation, String className) throws InterruptedException {
-        long deadline = System.currentTimeMillis() + 10000;
-        while (System.currentTimeMillis() < deadline) {
-            AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
-            AccessibilityNodeInfo found =
-                    find(root, null, "Create") == null ? null : find(root, className, null);
-            if (found != null) return found;
-            Thread.sleep(200);
-        }
-        throw new AssertionError("Project name dialog did not open");
     }
 
     private static void waitWindow(Instrumentation instrumentation, String packageName)

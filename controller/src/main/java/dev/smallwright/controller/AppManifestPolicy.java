@@ -116,6 +116,12 @@ final class AppManifestPolicy {
         }
     }
 
+    static String launcherLabel(String manifest) throws IOException {
+        Element application = application(parse(manifest).getDocumentElement());
+        String own = launcher(application).getAttributeNS(ANDROID, "label");
+        return own.isEmpty() ? application.getAttributeNS(ANDROID, "label") : own;
+    }
+
     static List<String> projectClasses(String manifest, String packageName) throws IOException {
         Element application = application(parse(manifest).getDocumentElement());
         List<String> names = new ArrayList<>();

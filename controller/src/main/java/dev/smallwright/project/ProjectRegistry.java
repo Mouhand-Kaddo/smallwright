@@ -66,7 +66,7 @@ public final class ProjectRegistry {
                 syncDirectory(root);
             }
             if (!Files.exists(metadata, LinkOption.NOFOLLOW_LINKS)) {
-                writeMetadata(directory, LEGACY_ID, "My first app");
+                writeMetadata(directory, LEGACY_ID, ProjectIdentity.ORIGINAL_TITLE);
             }
             return readProject(directory, LEGACY_ID);
         }
@@ -93,6 +93,20 @@ public final class ProjectRegistry {
             syncDirectory(root);
             writeMetadata(directory, id, new String(titleBytes, StandardCharsets.UTF_8));
             return readProject(directory, id);
+        }
+    }
+
+    public ProjectIdentity createUnnamed() throws IOException {
+        return create(ProjectIdentity.NEW_TITLE);
+    }
+
+    public ProjectIdentity rename(String id, String title) throws IOException {
+        checkedTitle(title);
+        synchronized (LOCK) {
+            ProjectIdentity current = get(id);
+            if (current.title().equals(title)) return current;
+            writeMetadata(current.directory().toPath(), id, title);
+            return get(id);
         }
     }
 

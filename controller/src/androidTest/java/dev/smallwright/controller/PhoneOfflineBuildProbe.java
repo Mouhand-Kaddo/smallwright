@@ -5,12 +5,8 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Rect;
-import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.Button;
 import dev.smallwright.controller.ui.Control;
 import dev.smallwright.controller.ui.Labels;
 import dev.smallwright.controller.ui.TextBox;
@@ -64,33 +60,8 @@ final class PhoneOfflineBuildProbe {
                             PhoneAlphaCounterProbe.reveal(create);
                         });
                 instrumentation.waitForIdleSync();
-                Ui.openApps(instrumentation, activity);
-                waitNode(instrumentation, target, "android.widget.Button", Labels.NEW_PROJECT);
-                onMain(
-                        instrumentation,
-                        () -> {
-                            if (field(activity, "pendingRecovery") != null)
-                                throw new AssertionError(
-                                        "Finish existing recovery before preparing the offline project");
-                            Control create = button(activity, Labels.NEW_PROJECT);
-                            requireVisible(create);
-                            Ui.click(create);
-                        });
-                AccessibilityNodeInfo input =
-                        waitNode(instrumentation, target, "android.widget.EditText", null);
-                if (!"Project name".equals(String.valueOf(input.getHintText())))
-                    throw new AssertionError("Offline project title dialog is unavailable");
-                Bundle text = new Bundle();
-                text.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, title);
-                if (!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
-                    throw new AssertionError("Offline project title could not be entered");
-                AccessibilityNodeInfo create =
-                        waitNode(instrumentation, target, "android.widget.Button", "Create");
-                if (!create.performAction(AccessibilityNodeInfo.ACTION_CLICK))
-                    throw new AssertionError("Offline project could not be created");
-                instrumentation.waitForIdleSync();
-                ProjectIdentity project = awaitCreatedProject(instrumentation, activity, title);
+                ProjectIdentity project =
+                        ControllerUi.createProject(instrumentation, activity, title);
                 if (!title.equals(project.title()) || !project.id().matches("app[0-9a-f]{32}"))
                     throw new AssertionError(
                             "Only the new disposable offline project may be pinned");
@@ -298,32 +269,8 @@ final class PhoneOfflineBuildProbe {
                 + "\n";
     }
 
-    private static ProjectIdentity awaitCreatedProject(
-            Instrumentation instrumentation, Activity activity, String title) throws Exception {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
-        while (System.nanoTime() < deadline) {
-            ProjectIdentity current = mainValue(instrumentation, () -> project(activity));
-            if (current != null && title.equals(current.title())) {
-                ControllerUi.awaitProjectBinding(instrumentation, activity);
-                ProjectIdentity bound = mainValue(instrumentation, () -> project(activity));
-                if (current.equals(bound)) return bound;
-            }
-            Thread.sleep(25);
-        }
-        throw new AssertionError("New offline project did not bind before the deadline");
-    }
-
     private static void requireVisible(Control control) {
         CompilerMeasurementProbe.requireVisible(control);
-    }
-
-    private static void requireVisible(Button button) {
-        Rect visible = new Rect();
-        if (!button.isShown()
-                || !button.getGlobalVisibleRect(visible)
-                || visible.height() != button.getHeight()
-                || visible.width() != button.getWidth())
-            throw new AssertionError("Offline probe action is not fully visible");
     }
 
     private static void requireReady(
@@ -401,43 +348,5 @@ final class PhoneOfflineBuildProbe {
         AtomicReference<T> result = new AtomicReference<>();
         onMain(instrumentation, () -> result.set(value.get()));
         return result.get();
-    }
-
-    private static AccessibilityNodeInfo waitNode(
-            Instrumentation instrumentation, Context target, String type, String text)
-            throws InterruptedException {
-        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (System.nanoTime() < deadline) {
-            AccessibilityNodeInfo root = instrumentation.getUiAutomation().getRootInActiveWindow();
-            if (root != null
-                    && target.getPackageName().equals(String.valueOf(root.getPackageName()))) {
-                AccessibilityNodeInfo found = findNode(root, type, text);
-                if (found != null) return found;
-            }
-            Thread.sleep(100);
-        }
-        throw new AssertionError("Offline project dialog is not visible");
-    }
-
-    private static AccessibilityNodeInfo findNode(
-            AccessibilityNodeInfo node, String type, String text) {
-        AccessibilityNodeInfo here = findNodeHere(node, type, text);
-        return here != null || text == null ? here : Ui.find(node, type, text);
-    }
-
-    private static AccessibilityNodeInfo findNodeHere(
-            AccessibilityNodeInfo node, String type, String text) {
-        if (node == null) return null;
-        if (type.equals(String.valueOf(node.getClassName()))
-                && node.isVisibleToUser()
-                && node.isEnabled()
-                && (text == null
-                        ? "Project name".equals(String.valueOf(node.getHintText()))
-                        : text.equalsIgnoreCase(String.valueOf(node.getText())))) return node;
-        for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo found = findNodeHere(node.getChild(i), type, text);
-            if (found != null) return found;
-        }
-        return null;
     }
 }

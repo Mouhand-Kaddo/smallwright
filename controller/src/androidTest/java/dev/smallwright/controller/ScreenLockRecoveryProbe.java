@@ -62,19 +62,7 @@ final class ScreenLockRecoveryProbe {
             IBuildService worker = ActiveWorkerStopProbe.awaitWorker(inst, ui);
             if ("prepare".equals(phase)) {
                 stage = "CREATE_PROJECT";
-                Ui.openApps(inst, ui);
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.NEW_PROJECT);
-                android.view.accessibility.AccessibilityNodeInfo input =
-                        PhoneAlphaCounterProbe.waitNode(inst, ui, "android.widget.EditText", null);
-                Bundle title = new Bundle();
-                title.putCharSequence(
-                        android.view.accessibility.AccessibilityNodeInfo
-                                .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        TITLE);
-                if (!input.performAction(
-                        android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, title))
-                    throw new AssertionError("Title input failed");
-                PhoneAlphaCounterProbe.click(inst, ui, "Create");
+                ControllerUi.createProject(inst, ui, TITLE);
                 ActiveWorkerStopProbe.awaitProject(inst, ui, TITLE);
             }
             ProjectIdentity project =

@@ -1,6 +1,8 @@
 package dev.smallwright.controller;
+
 import android.content.pm.PackageInstaller;
 import dev.smallwright.controller.ui.Fix;
+import dev.smallwright.controller.ui.PlainWords;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import dev.smallwright.security.ContextFilter;
 import java.io.IOException;
@@ -10,7 +12,9 @@ import java.util.regex.Pattern;
 
 final class FailureHelp {
     static final String CANCELLED = "Installation cancelled.";
+    private static final String UNEXPECTED = "Something unexpected went wrong.";
     private static final int MAX_DETAIL_CHARS = 200;
+    private static final int MAX_MODEL_CHARS = 16_000;
 
     private static final Pattern PROJECT_FILE_ERROR =
             Pattern.compile("(?:.*/)?(res/[^\\s:]+|AndroidManifest\\.xml):(\\d+):.*?error: (.+)");
@@ -19,10 +23,17 @@ final class FailureHelp {
 
     final String reason;
 
+    final String details;
+
     final Fix fix;
 
     private FailureHelp(String reason, Fix fix) {
+        this(reason, reason, fix);
+    }
+
+    private FailureHelp(String reason, String details, Fix fix) {
         this.reason = reason;
+        this.details = details;
         this.fix = fix;
     }
 
@@ -33,6 +44,11 @@ final class FailureHelp {
                 || message.startsWith("Worker snapshot transfer timed out");
     }
 
+    private static FailureHelp plain(String reason, String cause, Fix fix) {
+        String details = reason + ": " + cause;
+        return new FailureHelp(PlainWords.hasCode(cause) ? reason + "." : details, details, fix);
+    }
+
     static FailureHelp build(Throwable failure) {
         if (StepRun.StorageFull.causedBy(failure))
             return new FailureHelp("Your phone's storage is full.", Fix.FREE_SPACE);
@@ -41,7 +57,10 @@ final class FailureHelp {
             return new FailureHelp("The build worker is still busy.", Fix.BUILD_AGAIN);
         if (failure instanceof JavaCompileFailure)
             return new FailureHelp(
-                    "The app's code has a mistake" + compileError((JavaCompileFailure) failure),
+                    "The app's code has a mistake.",
+                    "The app's code has a mistake"
+                            + compileError((JavaCompileFailure) failure)
+                            + everyProblem(((JavaCompileFailure) failure).diagnostics),
                     Fix.ASK_BUILDER);
         String message = failure.getMessage() == null ? "" : failure.getMessage();
         if (failure instanceof android.os.RemoteException
@@ -61,14 +80,21 @@ final class FailureHelp {
                     ? new FailureHelp(
                             "A library could not be downloaded. The phone may be offline.",
                             Fix.CONNECT)
-                    : new FailureHelp(sentence(message), Fix.ASK_BUILDER);
+                    : new FailureHelp(
+                            "The app's libraries could not be prepared.",
+                            sentence(message),
+                            Fix.ASK_BUILDER);
         if (message.contains("size limit") || message.contains("invalid artifact size"))
             return new FailureHelp(
                     "The app or one of its files is too large. An app may be at most 32 MB.",
                     Fix.ASK_BUILDER);
         if (message.contains("Packaged AAPT2 failed"))
             return new FailureHelp(
-                    "The app's screens or texts have a mistake" + resourceError(message),
+                    "The app's screens or texts have a mistake.",
+                    "The app's screens or texts have a mistake"
+                            + resourceError(message)
+                            + "\n"
+                            + shortened(withoutPrivateDirectories(message), MAX_MODEL_CHARS),
                     Fix.ASK_BUILDER);
         if (message.startsWith("ERROR: Could not create"))
             return new FailureHelp("The phone may be low on storage.", Fix.FREE_SPACE);
@@ -81,16 +107,19 @@ final class FailureHelp {
                     "The build worker does not match this copy of Smallwright.",
                     Fix.REINSTALL_WORKER);
         if (failure instanceof ArtifactValidator.Refused)
-            return new FailureHelp(
-                    "The finished app was refused: " + sentence(message), Fix.ASK_BUILDER);
+            return plain("The finished app was refused", sentence(message), Fix.ASK_BUILDER);
         if (message.startsWith("ERROR: "))
-            return new FailureHelp(
-                    "The build worker reported: " + sentence(message.substring(7)),
+            return plain(
+                    "The build worker reported a problem",
+                    sentence(message.substring(7)),
                     Fix.ASK_BUILDER);
         if (failure instanceof IOException && !message.isEmpty())
-            return new FailureHelp(sentence(message), Fix.BUILD_AGAIN);
+            return PlainWords.hasCode(message)
+                    ? new FailureHelp(UNEXPECTED, sentence(message), Fix.BUILD_AGAIN)
+                    : new FailureHelp(sentence(message), Fix.BUILD_AGAIN);
         return new FailureHelp(
-                "Something unexpected went wrong (" + failure.getClass().getSimpleName() + ").",
+                UNEXPECTED,
+                UNEXPECTED + " (" + failure.getClass().getSimpleName() + ")",
                 Fix.BUILD_AGAIN);
     }
 
@@ -171,6 +200,26 @@ final class FailureHelp {
                 + (more > 0 ? ", and " + more + " more." : ".");
     }
 
+    private static String everyProblem(CompilerDiagnostics.Report report) {
+        if (report == null) return "";
+        StringBuilder problems = new StringBuilder();
+        for (CompilerDiagnostics.Problem problem : report.problems) {
+            String name = EcjProblemNames.name(problem.id);
+            problems.append('\n')
+                    .append(
+                            problem.file < report.paths.size()
+                                    ? report.paths.get(problem.file)
+                                    : "?")
+                    .append(':')
+                    .append(problem.line)
+                    .append(": ")
+                    .append(name == null ? "problem " + problem.id : name);
+            if (!problem.message.isEmpty())
+                problems.append(": ").append(ContextFilter.redact(problem.message));
+        }
+        return shortened(problems.toString(), MAX_MODEL_CHARS);
+    }
+
     private static String words(String name) {
         return name.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(Locale.ROOT);
     }
@@ -193,8 +242,15 @@ final class FailureHelp {
     }
 
     private static String sentence(String text) {
-        String clean = PRIVATE_DIRECTORY.matcher(ContextFilter.redact(text)).replaceAll("").trim();
-        if (clean.length() > MAX_DETAIL_CHARS) return clean.substring(0, MAX_DETAIL_CHARS) + "…";
-        return clean.endsWith(".") ? clean : clean + ".";
+        String clean = shortened(withoutPrivateDirectories(text), MAX_DETAIL_CHARS);
+        return clean.endsWith(".") || clean.endsWith("…") ? clean : clean + ".";
+    }
+
+    private static String withoutPrivateDirectories(String text) {
+        return PRIVATE_DIRECTORY.matcher(ContextFilter.redact(text)).replaceAll("").trim();
+    }
+
+    private static String shortened(String text, int maxChars) {
+        return text.length() > maxChars ? text.substring(0, maxChars) + "…" : text;
     }
 }

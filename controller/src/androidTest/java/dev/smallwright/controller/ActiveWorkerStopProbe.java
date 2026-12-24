@@ -105,7 +105,7 @@ final class ActiveWorkerStopProbe {
                 mark(inst, "SHOW_TOOLS");
                 showTools(inst, activity);
                 mark(inst, "CLICK_BUILD");
-                visible(inst, activity, Labels.BUILD_SOURCE);
+                visible(inst, activity, Labels.BUILD_VERSION);
                 mark(inst, "OBSERVE_ACTIVE_WORKER");
                 if (!relay.draining.await(5, TimeUnit.SECONDS) || relay.finished.getCount() == 0)
                     throw new AssertionError(
@@ -174,7 +174,7 @@ final class ActiveWorkerStopProbe {
                         inst, activity, project, source, 1, pins.getString("sourceSha256", ""));
                 mark(inst, "RECOVER_FRESH_BUILD");
                 showTools(inst, activity);
-                visible(inst, activity, Labels.BUILD_SOURCE);
+                visible(inst, activity, Labels.BUILD_VERSION);
                 awaitIdle(inst, activity);
                 VerifiedArtifact artifact =
                         requireReady(

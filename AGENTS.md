@@ -70,6 +70,7 @@ These are the rules the code can't tell you. For everything else, read the code.
 ## Look and words
 
 - Written for people who are not developers: plain words, sentence case, and one main action named by what happens next.
+- People never see the app's code, file names or line numbers, except when they export the source. The model still gets all of it.
 - Every colour has one meaning. Cascadia Mono is for names, buttons and build lines, Archivo for sentences.
 
 ## Working here

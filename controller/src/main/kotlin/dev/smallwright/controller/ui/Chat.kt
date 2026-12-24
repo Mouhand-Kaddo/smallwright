@@ -129,7 +129,7 @@ private fun Feed(ui: UiState, turns: List<Turn>, live: LiveRun?) {
         val steps = withoutPlan(live.steps)
         val latest = steps.lastOrNull()?.takeIf { it.kind != StepKind.SAID }
         Work(if (latest == null) steps else steps.dropLast(1), ended = false)
-        latest?.let { StepRow(it) }
+        latest?.let { step -> StepRow(remember(step) { PlainSteps.of(step) }) }
         if (live.steps.lastOrNull()?.kind == StepKind.ASKING) LibraryAnswer(ui)
         for (note in ui.waitingNotes) WaitingBubble(note)
     }
@@ -256,13 +256,14 @@ private fun UndoUnderReply(undo: Control) {
 @Composable
 private fun StepGroup(steps: List<Step>, ended: Boolean) {
     if (steps.isEmpty()) return
-    val only = steps.singleOrNull()
+    val shown = remember(steps) { PlainSteps.of(steps) }
+    val only = shown.singleOrNull()
     if (only != null && (only.kind == StepKind.FAILED || !folds(only))) {
         StepRow(only)
         return
     }
     var open by remember { mutableStateOf(false) }
-    val summary = remember(steps, ended) { StepSummaries.of(steps, ended) }
+    val summary = remember(steps, ended) { StepSummaries.of(failingPlainly(steps), ended) }
     val picture = steps.lastOrNull { it.picture != null }?.picture
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -293,7 +294,7 @@ private fun StepGroup(steps: List<Step>, ended: Boolean) {
                 Modifier.padding(start = 18.dp, top = 4.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (only != null) StepDetail(only) else steps.forEach { StepRow(it) }
+                if (only != null) StepDetail(only) else shown.forEach { StepRow(it) }
             }
         }
         if (picture != null)
@@ -305,6 +306,11 @@ internal fun Modifier.snug(): Modifier = layout { measurable, constraints ->
     val line = measurable.measure(constraints)
     val reach = 10.dp.roundToPx()
     layout(line.width, (line.height - 2 * reach).coerceAtLeast(0)) { line.place(0, -reach) }
+}
+
+private fun failingPlainly(steps: List<Step>): List<Step> {
+    val last = steps.last()
+    return if (last.kind == StepKind.FAILED) steps.dropLast(1) + PlainSteps.of(last) else steps
 }
 
 private fun folds(step: Step): Boolean =
@@ -537,7 +543,7 @@ internal fun primaryAction(ui: UiState): Control? =
     when {
         ui.acceptTest.isEnabled -> ui.acceptTest
         ui.install.isEnabled -> ui.install
-        ui.build.isEnabled && ui.build.label != Labels.BUILD_SOURCE -> ui.build
+        ui.build.isEnabled && ui.build.label != Labels.BUILD_VERSION -> ui.build
         else -> null
     }
 

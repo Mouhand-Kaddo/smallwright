@@ -73,7 +73,7 @@ final class StopUiProbe {
                             setField(activity, "sourceStore", isolated);
                             setField(activity, "editorRevision", 0);
                             ((TextBox) field(activity, "source")).setText(isolated.readSource());
-                            Control build = Ui.button(activity, Labels.BUILD_SOURCE);
+                            Control build = Ui.button(activity, Labels.BUILD_VERSION);
                             Control stop = Ui.button(activity, Labels.STOP);
                             if (!build.isEnabled())
                                 throw new AssertionError("Local build controls unavailable");

@@ -225,12 +225,12 @@ final class ProviderCancellationProbe {
                 stage = "VISIBLE_FRESH_BUILD";
                 save(pins.edit().putBoolean("recoveryAttempted", true));
                 ActiveWorkerStopProbe.showTools(inst, ui);
-                onMain(inst, () -> reveal(button(ui, Labels.BUILD_SOURCE)));
+                onMain(inst, () -> reveal(button(ui, Labels.BUILD_VERSION)));
                 inst.waitForIdleSync();
                 onMain(
                         inst,
                         () -> {
-                            Control build = button(ui, Labels.BUILD_SOURCE);
+                            Control build = button(ui, Labels.BUILD_VERSION);
                             save(pins.edit().putBoolean("recoveryClickAttempted", true));
                             visibleClick(build);
                             if (!(boolean) field(ui, "buildInProgress"))
@@ -534,7 +534,7 @@ final class ProviderCancellationProbe {
                             || export == null
                             || export.isEnabled())
                         throw new AssertionError("Cancelled install/export available");
-                    button(ui, Labels.BUILD_SOURCE);
+                    button(ui, Labels.BUILD_VERSION);
                 });
     }
 

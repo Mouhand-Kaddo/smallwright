@@ -107,7 +107,7 @@ final class ReceiptWriteRecoveryProbe {
                                         .setText(edited));
                 showTools(inst, ui);
                 stage = "BUILD_WITH_RECEIPT_OBSTRUCTION";
-                visible(inst, ui, Labels.BUILD_SOURCE);
+                visible(inst, ui, Labels.BUILD_VERSION);
                 awaitBuild(inst, ui);
                 if (!PhoneAlphaCounterProbe.mainValue(
                         inst,
@@ -115,7 +115,7 @@ final class ReceiptWriteRecoveryProbe {
                                 ((TextBox) ActiveBuildInterruptionProbe.field(ui, "status"))
                                         .getText()
                                         .toString()
-                                        .startsWith("Smallwright\nLocal build failed.")))
+                                        .startsWith("Smallwright\nThe build failed.")))
                     throw new AssertionError("Receipt failure was not reported by the real UI");
                 stage = "VERIFY_REAL_PUBLICATION_FAILURE";
                 requireSource(inst, ui, source, pins, 1);
@@ -167,7 +167,7 @@ final class ReceiptWriteRecoveryProbe {
                 Files.move(
                         obstruction.toPath(), preserved.toPath(), StandardCopyOption.ATOMIC_MOVE);
                 showTools(inst, ui);
-                visible(inst, ui, Labels.BUILD_SOURCE);
+                visible(inst, ui, Labels.BUILD_VERSION);
                 awaitBuild(inst, ui);
                 requireSource(inst, ui, source, pins, 2);
             }
@@ -365,7 +365,7 @@ final class ReceiptWriteRecoveryProbe {
                         ActiveBuildInterruptionProbe.field(ui, "signedArtifact") == null
                                 && !button(ui, Labels.INSTALL).isEnabled()
                                 && !button(ui, Labels.EXPORT_APK).isEnabled()
-                                && button(ui, Labels.BUILD_SOURCE).isEnabled()
+                                && button(ui, Labels.BUILD_VERSION).isEnabled()
                                 && ((TextBox) ActiveBuildInterruptionProbe.field(ui, "source"))
                                         .isEnabled()))
             throw new AssertionError("Failure left false readiness or unusable Build/editor");
@@ -394,6 +394,6 @@ final class ReceiptWriteRecoveryProbe {
 
     private static void showTools(Instrumentation inst, Activity ui) throws Exception {
         if (!PhoneAlphaCounterProbe.mainValue(
-                inst, () -> button(ui, Labels.BUILD_SOURCE).isShown())) Ui.showTools(inst, ui, ui);
+                inst, () -> button(ui, Labels.BUILD_VERSION).isShown())) Ui.showTools(inst, ui, ui);
     }
 }

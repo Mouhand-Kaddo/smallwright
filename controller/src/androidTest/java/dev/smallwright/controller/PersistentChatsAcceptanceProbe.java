@@ -295,7 +295,7 @@ final class PersistentChatsAcceptanceProbe {
                         throw new AssertionError("Normal source editor unavailable");
                     editor.setText(changed);
                 });
-        click(instrumentation, activity, Labels.BUILD_SOURCE);
+        click(instrumentation, activity, Labels.BUILD_VERSION);
         deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         while (value(instrumentation, activity, "buildInProgress", Boolean.class)) {
             if (System.nanoTime() >= deadline)

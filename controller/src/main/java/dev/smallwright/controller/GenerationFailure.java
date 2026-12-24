@@ -62,7 +62,7 @@ final class GenerationFailure {
             String providerMessage) {
         if (stopped) return RUN_STOPPED;
         if (published)
-            return "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build.";
+            return "Your app was built, but the chat could not be saved. Close and open Smallwright to get it back.";
         if (failure instanceof StepRun.StaleRevision) return STALE;
         if (failure instanceof StepRun.StorageFull) return STORAGE_FULL;
         if (stage == Stage.BUILD)

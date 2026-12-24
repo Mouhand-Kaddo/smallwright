@@ -1,7 +1,9 @@
 package dev.smallwright.controller;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import android.content.pm.PackageInstaller;
 import dev.smallwright.controller.ui.Fix;
@@ -55,7 +57,7 @@ public final class FailureHelpTest {
     }
 
     @Test
-    public void codeMistakesNameTheFirstAndGoToTheBuilder() throws Exception {
+    public void codeMistakesAreNamedOnlyToTheBuilder() throws Exception {
         TreeMap<String, byte[]> sources = new TreeMap<>();
         sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
@@ -64,35 +66,40 @@ public final class FailureHelpTest {
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);
-        shows(
+        FailureHelp help =
                 FailureHelp.build(
                         new JavaCompileFailure(
-                                CompilerDiagnostics.decode(report.toBytes(), sources))),
-                "The app's code has a mistake in Main.java line 1: undefined method, and 2 more.",
-                Fix.ASK_BUILDER);
+                                CompilerDiagnostics.decode(report.toBytes(), sources)));
+        shows(help, "The app's code has a mistake.", Fix.ASK_BUILDER);
+        for (int line = 1; line <= 3; line++)
+            assertTrue(help.details.contains("java/app/Main.java:" + line + ": "));
         shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
     }
 
     @Test
-    public void resourceMistakesNameTheProjectFileWithoutPrivateFolders() {
-        shows(
+    public void resourceMistakesAreNamedOnlyToTheBuilderWithoutPrivateFolders() {
+        FailureHelp own =
                 worker(
                         "ERROR: Packaged AAPT2 failed: "
                                 + WORKER_CACHE
                                 + "res/layout/main.xml:5: error: resource string/hello not found.\n"
-                                + "error: failed linking references."),
-                "The app's screens or texts have a mistake in res/layout/main.xml line 5: resource"
-                        + " string/hello not found.",
-                Fix.ASK_BUILDER);
-        shows(
+                                + "error: failed linking references.");
+        shows(own, "The app's screens or texts have a mistake.", Fix.ASK_BUILDER);
+        assertTrue(
+                own.details.startsWith(
+                        "The app's screens or texts have a mistake in res/layout/main.xml line 5:"
+                                + " resource string/hello not found."));
+        assertTrue(own.details.contains("failed linking references"));
+        assertFalse(own.details.contains("/data/"));
+        FailureHelp library =
                 worker(
                         "ERROR: Packaged AAPT2 failed: "
                                 + WORKER_CACHE
                                 + "libraries/1/res/values/a.xml:2: error: bad value in "
                                 + WORKER_CACHE
-                                + "libraries/1/res/values/a.xml"),
-                "The app's screens or texts have a mistake: bad value in a.xml.",
-                Fix.ASK_BUILDER);
+                                + "libraries/1/res/values/a.xml");
+        shows(library, "The app's screens or texts have a mistake.", Fix.ASK_BUILDER);
+        assertTrue(library.details.contains("bad value in a.xml"));
         shows(
                 worker("ERROR: Packaged AAPT2 failed: "),
                 "The app's screens or texts have a mistake.",
@@ -111,7 +118,7 @@ public final class FailureHelpTest {
         assertEquals(Fix.ASK_BUILDER, worker("ERROR: Generated APK exceeds size limit").fix);
         shows(
                 worker("ERROR: Compilation failed to complete"),
-                "The build worker reported: Compilation failed to complete.",
+                "The build worker reported a problem: Compilation failed to complete.",
                 Fix.ASK_BUILDER);
     }
 
@@ -139,11 +146,11 @@ public final class FailureHelpTest {
                         .fix);
         shows(
                 FailureHelp.build(new IllegalStateException("secret text")),
-                "Something unexpected went wrong (IllegalStateException).",
+                "Something unexpected went wrong.",
                 Fix.BUILD_AGAIN);
         shows(
                 FailureHelp.build(new IOException()),
-                "Something unexpected went wrong (IOException).",
+                "Something unexpected went wrong.",
                 Fix.BUILD_AGAIN);
         assertEquals(
                 Fix.REINSTALL_WORKER,

@@ -333,7 +333,7 @@ final class A33Counter04Probe {
                                 .putBoolean("baselineBuildAttempted", true)
                                 .putString("authoredSourceSha256", authoredSha));
                 ActiveWorkerStopProbe.showTools(in, ui);
-                Control build = mainValue(in, () -> button(ui, Labels.BUILD_SOURCE));
+                Control build = mainValue(in, () -> button(ui, Labels.BUILD_VERSION));
                 onMain(in, () -> reveal(build));
                 in.waitForIdleSync();
                 long clickedAt = SystemClock.elapsedRealtimeNanos();

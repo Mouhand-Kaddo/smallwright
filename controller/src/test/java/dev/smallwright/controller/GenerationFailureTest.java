@@ -108,8 +108,8 @@ public final class GenerationFailureTest {
                         + "Provider usage may already have occurred.",
                 GenerationFailure.runEnded(true, true, STALE, GenerationFailure.Stage.BUILD, null));
         assertEquals(
-                "Signed APK saved, but run history could not be completed. "
-                        + "Restart the controller to recover the saved build.",
+                "Your app was built, but the chat could not be saved. Close and open"
+                        + " Smallwright to get it back.",
                 GenerationFailure.runEnded(
                         false, true, STALE, GenerationFailure.Stage.BUILD, null));
         assertEquals(

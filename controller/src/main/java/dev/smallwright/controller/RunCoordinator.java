@@ -13,6 +13,7 @@ import dev.smallwright.agent.WebPages;
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.controller.ui.Labels;
 import dev.smallwright.controller.ui.LiveRun;
+import dev.smallwright.controller.ui.PlainSteps;
 import dev.smallwright.controller.ui.Step;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.project.ChatStore;
@@ -51,7 +52,7 @@ final class RunCoordinator {
 
         default void unsent(List<String> notes) {}
 
-        default void failed(String message, Fix fix) {}
+        default void failed(String message, String details, Fix fix) {}
 
         default void recoveryNote(String message) {}
 
@@ -136,7 +137,7 @@ final class RunCoordinator {
         if (next != null && !next.getSteps().isEmpty()) {
             Step last = next.getSteps().get(next.getSteps().size() - 1);
             if (last.getKind() == StepKind.ASKING) notices.asking(last.getText());
-            else notices.step(last.getText());
+            else notices.step(PlainSteps.of(last).getText());
         }
     }
 
@@ -280,7 +281,7 @@ final class RunCoordinator {
         running = project;
         listener.offer(null);
         listener.changed();
-        listener.status("Saving immutable source snapshot and compiling in worker...");
+        listener.status("Building on this phone...");
         try {
             work.execute(
                     () -> {
@@ -335,10 +336,12 @@ final class RunCoordinator {
                                         FailureHelp help = FailureHelp.build(exception);
                                         if (stopToken.requested)
                                             listener.status(
-                                                    "Local build stopped. Saved source remains; no new APK is ready.");
+                                                    "The build was stopped. No new app is ready.");
                                         else
                                             listener.failed(
-                                                    "Local build failed. " + help.reason, help.fix);
+                                                    "The build failed. " + help.reason,
+                                                    help.details,
+                                                    help.fix);
                                     });
                         } finally {
                             main.execute(
@@ -353,7 +356,7 @@ final class RunCoordinator {
             buildInProgress = false;
             if (activeStop == stopToken) activeStop = null;
             listener.changed();
-            listener.status("Could not start the local build. No new APK is ready.");
+            listener.status("Could not start the build. No new app is ready.");
         }
     }
 
@@ -370,7 +373,7 @@ final class RunCoordinator {
         buildInProgress = true;
         running = project;
         listener.changed();
-        listener.status("Rebuilding saved revision " + pending.sourceRevision + " locally...");
+        listener.status("Building the saved version on this phone...");
         try {
             work.execute(
                     () -> {
@@ -422,9 +425,7 @@ final class RunCoordinator {
                                             listener.offer(artifact);
                                             listener.recoveryNote(null);
                                             listener.status(
-                                                    "Saved revision rebuilt and verified: "
-                                                            + artifact.sha256()
-                                                            + ". Tap "
+                                                    "The saved version is built. Tap "
                                                             + Labels.INSTALL
                                                             + " to test it.");
                                         }
@@ -454,12 +455,12 @@ final class RunCoordinator {
                                         pendingRecovery = workerBusy ? pending : null;
                                         String note =
                                                 workerBusy
-                                                        ? "The compiler is still busy. Retry the saved build, or Stop to keep the source for later."
+                                                        ? "The build worker is still busy. Retry the saved build, or tap Stop to keep it for later."
                                                         : stopToken.requested
-                                                                ? "Saved build stopped. Source remains; no APK is ready."
+                                                                ? "The saved build was stopped. No new app is ready."
                                                                 : stopToken.completion.isFinished()
-                                                                        ? "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build."
-                                                                        : "Saved source remains, but its interrupted build failed. "
+                                                                        ? "Your app was built, but the chat could not be saved. Close and open Smallwright to get it back."
+                                                                        : "Your app is still saved, but its interrupted build failed. "
                                                                                 + FailureHelp.build(
                                                                                                 failure)
                                                                                         .reason;
@@ -468,7 +469,10 @@ final class RunCoordinator {
                                                 || stopToken.requested
                                                 || stopToken.completion.isFinished())
                                             listener.status(note);
-                                        else listener.failed(note, FailureHelp.build(failure).fix);
+                                        else {
+                                            FailureHelp help = FailureHelp.build(failure);
+                                            listener.failed(note, help.details, help.fix);
+                                        }
                                     });
                         } finally {
                             main.execute(
@@ -489,7 +493,7 @@ final class RunCoordinator {
             recoveryQueued = false;
             if (activeStop == stopToken) activeStop = null;
             listener.changed();
-            listener.status("Could not start recovery build. Saved source remains.");
+            listener.status("Could not start the saved build. Your app is still saved.");
         }
     }
 
@@ -644,7 +648,7 @@ final class RunCoordinator {
             listener.offer(offered);
             showLive(null);
             listener.changed();
-            listener.status("Could not start the request. Check the app's code and try again.");
+            listener.status("Could not start the request. Try again.");
         }
     }
 
@@ -894,6 +898,7 @@ final class RunCoordinator {
                         else
                             listener.failed(
                                     message,
+                                    FailureHelp.build(failure).details,
                                     GenerationFailure.fix(
                                             stopToken.completion.isFinished(), failure, stage[0]));
                         if (stopToken.requested) notices.stopped();

@@ -17,7 +17,7 @@ final class ConversationLayoutProbe {
         instrumentation.waitForIdleSync();
         ControllerUi.awaitProjectBinding(instrumentation, activity);
         try {
-            Control manualBuild = Ui.button(activity, Labels.BUILD_SOURCE);
+            Control manualBuild = Ui.button(activity, Labels.BUILD_VERSION);
             if (shown(instrumentation, manualBuild))
                 throw new AssertionError(
                         "Manual source/build tools must be collapsed when a chat opens");

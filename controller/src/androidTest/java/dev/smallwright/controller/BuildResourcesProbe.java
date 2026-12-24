@@ -257,7 +257,7 @@ final class BuildResourcesProbe {
                 PowerManager power = ui.getSystemService(PowerManager.class);
                 int thermalBefore = power.getCurrentThermalStatus();
                 AtomicLong start = new AtomicLong(), end = new AtomicLong();
-                Control build = Ui.button(ui, Labels.BUILD_SOURCE);
+                Control build = Ui.button(ui, Labels.BUILD_VERSION);
                 PhoneAlphaCounterProbe.onMain(inst, () -> PhoneAlphaCounterProbe.reveal(build));
                 inst.waitForIdleSync();
                 stage = "BUILD_" + version;

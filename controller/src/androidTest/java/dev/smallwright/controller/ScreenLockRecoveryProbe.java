@@ -113,7 +113,7 @@ final class ScreenLockRecoveryProbe {
                         });
                 ActiveWorkerStopProbe.showTools(inst, ui);
                 stage = "ADMISSION";
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 if (!held.draining.await(5, TimeUnit.SECONDS)
                         || held.finished.getCount() == 0
                         || held.calls != 1
@@ -195,7 +195,7 @@ final class ScreenLockRecoveryProbe {
                 save(pins.edit().putBoolean("retryAttempted", true));
                 stage = "VISIBLE_FRESH_BUILD";
                 ActiveWorkerStopProbe.showTools(inst, ui);
-                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(inst, ui, Labels.BUILD_VERSION);
                 ActiveWorkerStopProbe.awaitIdle(inst, ui);
             }
             stage = "VERIFY_READY";

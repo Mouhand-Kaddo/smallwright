@@ -102,7 +102,7 @@ final class PhoneConversationProbe {
                             Ui.state(activity).setToolsOpen(true);
                             ((TextBox) field(activity, "source"))
                                     .setText(original.replace(literal, "\"Add one again\""));
-                            Control build = button(activity, Labels.BUILD_SOURCE);
+                            Control build = button(activity, Labels.BUILD_VERSION);
                             if (!build.isEnabled())
                                 throw new AssertionError("Manual phone build unavailable");
                             Ui.click(build);

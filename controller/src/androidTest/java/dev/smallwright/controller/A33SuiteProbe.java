@@ -595,7 +595,7 @@ final class A33SuiteProbe {
     private static long buildLocally(Instrumentation in, Activity ui) throws Exception {
         Ui.showTools(in, ui, ui);
         long clicked = SystemClock.elapsedRealtimeNanos();
-        Ui.tap(in, ui, Labels.BUILD_SOURCE);
+        Ui.tap(in, ui, Labels.BUILD_VERSION);
         while (mainValue(in, () -> busy(ui))) Thread.sleep(25);
         return clicked;
     }

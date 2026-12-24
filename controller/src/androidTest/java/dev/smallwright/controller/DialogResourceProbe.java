@@ -276,7 +276,7 @@ final class DialogResourceProbe {
                 save(pins.edit().putBoolean("greenAttempted", true));
                 stage = "FRESH_NORMAL_BUILD_CLICKED";
                 ActiveWorkerStopProbe.showTools(in, ui);
-                ActiveWorkerStopProbe.visible(in, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(in, ui, Labels.BUILD_VERSION);
                 awaitSettled(in, ui);
                 requireSnapshot(source, 2, pins.getString("snapshotSha256", ""));
                 save(pins.edit().putInt("revision", 2));
@@ -476,7 +476,7 @@ final class DialogResourceProbe {
                                 .putBoolean(expected + "Attempted", true)
                                 .putString(expected + "WorkerSha256", workerHash));
                 ActiveWorkerStopProbe.showTools(in, ui);
-                ActiveWorkerStopProbe.visible(in, ui, Labels.BUILD_SOURCE);
+                ActiveWorkerStopProbe.visible(in, ui, Labels.BUILD_VERSION);
                 awaitSettled(in, ui);
                 if (source.revision() != before + 1
                         || !pins.getString("snapshotSha256", "")

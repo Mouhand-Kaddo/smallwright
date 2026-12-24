@@ -145,7 +145,7 @@ final class PhoneOfflineBuildProbe {
                     () -> {
                         requireOffline(target, confirmed);
                         requireOwn(activity, pins);
-                        Control build = button(activity, Labels.BUILD_SOURCE);
+                        Control build = button(activity, Labels.BUILD_VERSION);
                         PhoneAlphaCounterProbe.reveal(build);
                     });
             instrumentation.waitForIdleSync();
@@ -157,7 +157,7 @@ final class PhoneOfflineBuildProbe {
                         requireSnapshot(source, revision, preparedHash);
                         if (!changed.contentEquals(((TextBox) field(activity, "source")).getText()))
                             throw new AssertionError("Offline label edit changed before Build");
-                        Control build = button(activity, Labels.BUILD_SOURCE);
+                        Control build = button(activity, Labels.BUILD_VERSION);
                         requireVisible(build);
                         buildStarted.set(SystemClock.elapsedRealtime());
                         Ui.click(build);

@@ -51,7 +51,7 @@ class Ask
 private constructor(
     val title: String,
     val message: String,
-    val action: String?,
+    val action: String,
     val phrases: List<Phrase>,
     private val accepts: BooleanSupplier,
 ) {
@@ -100,12 +100,6 @@ private constructor(
     internal fun forget() = phrases.forEach { it.field.clear() }
 
     companion object {
-        @JvmStatic
-        fun reading(title: String, message: String, text: String) =
-            Ask(title, message, null, emptyList(), BooleanSupplier { true })
-                .orElse("Close")
-                .showing(text)
-
         @JvmStatic
         fun phrases(
             title: String,
@@ -206,13 +200,12 @@ private fun PhraseInput(phrase: Phrase) {
 @Composable
 private fun Answers(ui: UiState, ask: Ask) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ask.action != null)
-            TerminalButton(
-                remember(ask) { answer(ask.action) { ui.acceptAsk() } },
-                if (ask.destroys) Ink.failed else Ink.prompt,
-                Modifier.fillMaxWidth(),
-                filled = true,
-            )
+        TerminalButton(
+            remember(ask) { answer(ask.action) { ui.acceptAsk() } },
+            if (ask.destroys) Ink.failed else Ink.prompt,
+            Modifier.fillMaxWidth(),
+            filled = true,
+        )
         TerminalButton(
             remember(ask) { answer(ask.refusal) { ui.dismissAsk() } },
             Ink.bright,

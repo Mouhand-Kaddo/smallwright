@@ -27,7 +27,7 @@ object ReplyText {
                 blocks += ReplyBlock("", inline(paragraph.joinToString("\n")))
             paragraph.clear()
         }
-        for (line in text.trim().lines()) {
+        for (line in PlainWords.reply(text).trim().lines()) {
             val bullet = BULLET.matchEntire(line)
             val numbered = NUMBERED.matchEntire(line)
             when {

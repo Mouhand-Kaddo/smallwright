@@ -82,14 +82,18 @@ final class ProjectSourceStore {
 
     void initialize() throws IOException {
         if (store.isInitialized()) return;
-        store.initialize(
-                Map.of(
-                        mainPath,
-                        initialSource(),
-                        LAYOUT_PATH,
-                        initialLayout(),
-                        AppManifestPolicy.PATH,
-                        generatedManifest().getBytes(StandardCharsets.UTF_8)));
+        store.initialize(initialFiles());
+    }
+
+    private Map<String, byte[]> initialFiles() throws IOException {
+        if (!PACKAGE_NAME.equals(packageName)) return StarterApp.files(packageName, mainPath);
+        return Map.of(
+                mainPath,
+                initialSource(),
+                LAYOUT_PATH,
+                initialLayout(),
+                AppManifestPolicy.PATH,
+                generatedManifest().getBytes(StandardCharsets.UTF_8));
     }
 
     void initialize(Map<String, byte[]> files) throws IOException {
@@ -150,14 +154,28 @@ final class ProjectSourceStore {
                 || (legacyDirectory != null && Files.exists(legacyDirectory.toPath())))
             return false;
         Map<String, byte[]> files = new TreeMap<>(store.readCurrentSourceBytes(0));
+        return sameFiles(files, initialFiles()) || isEarlierStarter(files);
+    }
+
+    private boolean isEarlierStarter(Map<String, byte[]> files) throws IOException {
         byte[] manifest = files.remove(AppManifestPolicy.PATH);
         if (manifest != null
                 && !Arrays.equals(manifest, generatedManifest().getBytes(StandardCharsets.UTF_8)))
             return false;
-        return files.size() == 2
-                && Arrays.equals(files.get(mainPath), initialSource())
-                && Arrays.equals(
-                        files.get(LAYOUT_PATH), DEFAULT_LAYOUT.getBytes(StandardCharsets.UTF_8));
+        return sameFiles(
+                files,
+                Map.of(
+                        mainPath,
+                        initialSource(),
+                        LAYOUT_PATH,
+                        DEFAULT_LAYOUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private static boolean sameFiles(Map<String, byte[]> files, Map<String, byte[]> others) {
+        if (!files.keySet().equals(others.keySet())) return false;
+        for (Map.Entry<String, byte[]> file : files.entrySet())
+            if (!Arrays.equals(file.getValue(), others.get(file.getKey()))) return false;
+        return true;
     }
 
     int stageRecoverySources(int expectedRevision, Map<String, byte[]> files) throws IOException {

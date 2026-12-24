@@ -56,21 +56,41 @@ public final class FailureHelpTest {
 
     @Test
     public void codeMistakesNameTheFirstAndGoToTheBuilder() throws Exception {
+        shows(
+                mistakes(67108964, "", 3),
+                "The app's code has a mistake in Main.java line 1: undefined method, and 2 more.",
+                Fix.ASK_BUILDER);
+        shows(
+                mistakes(268435846, "The import a.b cannot be resolved", 1),
+                "The app's code has a mistake in Main.java line 1: import not found.",
+                Fix.ASK_BUILDER);
+        shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
+    }
+
+    @Test
+    public void aMistakeWithoutANameNeverShowsItsNumber() throws Exception {
+        shows(
+                mistakes(268435848, "The import a.b is ambiguous.", 2),
+                "The app's code has a mistake in Main.java line 1: The import a.b is ambiguous,"
+                        + " and 1 more.",
+                Fix.ASK_BUILDER);
+        shows(
+                mistakes(268435848, "", 1),
+                "The app's code has a mistake in Main.java line 1.",
+                Fix.ASK_BUILDER);
+    }
+
+    private static FailureHelp mistakes(int id, String message, int count) throws Exception {
         TreeMap<String, byte[]> sources = new TreeMap<>();
         sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
-        for (int line = 1; line <= 3; line++)
-            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line, ""));
+        for (int line = 1; line <= count; line++)
+            problems.add(new CompilerDiagnostics.Problem(0, id, 50, line, message));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);
-        shows(
-                FailureHelp.build(
-                        new JavaCompileFailure(
-                                CompilerDiagnostics.decode(report.toBytes(), sources))),
-                "The app's code has a mistake in Main.java line 1: undefined method, and 2 more.",
-                Fix.ASK_BUILDER);
-        shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
+        return FailureHelp.build(
+                new JavaCompileFailure(CompilerDiagnostics.decode(report.toBytes(), sources)));
     }
 
     @Test

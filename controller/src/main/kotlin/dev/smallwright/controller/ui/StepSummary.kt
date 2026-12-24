@@ -31,7 +31,9 @@ object StepSummaries {
             "Add skills from ",
             "Making an app icon",
             "Making a picture",
+            "Waiting for you to confirm the install",
             "Looking at the app",
+            "Trying the app",
             "Reading ",
         )
 
@@ -55,7 +57,9 @@ object StepSummaries {
         var pictures = 0
         var briefWritten = false
         var crashReports = 0
+        var installs = 0
         var looks = 0
+        var tries = 0
         var webSearches = 0
         val pages = mutableSetOf<String>()
         var lookups = 0
@@ -73,7 +77,9 @@ object StepSummaries {
                 text == "Made a picture" -> pictures++
                 text == "Wrote the project brief" -> briefWritten = true
                 text == "Read the crash report" -> crashReports++
+                text == "Installed the app" -> installs++
                 text == "Looked at the app" -> looks++
+                text == "Tried the app" -> tries++
                 text == "Searched the web" ->
                     webSearches += step.detail.removeSuffix(" searches").toIntOrNull() ?: 1
                 text.startsWith("Looked up ") -> lookups++
@@ -108,7 +114,6 @@ object StepSummaries {
                 skills("used", usedSkills),
                 skills("read", readSkills),
                 times("read the crash report", crashReports, once = "read the crash report"),
-                times("looked at the app", looks, once = "looked at the app"),
                 "listed the files".takeIf { listed > 0 },
                 counted("read", read.size, "file", "files"),
                 times("searched", searched),
@@ -121,6 +126,9 @@ object StepSummaries {
                 counted("added", librariesAdded, "library", "libraries"),
                 counted("removed", librariesRemoved, "library", "libraries"),
                 times("built", builds),
+                times("installed the app", installs, once = "installed the app"),
+                times("looked at the app", looks, once = "looked at the app"),
+                times("tried the app", tries, once = "tried the app"),
                 times("read the build errors", errorsRead, once = "read the build errors"),
             )
         val done = capitalized(parts.joinToString(", "))

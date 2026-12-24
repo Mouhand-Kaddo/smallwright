@@ -73,6 +73,12 @@ final class AttachedImages {
         return bytes;
     }
 
+    static int pictures(JsonObject message) {
+        JsonArray only = new JsonArray();
+        only.add(message);
+        return pictures(only)[0];
+    }
+
     static int[] pictures(JsonArray messages) {
         int count = 0;
         int bytes = 0;

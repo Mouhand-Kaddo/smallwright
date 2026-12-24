@@ -5,6 +5,7 @@ object Labels {
     @JvmField val INSTALL = "Install on this phone"
     @JvmField val ACCEPT = "It works, keep it"
     @JvmField val OPEN_APP = "Open"
+    @JvmField val READY_TO_BUILD = "Ready to build apps."
     @JvmField val STOP = "Stop"
     @JvmField val APPS = "Back to apps"
     @JvmField val SWITCH_CHAT = "Switch chat"

@@ -191,6 +191,7 @@ public final class AppsAndChatsTest {
                 ControllerScreenKt.isRoutine(
                         "Project: Notes. Source revision 3; connecting to compiler."));
         assertTrue(ControllerScreenKt.isRoutine("Opening saved project and checking recovery..."));
+        assertTrue(ControllerScreenKt.isRoutine(Labels.READY_TO_BUILD));
         assertFalse(ControllerScreenKt.isRoutine("Project changed while switching. Review it."));
         assertFalse(ControllerScreenKt.isRoutine("Type a message first."));
     }
@@ -216,6 +217,24 @@ public final class AppsAndChatsTest {
         more.add(new Turn("user", 2, "What does it do?"));
         ui.setTranscript(more);
         assertFalse(ChatKt.undoBeside(ui));
+    }
+
+    @Test
+    public void anEmptyChatOffersABuiltAppUntilItIsKept() {
+        UiState ui = new UiState();
+        assertTrue(ControllerScreenKt.nothingSaid(ui));
+        assertFalse(ChatKt.awaitsInstallOrTest(ui));
+
+        ui.getInstall().setEnabled(true);
+        assertTrue(ChatKt.awaitsInstallOrTest(ui));
+        assertSame(ui.getInstall(), ChatKt.primaryAction(ui));
+
+        ui.getOpenApp().setEnabled(true);
+        ui.getAcceptTest().setEnabled(true);
+        assertTrue(ChatKt.awaitsInstallOrTest(ui));
+
+        ui.getAcceptTest().setEnabled(false);
+        assertFalse(ChatKt.awaitsInstallOrTest(ui));
     }
 
     @Test

@@ -66,9 +66,9 @@ public final class StepSummaryTest {
                         "Read developer.android.com/guide",
                         "https://developer.android.com/guide?hl=en");
         assertEquals(
-                "Made 2 pictures, wrote the project brief, read the crash report, looked at the"
-                        + " app twice, read 1 file, searched the web once, read 1 web page, looked"
-                        + " up code once",
+                "Made 2 pictures, wrote the project brief, read the crash report, read 1 file,"
+                        + " searched the web once, read 1 web page, looked up code once, looked at"
+                        + " the app twice",
                 StepSummaries.of(
                                 List.of(
                                         done("Read the crash report"),
@@ -92,6 +92,33 @@ public final class StepSummaryTest {
                                         failed("Looking at the app")),
                                 true)
                         .getLine());
+    }
+
+    @Test
+    public void saysThatTheAppWasInstalledAndTried() {
+        assertEquals(
+                "Wrote the project brief, built once, installed the app, tried the app 3 times",
+                StepSummaries.of(
+                                List.of(
+                                        done("Wrote the project brief"),
+                                        done("Built on this phone in 3.0 s"),
+                                        done("Installed the app"),
+                                        done("Tried the app"),
+                                        done("Tried the app"),
+                                        done("Tried the app"),
+                                        done("Thought for 1.0 s")),
+                                true)
+                        .getLine());
+        for (String unfinished :
+                List.of("Trying the app", "Waiting for you to confirm the install"))
+            assertEquals(
+                    "Built once, did not finish",
+                    StepSummaries.of(
+                                    List.of(
+                                            done("Built on this phone in 3.0 s"),
+                                            failed(unfinished)),
+                                    true)
+                            .getLine());
     }
 
     @Test

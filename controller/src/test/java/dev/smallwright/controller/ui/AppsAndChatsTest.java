@@ -18,7 +18,7 @@ public final class AppsAndChatsTest {
     private static final long NOW = 1_000 * DAY;
 
     private static AppRow row(String name, AppRowState state, long changedAt) {
-        return new AppRow("id-" + name, name, "First version", state, changedAt, null);
+        return new AppRow("id-" + name, name, "First version", state, changedAt, null, false);
     }
 
     private static UiState apps(AppRow... rows) {
@@ -62,6 +62,22 @@ public final class AppsAndChatsTest {
         for (AppLine line : AppsKt.appLines(ui)) places.add(line.getPosition());
 
         assertEquals(List.of(1, 2, 0), places);
+    }
+
+    @Test
+    public void anUntouchedNewAppIsListedOnlyWhileItHoldsADraft() {
+        AppRow untouched =
+                new AppRow("id-new", "New app", "App ideas", AppRowState.IDLE, NOW, null, true);
+        UiState ui = apps(untouched, row("Notes", AppRowState.IDLE, NOW - HOUR));
+
+        assertEquals(1, AppsKt.appLines(ui).size());
+        assertEquals(1, AppsKt.appLines(ui).get(0).getPosition());
+
+        ui.getModelRequest().setText("A tea timer");
+        assertEquals(2, AppsKt.appLines(ui).size());
+
+        ui.getProjectPicker().setSelection(1);
+        assertEquals(1, AppsKt.appLines(ui).size());
     }
 
     @Test

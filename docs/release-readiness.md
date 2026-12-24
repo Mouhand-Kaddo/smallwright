@@ -66,6 +66,13 @@ Updated 2026-11-02. The app is renamed Smallwright (`dev.smallwright.*`).
   from its main screen through Android's prompt and Play Protect's scan, and
   the builder reported the worker ready. No app was built with it.
 
+## 0.2.0
+
+- Version code 7. It brings the new look with an apps list, one encrypted
+  backup of every project, reasons for failed builds, and the model trying the
+  installed app itself. What has not been tested on a phone is in
+  [status](STATUS.md).
+
 ## Known gaps
 
 - The exact AAPT2 build was a manual configure; its record is

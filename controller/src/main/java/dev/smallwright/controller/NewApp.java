@@ -14,7 +14,7 @@ final class NewApp {
         return projects.createUnnamed();
     }
 
-    private static boolean isUntouched(ProjectIdentity project, ChatStore chats) {
+    static boolean isUntouched(ProjectIdentity project, ChatStore chats) {
         if (project.isNamed() || ProjectRegistry.isOriginal(project.id())) return false;
         try {
             for (ChatStore.Chat chat : chats.listChats(project.id()))

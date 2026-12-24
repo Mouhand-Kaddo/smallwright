@@ -3,6 +3,7 @@ package dev.smallwright.controller;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import dev.smallwright.project.ChatStore;
 import dev.smallwright.project.ProjectIdentity;
@@ -44,6 +45,19 @@ public final class NewAppTest {
         chats.appendMessage(first.id(), chat.id, "user", "A tea timer", 0);
 
         assertNotEquals(first, NewApp.open(projects, chats));
+        assertFalse(NewApp.isUntouched(first, chats));
+        assertEquals("A tea timer", AppsList.firstRequest(first, chats));
+    }
+
+    @Test
+    public void aNewAppStaysUntouchedAfterItIsOpenedWithoutAMessage() throws Exception {
+        ProjectIdentity first = NewApp.open(projects, chats);
+        new ProjectSourceStore(first).initialize();
+        chats.createChat(first.id(), "App ideas");
+
+        assertTrue(NewApp.isUntouched(first, chats));
+        assertEquals("", AppsList.firstRequest(first, chats));
+        assertEquals(first, NewApp.open(projects, chats));
     }
 
     @Test

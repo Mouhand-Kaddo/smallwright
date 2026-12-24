@@ -51,8 +51,11 @@ internal fun appLines(ui: UiState): List<AppLine> {
     val rows = ui.apps
     if (rows.size != names.size || rows.indices.any { rows[it].name != names[it] })
         return emptyList()
+    val selected = ui.projectPicker.selectedItemPosition
+    val drafting = typing(ui) || ui.attachments.isNotEmpty()
     return rows
         .mapIndexed { position, row -> AppLine(position, names[position], row) }
+        .filter { !it.row.untouched || it.position == selected && drafting }
         .sortedByDescending { it.row.changedAt }
 }
 

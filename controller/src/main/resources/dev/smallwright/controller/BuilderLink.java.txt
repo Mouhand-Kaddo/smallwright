@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Application;
+import android.app.Instrumentation;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.ContentProvider;
@@ -70,6 +71,12 @@ public final class BuilderLink {
   private static final int MAX_REPORT_BYTES = @MAX_REPORT_BYTES@;
   private static final long SETTLE_MILLIS = 800;
   private static final long OPEN_MILLIS = 15000;
+  private static final long QUESTION_MILLIS = 1500;
+  private static final int MAX_QUESTIONS = 5;
+  private static final String WAITS_FOR_PERMISSION = "android:hasCurrentPermissionsRequest";
+  private static final String QUESTION_CLOSED = "The app asked for a permission. Only the person can"
+      + " grant one, so Android's question was closed without an answer and the app went on without"
+      + " the permission.";
   private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_$<>.-]+");
   private static Trial trial;
   private static volatile Activity resumed;
@@ -120,7 +127,7 @@ public final class BuilderLink {
       Bundle answer = new Bundle();
       try {
         if (method.equals("begin")) begin(extras);
-        else if (method.equals("settle")) settle();
+        else if (method.equals("settle")) answer.putBoolean("questionClosed", settle());
         else if (method.equals("step")) Hands.perform(front(), new JSONObject(argument));
         else if (method.equals("picture"))
           answer.putBoolean("drawn", draw(extras.getInt("index")));
@@ -149,28 +156,54 @@ public final class BuilderLink {
       });
     }
 
-    private void settle() throws Exception {
+    private boolean settle() throws Exception {
       long deadline = SystemClock.uptimeMillis() + OPEN_MILLIS;
       Activity shown = null;
-      long since = 0;
+      long since = SystemClock.uptimeMillis();
+      long covered = 0;
+      boolean questionClosed = false;
       while (SystemClock.uptimeMillis() < deadline) {
         Activity now = resumed;
+        if (now != null) covered = 0;
+        else if (covered == 0) covered = SystemClock.uptimeMillis();
+        else if (SystemClock.uptimeMillis() - covered >= QUESTION_MILLIS) {
+          questionClosed |= closeQuestion();
+          covered = 0;
+        }
         if (now == null || now != shown || now.isFinishing()) {
           shown = now;
           since = SystemClock.uptimeMillis();
         } else if (SystemClock.uptimeMillis() - since >= SETTLE_MILLIS) {
-          return;
+          return questionClosed;
         }
         Thread.sleep(50);
       }
       front();
+      return questionClosed;
+    }
+
+    private boolean closeQuestion() throws Exception {
+      return Hands.onMain(new Callable<Boolean>() {
+        @Override public Boolean call() {
+          Activity asking = trial.newest();
+          if (resumed != null || asking == null || trial.questions == MAX_QUESTIONS) return false;
+          Bundle state = new Bundle();
+          new Instrumentation().callActivityOnSaveInstanceState(asking, state);
+          if (!state.getBoolean(WAITS_FOR_PERMISSION)) return false;
+          trial.questions++;
+          asking.startActivity(new Intent(asking.getIntent())
+              .setComponent(new ComponentName(asking, asking.getClass()))
+              .setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+          return true;
+        }
+      });
     }
 
     private Activity front() throws Hands.Problem {
       Activity shown = resumed;
       if (shown == null)
         throw new Hands.Problem("The app is not on the screen: it closed, or it opened something"
-            + " outside itself, such as a permission question or another app.");
+            + " outside itself, such as another app.");
       return shown;
     }
 
@@ -388,9 +421,16 @@ public final class BuilderLink {
   private static final class Trial {
     final Set<Activity> opened = new LinkedHashSet<>();
     final String night;
+    int questions;
 
     Trial(String night) {
       this.night = night;
+    }
+
+    Activity newest() {
+      Activity newest = null;
+      for (Activity activity : opened) if (!activity.isFinishing()) newest = activity;
+      return newest;
     }
 
     void wear(Resources resources) {
@@ -490,6 +530,7 @@ public final class BuilderLink {
     private ContentProviderClient app;
     private int done;
     private String problem;
+    private boolean questionClosed;
     private String crash;
     private int outcome = RESULT_OK;
 
@@ -623,6 +664,7 @@ public final class BuilderLink {
       Bundle answer = app.call(what, argument, extras);
       if (answer == null) throw new IOException("The app did not answer");
       if (answer.containsKey("problem")) throw new Hands.Problem(answer.getString("problem"));
+      if (answer.getBoolean("questionClosed")) questionClosed = true;
       return answer;
     }
 
@@ -673,6 +715,8 @@ public final class BuilderLink {
     private void answer() {
       if (closed) return;
       Intent reply = new Intent().putExtra(EXTRA_DONE, done);
+      if (questionClosed)
+        problem = problem == null ? QUESTION_CLOSED : QUESTION_CLOSED + " " + problem;
       if (problem != null) reply.putExtra(EXTRA_PROBLEM, problem);
       if (crash != null) reply.putExtra(EXTRA_REPORT, crash.getBytes(StandardCharsets.UTF_8));
       if (!pictures.isEmpty()) {

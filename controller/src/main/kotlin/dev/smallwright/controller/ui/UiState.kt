@@ -174,6 +174,7 @@ data class AppRow(
     val state: AppRowState,
     val changedAt: Long,
     val icon: Bitmap? = null,
+    val untouched: Boolean = false,
 )
 
 enum class AppRowState {

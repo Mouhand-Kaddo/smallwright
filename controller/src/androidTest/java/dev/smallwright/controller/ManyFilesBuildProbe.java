@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Disposable many-file project built by the real worker; no model request is made. */
 final class ManyFilesBuildProbe {
     private static final int MEBIBYTE = 1024 * 1024;
     private static final int PROJECT_BYTES = 16 * MEBIBYTE;

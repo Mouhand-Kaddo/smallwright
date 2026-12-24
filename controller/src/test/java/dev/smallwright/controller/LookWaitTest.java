@@ -9,7 +9,6 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import org.junit.Test;
 
-/** The run's wait for a look: the app's answer, Stop, or a bound on Android and the app. */
 public final class LookWaitTest {
     private final BlockingQueue<AppLink.Reply> reply = new ArrayBlockingQueue<>(1);
     private int closed;

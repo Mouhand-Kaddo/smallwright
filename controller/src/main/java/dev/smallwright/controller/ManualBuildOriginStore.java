@@ -7,7 +7,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 
-/** Bounded, immutable manual source origins in the owning project's private directory. */
 final class ManualBuildOriginStore {
     private static final int MAGIC = 0x504c4d4f;
     private static final int MAX_RECORD = 512;

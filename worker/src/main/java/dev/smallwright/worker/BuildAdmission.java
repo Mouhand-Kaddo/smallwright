@@ -32,8 +32,6 @@ final class BuildAdmission {
             return result;
         } finally {
             deadline.cancel();
-            // A hard-expired process is quarantined even if termination unexpectedly returns.
-            // Neither a late compiler result nor a subsequent request may escape that process.
             if (!deadline.expired) active.set(false);
         }
     }
@@ -63,7 +61,6 @@ final class BuildAdmission {
                     try {
                         wait(remaining);
                     } catch (InterruptedException ignored) {
-                        // Interrupting a timer is not permission to abandon the request deadline.
                     }
                 }
                 if (!terminate) return;

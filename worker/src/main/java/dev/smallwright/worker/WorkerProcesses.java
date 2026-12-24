@@ -11,7 +11,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/** Tracks the fixed AAPT2 child so hard worker termination cannot leave it compiling. */
 final class WorkerProcesses {
     private static final Object LOCK = new Object();
     private static volatile Process activeChild;
@@ -38,9 +37,6 @@ final class WorkerProcesses {
         synchronized (LOCK) {
             if (terminating) throw new IOException("Worker is terminating");
             if (activeChild != null) throw new IOException("Worker child is already active");
-            // The fixed launcher cannot execute AAPT2 before registration. If this native
-            // spawn stalls and the worker dies, its permit pipe reaches EOF and it exits.
-            // Positional argv is preserved; source text never becomes a shell command.
             List<String> argv =
                     new ArrayList<>(
                             Arrays.asList(
@@ -58,7 +54,6 @@ final class WorkerProcesses {
                 child.getOutputStream().close();
                 return child;
             } catch (IOException | RuntimeException failure) {
-                // EOF refuses the permit even if termination raced before registration.
                 try {
                     child.getOutputStream().close();
                 } catch (IOException ignored) {
@@ -89,16 +84,13 @@ final class WorkerProcesses {
     }
 
     static void terminateWorker() {
-        // Do not wait for the launch monitor, compiler, Java Process monitor, or output I/O.
         terminating = true;
         int pid = activePid;
         try {
             if (pid > 0) Os.kill(pid, OsConstants.SIGKILL);
         } catch (ErrnoException ignored) {
-            // The child may already have exited. Worker termination remains mandatory.
         } finally {
             android.os.Process.killProcess(android.os.Process.myPid());
-            // Self SIGKILL normally never returns. Retain a fail-closed fallback.
             System.exit(124);
         }
     }

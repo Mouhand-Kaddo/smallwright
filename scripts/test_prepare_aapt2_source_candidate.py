@@ -1,5 +1,3 @@
-"""Focused provenance checks for the pinned AAPT2 patch verifier."""
-
 import hashlib
 import json
 from pathlib import Path

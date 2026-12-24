@@ -18,7 +18,6 @@ import java.util.Map;
 import org.junit.After;
 import org.junit.Test;
 
-/** Skills found through a local stand-in for GitHub's API and raw file host. */
 public final class GitHubSkillsTest {
     private static final String COMMIT = "49dd158d1076134a641b33efb035946536778336";
 

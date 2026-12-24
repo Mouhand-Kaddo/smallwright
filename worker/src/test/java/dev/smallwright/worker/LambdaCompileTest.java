@@ -18,7 +18,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** The counter_04 baseline fixture from beffbeb, compiled against the real platform file. */
 public final class LambdaCompileTest {
     private static final String PACKAGE = "dev.smallwright.generated.counter";
     private static final File PLATFORM =

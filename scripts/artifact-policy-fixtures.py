@@ -1,8 +1,4 @@
 #!/usr/bin/env python3
-"""Build unsigned manifest-only APKs solely for the archive policy device test.
-
-These exercise manifest parsing. They are never installed or presented as generated apps.
-"""
 from pathlib import Path
 import subprocess
 

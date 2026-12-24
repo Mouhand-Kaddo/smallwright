@@ -7,7 +7,6 @@ plugins {
 }
 
 spotless {
-    // Fixed pre-adoption commit: committing a change never exempts it from formatting.
     ratchetFrom("4e3a340e4217a927453a4cf5aade623f8f0a6b83")
     java {
         target(

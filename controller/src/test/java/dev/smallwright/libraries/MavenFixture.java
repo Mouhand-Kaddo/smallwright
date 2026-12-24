@@ -18,11 +18,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * A local Maven server bound to 127.0.0.1 with three repositories: {@code google}, {@code central}
- * and {@code other}. Files get SHA-512, SHA-256 and SHA-1 checksum files unless a test replaces
- * them.
- */
 public final class MavenFixture implements AutoCloseable {
     private final ServerSocket server;
     private final Thread acceptor;
@@ -96,7 +91,6 @@ public final class MavenFixture implements AutoCloseable {
                         base("google"), base("central"), base("search") + "select"));
     }
 
-    /** Serves bytes with checksum files beside them. */
     public void put(String repository, String path, byte[] bytes) {
         String full = "/" + repository + "/" + path;
         files.put(full, bytes);
@@ -116,7 +110,6 @@ public final class MavenFixture implements AutoCloseable {
         files.remove("/" + repository + "/" + path);
     }
 
-    /** Answers {@code path}, with its query, with this HTTP status and no body. */
     public void status(String repository, String path, int code) {
         statuses.put("/" + repository + "/" + path, code);
     }
@@ -125,10 +118,6 @@ public final class MavenFixture implements AutoCloseable {
         redirects.put("/" + repository + "/" + path, location);
     }
 
-    /**
-     * Publishes a POM and, unless packaging is pom, a JAR holding one marker entry or an AAR
-     * holding a manifest that declares nothing.
-     */
     public void library(String repository, String coordinates, String packaging, String body) {
         if ("aar".equals(packaging)) {
             aar(repository, coordinates, body, "", Map.of());
@@ -147,10 +136,6 @@ public final class MavenFixture implements AutoCloseable {
                     archive(coordinates));
     }
 
-    /**
-     * Publishes an Android library: its POM and an AAR whose manifest, in package {@code
-     * androidx.example.<artifact>}, holds {@code manifestBody}, with {@code entries} beside it.
-     */
     public void aar(
             String repository,
             String coordinates,

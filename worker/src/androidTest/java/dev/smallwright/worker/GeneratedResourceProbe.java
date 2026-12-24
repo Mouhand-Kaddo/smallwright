@@ -10,7 +10,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** Runs resource-owning Java through the production worker snapshot pipeline. */
 final class GeneratedResourceProbe {
     private static final String PACKAGE = "dev.smallwright.generated.counter";
     private static final String SOURCE =

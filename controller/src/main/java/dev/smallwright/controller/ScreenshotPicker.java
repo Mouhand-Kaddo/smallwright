@@ -11,7 +11,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** One user-selected image, decoded to a bounded in-memory preview only. */
 final class ScreenshotPicker {
     static final int MAX_IMAGE_BYTES = 8 * 1024 * 1024;
     private static final int MAX_SOURCE_SIDE = 8192;

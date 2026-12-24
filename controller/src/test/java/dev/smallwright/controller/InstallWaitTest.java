@@ -6,7 +6,6 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import org.junit.Test;
 
-/** The run's wait for Android's install prompt: the answer, an abandoned prompt, or Stop. */
 public final class InstallWaitTest {
     private final BlockingQueue<AppLink.Installed> answer = new ArrayBlockingQueue<>(1);
 

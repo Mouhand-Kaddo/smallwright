@@ -7,7 +7,6 @@ import dev.smallwright.project.ChatStore;
 import java.io.File;
 import java.nio.file.Files;
 
-/** Exercises actual SQLite transactions in controller-private storage. */
 final class RunJournalProbe {
     static void run(Context target) throws Exception {
         File root =
@@ -37,7 +36,6 @@ final class RunJournalProbe {
             journal.advance("probe_1", 0, RunJournal.State.EDITING, 5, null, 12);
             throw new AssertionError("Stale transition accepted");
         } catch (IllegalStateException expected) {
-            /* stale sequence */
         }
         RunJournal.Snapshot editing =
                 journal.advance(
@@ -67,7 +65,6 @@ final class RunJournalProbe {
             journal.advance("probe_1", reopened.sequence, RunJournal.State.EDITING, 6, null, null);
             throw new AssertionError("Terminal run resumed automatically");
         } catch (IllegalStateException expected) {
-            /* explicit new run required */
         }
         journal.create("probe_2", 9);
         RunJournal.Snapshot interrupted =
@@ -97,7 +94,6 @@ final class RunJournalProbe {
             journal.load("probe_1");
             throw new AssertionError("Corrupted event chain accepted");
         } catch (IllegalStateException expected) {
-            /* semantic corruption rejected */
         }
         try (SQLiteDatabase db =
                 SQLiteDatabase.openDatabase(
@@ -109,7 +105,6 @@ final class RunJournalProbe {
             journal.load("probe_1");
             throw new AssertionError("Missing persisted usage accepted");
         } catch (IllegalStateException expected) {
-            /* inherited usage must match the persisted row */
         }
         recoveryUsesCommittedSourceAndRejectsCorruption(target);
         stoppedBuildIsNotReplayed(target);
@@ -202,7 +197,6 @@ final class RunJournalProbe {
                 new RunJournal(isolated, bad);
                 throw new AssertionError("Invalid project ID accepted");
             } catch (IllegalArgumentException expected) {
-                /* bounded identity */
             }
         }
         alpha.create("shared_run", 2);
@@ -212,7 +206,6 @@ final class RunJournalProbe {
             beta.create("shared_run", 99);
             throw new AssertionError("Another project started over an active run");
         } catch (IllegalStateException expected) {
-            /* global one-active-run rule */
         }
         RunJournal.Snapshot a = alpha.load("shared_run");
         a = alpha.advance("shared_run", a.sequence, RunJournal.State.PLANNING, 2, null, null);
@@ -237,13 +230,11 @@ final class RunJournalProbe {
             beta.load("shared_run");
             throw new AssertionError("Other project loaded run");
         } catch (IllegalStateException expected) {
-            /* project-scoped lookup */
         }
         try {
             beta.advance("shared_run", a.sequence, RunJournal.State.READY_TO_TEST, 3, null, null);
             throw new AssertionError("Other project advanced run");
         } catch (IllegalStateException expected) {
-            /* project-scoped CAS */
         }
         alpha.advance("shared_run", a.sequence, RunJournal.State.READY_TO_TEST, 3, null, null);
         beta.create("shared_run", 99);
@@ -289,7 +280,6 @@ final class RunJournalProbe {
             other.create("legacy_run", 0);
             throw new AssertionError("Migrated active run did not serialize projects");
         } catch (IllegalStateException expected) {
-            /* old run is active globally */
         }
         if (legacy.recover(4) != 1 || legacy.load("legacy_run").state != RunJournal.State.FAILED)
             throw new AssertionError("Migrated event chain could not recover");
@@ -492,7 +482,6 @@ final class RunJournalProbe {
             journal.create("another", before);
             throw new AssertionError("New run started over abandoned attempt");
         } catch (IllegalStateException expected) {
-            /* must recover first */
         }
         int committed = sources.writeSource(before, original + "\n// recovery probe\n");
         if (journal.recover(sources.revision()) != 1)
@@ -517,7 +506,6 @@ final class RunJournalProbe {
             journal.recover(sources.revision());
             throw new AssertionError("Recovery accepted corrupted event chain");
         } catch (IllegalStateException expected) {
-            /* no attempt may be changed */
         }
         if (journal.load("another").state != RunJournal.State.DRAFT)
             throw new AssertionError("Corruption partially changed another attempt");

@@ -16,7 +16,6 @@ import dev.smallwright.project.ProjectRegistry;
 import java.io.File;
 import org.json.JSONObject;
 
-/** Preparation and post-reconnect verification only. Never builds, installs or reads keys. */
 final class DetachedBuildProbe {
     private static final String PREFS = "detached-a33-fixture-v1";
     private static final String TITLE = "A33 detached local build";
@@ -109,7 +108,6 @@ final class DetachedBuildProbe {
                                 .putString(
                                         "snapshotSha256",
                                         snapshotHash(source.readRecoverySources(1))));
-                // No Build click: the user will open this committed revision without USB.
                 return "Detached prepare PASS "
                         + summary(project, pins)
                                 .put("sourceRevision", 1)
@@ -186,7 +184,6 @@ final class DetachedBuildProbe {
         }
     }
 
-    /** A separately pinned second detached-build fixture; the original four phases stay intact. */
     static String runSecond(Instrumentation inst, String phase) throws Exception {
         stage = "GUARD";
         if (!java.util.List.of("prepare2", "armed2", "verify2", "restoreSelection2")
@@ -406,7 +403,6 @@ final class DetachedBuildProbe {
             context.getPackageManager().getApplicationInfo(packageName, 0);
             throw new AssertionError("Fixture 2 package is already installed");
         } catch (android.content.pm.PackageManager.NameNotFoundException expected) {
-            // A new project must not inherit an installed package.
         }
     }
 

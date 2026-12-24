@@ -13,7 +13,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
-/** Runs in the worker app's UID against a newly created, dummy controller-private file. */
 public final class ConfinementInstrumentation extends Instrumentation {
     private String sentinelPath;
     private String mode;
@@ -393,8 +392,6 @@ public final class ConfinementInstrumentation extends Instrumentation {
             Os.close(descriptor);
             throw new AssertionError("Worker opened controller-private sentinel");
         } catch (ErrnoException denied) {
-            // The runner first attests this exact file exists under the controller UID.
-            // Android app-data isolation may hide it from other UIDs as ENOENT.
             if (denied.errno == OsConstants.ENOENT) return "ENOENT (existing file hidden)";
             if (denied.errno != OsConstants.EACCES && denied.errno != OsConstants.EPERM) {
                 throw new AssertionError("Sentinel open failed for another reason: " + denied);

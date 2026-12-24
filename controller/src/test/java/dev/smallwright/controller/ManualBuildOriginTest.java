@@ -12,7 +12,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Exercises the existing project source seam, using actual private files and chat metadata. */
 public final class ManualBuildOriginTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
@@ -80,7 +79,6 @@ public final class ManualBuildOriginTest {
         File artifacts = new File(project.directory(), "artifacts");
         assertTrue(artifacts.mkdir());
         File apk = new File(artifacts, "app-v3.apk");
-        // Verification-only receipt bytes; no compiler/signing/runtime assertion in this JVM test.
         Files.write(apk.toPath(), "approved".getBytes(StandardCharsets.UTF_8));
         VerifiedArtifact artifact = VerifiedArtifact.capture(apk);
         StepRun.Control control = new StepRun.Control();

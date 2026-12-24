@@ -6,7 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Sign in on OpenRouter's page, then paste the one-time code it shows. */
 @Composable
 internal fun OpenRouterSignIn(ui: UiState) {
     TerminalButton(

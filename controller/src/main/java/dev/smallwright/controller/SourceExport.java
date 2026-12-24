@@ -8,7 +8,6 @@ import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/** An in-memory, allowlisted copy of one committed Java/XML source revision. */
 final class SourceExport {
     private static final String XML = "res/layout/empty.xml";
     private static final String MANIFEST = "AndroidManifest.xml";

@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** The one tap that fixes a failed build or installation, by its button label. */
 enum class Fix(@JvmField val label: String) {
     ASK_BUILDER("Ask the builder to fix it"),
     BUILD_AGAIN("Build again"),
@@ -22,10 +21,6 @@ enum class Fix(@JvmField val label: String) {
     GET_PLATFORM(Labels.GET_PLATFORM),
 }
 
-/**
- * Why a build or an installation failed and the one tap that fixes it, while there is one. The
- * reason is left out where the chat already ends with it.
- */
 @Composable
 internal fun FixNeeded(ui: UiState) {
     val fix = ui.fix ?: return

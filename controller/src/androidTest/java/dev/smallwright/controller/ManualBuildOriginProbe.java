@@ -21,9 +21,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Normal MainActivity controls and actual phone compilation; only a newly owned project is edited.
- */
 final class ManualBuildOriginProbe {
     private static final String PREFS = "manual-build-origin-probe-v1";
     private static String stage = "GUARD";

@@ -30,11 +30,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Disposable project in an isolated registry using AndroidX RecyclerView, Material cards and
- * WorkManager, built twice by the real worker (cold, then with kept library dex); no model request.
- * Libraries are resolved into the controller's real library cache, as a run would.
- */
 final class LibraryBuildProbe {
     static final String LIBRARIES =
             "androidx.recyclerview:recyclerview:1.4.0\n"

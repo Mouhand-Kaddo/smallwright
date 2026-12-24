@@ -23,7 +23,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.json.JSONObject;
 
-/** One real source3/version3 XML update; keeps every source/APK byte on the phone. */
 final class LiveLayoutUpdateProbe {
     private static final String PREFS = "live-layout-update-v1";
     private static final String REQUEST =

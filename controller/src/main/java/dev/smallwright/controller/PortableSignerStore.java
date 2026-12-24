@@ -21,11 +21,10 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Durable controller-private storage for a newly generated, exportable project signer. */
 final class PortableSignerStore {
     private static final String KEYSTORE = "AndroidKeyStore";
     private static final String ALIAS_PREFIX = "dev.smallwright.controller.portable_signer.v1.";
-    private static final int MAGIC = 0x50534931; // PSI1
+    private static final int MAGIC = 0x50534931;
     private static final int MAX_DER = 16 * 1024;
     private static final int MAX_LINEAGE = 64 * 1024;
     private static final int MAX_PLAINTEXT = 4 + 3 * 4 + 2 * MAX_DER + MAX_LINEAGE;
@@ -49,7 +48,6 @@ final class PortableSignerStore {
         this.alias = ALIAS_PREFIX + id;
     }
 
-    /** Package-private injection is reserved for disposable Android instrumentation. */
     PortableSignerStore(File directory, String testAlias) {
         if (directory == null
                 || testAlias == null
@@ -67,9 +65,6 @@ final class PortableSignerStore {
         return projectId;
     }
 
-    /**
-     * Stores a caller-created identity once. Existing or orphaned Keystore state is never replaced.
-     */
     void saveNew(PortableSigningIdentity identity, byte[] publicLineage) throws Exception {
         if (identity == null) throw new IllegalArgumentException("Missing portable signer");
         byte[] lineage = checkedLineage(publicLineage);
@@ -82,15 +77,12 @@ final class PortableSignerStore {
         }
     }
 
-    /** Completes a save that was interrupted after it had made only the wrapping key. */
     void saveOverOrphanedKey(PortableSigningIdentity identity, byte[] publicLineage)
             throws Exception {
         if (identity == null) throw new IllegalArgumentException("Missing portable signer");
         byte[] lineage = checkedLineage(publicLineage);
         validateLineage(identity, lineage);
         synchronized (SAVE_LOCK) {
-            // openRead restores a committed .bak file. Neither it nor a damaged base may be
-            // replaced.
             try (FileInputStream ignored = file.openRead()) {
                 throw new GeneralSecurityException("Portable signer already exists");
             } catch (FileNotFoundException absent) {
@@ -134,7 +126,6 @@ final class PortableSignerStore {
         }
     }
 
-    /** Returns null only for a never-created store; corrupt or unwrappable state fails closed. */
     StoredIdentity load() throws IOException, GeneralSecurityException {
         byte[] envelope;
         try (FileInputStream input = file.openRead()) {

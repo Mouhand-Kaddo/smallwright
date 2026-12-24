@@ -18,7 +18,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Disposable emulator proof that distinct projects build and retain distinct signers. */
 final class SecondProjectBuildProbe {
     static String run(Context target) throws Exception {
         File root =
@@ -99,7 +98,6 @@ final class SecondProjectBuildProbe {
                 first.verifyPackage(isolated, legacy.packageName());
                 throw new AssertionError("Artifact accepted another project's package");
             } catch (java.io.IOException expected) {
-                /* install package binding */
             }
             requirePackage(isolated, originalFile, legacy.packageName(), 1);
             requirePackage(isolated, secondFile, second.packageName(), 1);
@@ -108,13 +106,11 @@ final class SecondProjectBuildProbe {
                 ArtifactValidator.validateUnsigned(isolated, secondFile, 1, legacy.packageName());
                 throw new AssertionError("Another project's artifact was accepted");
             } catch (java.io.IOException expected) {
-                /* package binding */
             }
             try {
                 new LocalBuildCoordinator(isolated, oldSource, second);
                 throw new AssertionError("Source/project mismatch was accepted");
             } catch (IllegalArgumentException expected) {
-                /* source binding */
             }
             byte[] originalCert = certificate(originalFile);
             byte[] newCert = certificate(secondFile);

@@ -9,7 +9,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Canonical source identity shared by manual-build and compiler-repair provenance. */
 final class SourceSnapshotDigest {
     private SourceSnapshotDigest() {}
 

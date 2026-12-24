@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Opt-in libcore warning-nullability experiments, never worker input.
-
-The current-text case consumes the actual r2 source API contribution and retains
-future flagged declarations. The JAR case selects its exact package inventory
-from the proven source-only, release-filtered baseline. Neither promotes worker
-inputs or reconstructs raw modifiers. SDK is comparison-only after generation.
-"""
 
 import hashlib
 import json
@@ -104,7 +97,7 @@ class LibcoreNullabilityPolicyIntegrationTest(unittest.TestCase):
         def save():
             (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
-        save()  # Source and actual installed tool identity precede every tool launch.
+        save()
 
         def run(name, command):
             command = [str(v) for v in command]
@@ -146,7 +139,7 @@ class LibcoreNullabilityPolicyIntegrationTest(unittest.TestCase):
             receipt["package_selection"] = {"path": str(selection), "sha256": digest(selection)}
             receipt["module_input"] = {"path": str(projected), "sha256": digest(projected),
                                        "class_count": len(selected)}
-            save()  # Exact source-only package projection is pinned before tool launch.
+            save()
 
         def checks(classes):
             stream = classes["java/io/ByteArrayOutputStream.class"]

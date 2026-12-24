@@ -12,7 +12,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Declarations read from real class files, and malformed class files refused cleanly. */
 public final class ClassFileTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 

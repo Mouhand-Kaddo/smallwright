@@ -20,10 +20,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
-/**
- * The project brief the builder wrote, read-only: one row that opens to show it, or a plain line
- * saying there is none yet.
- */
 @Composable
 internal fun BriefEntry(brief: String) {
     if (brief.isBlank()) {

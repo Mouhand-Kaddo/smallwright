@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
-/** Real class files compiled by ECJ for tests, and the real Android platform jar. */
 final class JavaFixtures {
     static final String SAMPLE =
             "package fixture;\n"
@@ -46,10 +45,6 @@ final class JavaFixtures {
 
     private JavaFixtures() {}
 
-    /**
-     * Compiles {@code sources} (path to text) with ECJ against the Android platform jar, with debug
-     * names; returns entry name to bytes.
-     */
     static Map<String, byte[]> compile(File scratch, Map<String, String> sources)
             throws IOException {
         Path input = scratch.toPath().resolve("src");

@@ -23,10 +23,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Disposable project in an isolated registry, built by the real worker with the downloaded Android
- * platform files; no model request is made. The other cases check refusals.
- */
 final class PlatformBuildProbe {
     private PlatformBuildProbe() {}
 
@@ -123,7 +119,6 @@ final class PlatformBuildProbe {
                 + "\n";
     }
 
-    /** The builder's components the built APK declares (ADR 0008). */
     private static String builderLink(Context target, File apk, String packageName) {
         android.content.pm.PackageInfo info =
                 target.getPackageManager()

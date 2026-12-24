@@ -1,9 +1,5 @@
 package dev.smallwright.controller;
 
-/**
- * What the run notification says about one run, and which chat a tap opens. The title names the
- * state; the project goes in the notification's header.
- */
 final class RunNotice {
     enum Kind {
         WORKING,
@@ -48,7 +44,6 @@ final class RunNotice {
                 Kind.ASKING, runId, projectId, projectTitle, chatId, "Needs your input", question);
     }
 
-    /** The run is still going: working, or waiting for an answer. */
     boolean going() {
         return kind == Kind.WORKING || kind == Kind.ASKING;
     }

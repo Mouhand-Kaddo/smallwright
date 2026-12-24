@@ -9,7 +9,6 @@ import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-/** Retains artifact identity across validation and the user's installation decision. */
 final class VerifiedArtifact {
     private final File file;
     private final long length;
@@ -21,7 +20,6 @@ final class VerifiedArtifact {
         this.digest = digest;
     }
 
-    // Call before validation, then check unchanged after validation succeeds.
     static VerifiedArtifact capture(File file) throws IOException {
         long length = file.length();
         if (!file.isFile() || length == 0 || length > 32 * 1024 * 1024) {
@@ -58,7 +56,6 @@ final class VerifiedArtifact {
         verifyUnchanged();
     }
 
-    /** The caller must abandon the destination session if this method throws. */
     void copyTo(OutputStream destination) throws IOException {
         if (!MessageDigest.isEqual(digest, transfer(file, length, destination))) {
             throw new IOException("Artifact changed after verification");

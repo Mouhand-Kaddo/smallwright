@@ -16,11 +16,6 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The skills of one run, as they were at the tap on Send: those turned on, and the one the message
- * started with {@code /name}, if any; then those the builder adds during the run. {@code
- * read_skill} reads only these.
- */
 final class RunSkills {
     static final RunSkills NONE =
             new RunSkills(null, null, new LinkedHashMap<>(), Set.of(), null, null, null);
@@ -28,7 +23,6 @@ final class RunSkills {
 
     private static final Pattern COMMAND = Pattern.compile("/([^\\s/]+)(?:\\s[\\s\\S]*)?");
 
-    /** A Send refused because of its skills; nothing was sent. */
     static final class Refused extends IllegalArgumentException {
         Refused(String message) {
             super(message);
@@ -40,13 +34,10 @@ final class RunSkills {
     private final Map<String, SkillStore.Installed> on;
     private final Set<String> startedEarlier;
 
-    /** The skill the person started with {@code /name}, or null. */
     final SkillStore.Installed used;
 
-    /** That skill's {@code SKILL.md} as sent, or null. */
     final String usedText;
 
-    /** The skill the message started with {@code /name} that is not on this phone, or null. */
     final String wanted;
 
     private RunSkills(
@@ -66,20 +57,11 @@ final class RunSkills {
         this.wanted = wanted;
     }
 
-    /** The skill name a message starts with, as {@code /name}, or null. */
     static String command(String message) {
         Matcher command = COMMAND.matcher(message == null ? "" : message);
         return command.matches() ? command.group(1) : null;
     }
 
-    /**
-     * Reads the skills of project {@code projectId} now, those for every project and those for it
-     * alone, for {@code message} after the chat's {@code earlier} messages from the person. A skill
-     * only the person may start stays readable once they started it with {@code /name} earlier in
-     * the chat. A {@code /name} not on this phone is sent for the builder to find and add. Throws
-     * {@link Refused} for a {@code /name} that is off or cannot be read, or a list of skills too
-     * long to send. A damaged list sends no skills.
-     */
     static RunSkills atSend(
             SkillStore store, String projectId, String message, List<String> earlier)
             throws IOException {
@@ -164,18 +146,11 @@ final class RunSkills {
         return store != null;
     }
 
-    /** What {@link #add} did: the skills it saved, and those already here that it left alone. */
     static final class Added {
         final List<SkillStore.Installed> saved = new ArrayList<>();
         final List<SkillStore.Installed> alreadyHere = new ArrayList<>();
     }
 
-    /**
-     * Saves these skills turned on, for every project or for this one only, and lets {@code
-     * read_skill} read them. A skill with the name of one already on this phone is left alone.
-     * Throws, saving nothing, when the skills would make the list sent with each message too long
-     * in any project they are for.
-     */
     Added add(String source, List<GitHubSkills.Found> found, String projectTitle)
             throws IOException {
         Added added = new Added();
@@ -224,10 +199,6 @@ final class RunSkills {
                         + ". Settings lists the skills you added. Nothing was sent.");
     }
 
-    /**
-     * The skills the model may read, by name, with their descriptions: those it may start itself,
-     * and those the person started earlier in this chat.
-     */
     Map<String, String> offered() {
         Map<String, String> offered = new LinkedHashMap<>();
         for (SkillStore.Installed skill : on.values())
@@ -236,7 +207,6 @@ final class RunSkills {
         return offered;
     }
 
-    /** Runs {@code read_skill}: a skill's {@code SKILL.md}, or another of its files. */
     String read(RunTools.Call call, RunSteps steps) throws IOException {
         String name = call.nameArgument;
         String file = call.file == null ? SkillFile.NAME : call.file;

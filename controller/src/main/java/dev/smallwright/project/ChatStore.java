@@ -18,7 +18,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-/** Controller-private, bounded conversation history. Source remains in the shared project store. */
 public final class ChatStore {
     private static final int MAGIC_CHAT = 0x504c4348;
     private static final int MAGIC_MESSAGE = 0x504c4d47;
@@ -26,17 +25,14 @@ public final class ChatStore {
     private static final int MAX_MESSAGES = 100;
     private static final int MAX_TITLE_BYTES = 256;
 
-    /** As much as one model reply may hold, so the builder's answer is always saved whole. */
     public static final int MAX_TEXT_BYTES = 16_000_000;
 
     public static final int MAX_MESSAGE_IMAGES = 4;
     public static final int MAX_IMAGE_BYTES = 512 * 1024;
     public static final int MAX_CHAT_IMAGES = 40;
 
-    /** The role of a message that holds a round of questions from the ask tool. */
     public static final String QUESTION = "question";
 
-    /** The role of the note saved when the person undoes the builder's last change. */
     public static final String UNDO = "undo";
 
     private static final Object LOCK = new Object();
@@ -47,7 +43,6 @@ public final class ChatStore {
         this(root, null);
     }
 
-    /** The Android controller can supply its OS-owned private files directory as a boundary. */
     public ChatStore(File root, File trustedBase) {
         this.root = root.toPath().toAbsolutePath().normalize();
         this.trustedBase =
@@ -115,7 +110,6 @@ public final class ChatStore {
         }
     }
 
-    /** When a chat of the project was last started or written to, or 0 when it has none. */
     public long changedAt(String projectId) throws IOException {
         synchronized (LOCK) {
             long newest = 0;
@@ -133,10 +127,6 @@ public final class ChatStore {
         return appendMessage(projectId, chatId, role, text, sourceRevision, List.of());
     }
 
-    /**
-     * Saves a message with the JPEG pictures sent with it. The pictures are written first, so a
-     * saved message never lacks its pictures.
-     */
     public Message appendMessage(
             String projectId,
             String chatId,
@@ -210,9 +200,6 @@ public final class ChatStore {
         }
     }
 
-    /**
-     * How many messages the folder holds, checked like {@link #listMessages} without reading them.
-     */
     private int messageCount(Path messages) throws IOException {
         if (!existingDirectory(messages)) return 0;
         java.util.Set<String> ids = new java.util.HashSet<>();
@@ -233,7 +220,6 @@ public final class ChatStore {
         return ids.size();
     }
 
-    /** The pictures saved with one message, in the order sent; empty when it has none. */
     public List<byte[]> images(String projectId, String chatId, String messageId)
             throws IOException {
         validProjectId(projectId);
@@ -259,7 +245,6 @@ public final class ChatStore {
         }
     }
 
-    /** How many pictures the chat's saved messages hold. */
     public int imageCount(String projectId, String chatId) throws IOException {
         synchronized (LOCK) {
             int messages = messageCount(existingChat(projectId, chatId).resolve("messages"));
@@ -277,7 +262,6 @@ public final class ChatStore {
         }
     }
 
-    /** A JPEG of at most {@link #MAX_IMAGE_BYTES}, judged by its first bytes. */
     public static boolean isStorableImage(byte[] bytes) {
         return bytes != null
                 && bytes.length >= 3

@@ -22,7 +22,6 @@ import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** One fixed alpha attempt through the real UI. Never reads credentials or installs an APK. */
 final class PhoneAlphaCounterProbe {
     private static final int LEGACY_MAX_REPAIRS = 3;
 
@@ -36,7 +35,6 @@ final class PhoneAlphaCounterProbe {
             "The installed app has two Counter labels. Increment changes only the first; Decrement does not lower that value and overwrites the saved count. Use one shared counter and one Counter label. Place Increment and Decrement beside each other in a horizontal row. Decrement must subtract exactly one, including from zero to minus one. Both buttons must save the same count and restore it after closing the app. Preserve existing saved data and crash-report behavior.";
     private static final String FEEDBACK2 =
             "The updated app still shows two Counter labels. Starting at 1, Decrement changes the first label to 0 but leaves the second at 1; both show 0 only after relaunch. The shared count, negative subtraction and horizontal buttons now work. Remove the redundant Counter TextView so the screen contains exactly one Counter label. Both Increment and Decrement must update that same label immediately, save the same count and restore it on relaunch. Preserve the horizontal button row, existing saved data and crash-report behavior.";
-    // Exact counter_01 request from benchmarks/prompts.jsonl; no extra instructions.
     private static final String REQUEST =
             "Add a Decrement button beside Increment. It should subtract one and persist the count after closing the app.";
 
@@ -240,7 +238,6 @@ final class PhoneAlphaCounterProbe {
             result = "cancelled";
             category = "cancelled";
         } else if (settled) {
-            // Only known public status categories are inspected; no status/body is emitted.
             String status =
                     mainValue(
                             inst, () -> ((TextBox) field(activity, "status")).getText().toString());
@@ -309,8 +306,6 @@ final class PhoneAlphaCounterProbe {
                 || earlierRun != null
                         && (!earlierRun.matches("run_[0-9a-f]{32}")
                                 || earlierRun.equals(excludedRun))) throw new GuardFailure();
-        // The UI chooses its run ID. Exclude only the pinned prior attempts from this
-        // project's public IDs, then validate the chain with RunJournal.load. No bodies.
         java.io.File file = new java.io.File(target.getNoBackupFilesDir(), "run-journal.sqlite");
         if (!file.isFile()) return null;
         try (SQLiteDatabase db =
@@ -496,7 +491,7 @@ final class PhoneAlphaCounterProbe {
                         VerifiedArtifact shown =
                                 (VerifiedArtifact) field(activity, "signedArtifact");
                         return install.isEnabled() && shown != null && shown.sha256().equals(hash);
-                    })) return; // Observe only: never click Install or an installer confirmation.
+                    })) return;
             Thread.sleep(100);
         }
         throw new GuardFailure();
@@ -558,10 +553,8 @@ final class PhoneAlphaCounterProbe {
         return result;
     }
 
-    /** Compose lays the screen out itself; the tap helper scrolls the control on screen. */
     static void reveal(Control button) {}
 
-    /** Runs the control's action as its tap would. Use Ui.tap for a tap through the screen. */
     static void visibleClick(Control button) {
         if (!button.isShown() || !Ui.click(button)) throw new GuardFailure();
     }

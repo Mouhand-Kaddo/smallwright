@@ -3,7 +3,6 @@ package dev.smallwright.project;
 import java.io.File;
 import java.util.Objects;
 
-/** Immutable controller-owned identity; package names never depend on display titles. */
 public final class ProjectIdentity {
     private final String id;
     private final String title;
@@ -17,7 +16,6 @@ public final class ProjectIdentity {
         this.directory = directory;
     }
 
-    /** The package of the app a project with this id builds. */
     public static String packageName(String id) {
         return "counter-alpha".equals(id)
                 ? "dev.smallwright.generated.counter"

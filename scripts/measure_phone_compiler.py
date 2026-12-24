@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Measure the guarded A33 native compiler fixture from the repository root.
-
-Requires verified harness APKs and a fresh, unlocked physical A33. The app's
-measure phase is one-shot: this runner never clears fixtures or retries. Raw
-results stay under the ignored checkpoint directory. On timeout inspect the
-original hostAdbPid/handle before taking another action.
-"""
 import argparse, datetime, json, pathlib, re, subprocess, time
 parser = argparse.ArgumentParser()
 parser.add_argument('--serial', required=True)

@@ -11,10 +11,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * One round of questions the builder put to the person with the ask tool: each question has the
- * answer it recommends first, then the other choices. The words it wrote with the call come first.
- */
 public final class QuestionRound {
     public static final int MAX_QUESTIONS = 5;
     public static final int MAX_CHOICES = 5;
@@ -25,12 +21,10 @@ public final class QuestionRound {
     private static final Set<String> QUESTION_FIELDS =
             Set.of("question", "recommended", "other_choices", "reason");
 
-    /** One question, with the recommended answer as the first choice. */
     public static final class Question {
         public final String text;
         public final List<String> choices;
 
-        /** Why the first choice is recommended; empty when the builder gave no reason. */
         public final String reason;
 
         private Question(String text, List<String> choices, String reason) {
@@ -40,7 +34,6 @@ public final class QuestionRound {
         }
     }
 
-    /** A round the controller does not ask; the message tells the model what to fix. */
     public static final class Refused extends Exception {
         Refused(String message) {
             super(message);
@@ -55,7 +48,6 @@ public final class QuestionRound {
         this.questions = List.copyOf(questions);
     }
 
-    /** The round from an ask call's arguments, with the words the model wrote beside the call. */
     public static QuestionRound fromCall(String intro, String arguments) throws Refused {
         JsonObject parsed;
         try {
@@ -75,7 +67,6 @@ public final class QuestionRound {
         return round;
     }
 
-    /** A round as {@link #saved} wrote it, held to the same rules as the call. */
     public static QuestionRound fromSaved(String saved) {
         try {
             JsonObject parsed = ModelClient.strictJson(saved, MAX_SAVED_BYTES).getAsJsonObject();
@@ -161,7 +152,6 @@ public final class QuestionRound {
         return text;
     }
 
-    /** The round as the chat keeps it. */
     public String saved() {
         JsonArray list = new JsonArray();
         for (Question question : questions) {
@@ -181,7 +171,6 @@ public final class QuestionRound {
         return round.toString();
     }
 
-    /** The round as later requests show it to the model, in the chat history. */
     public String historyText() {
         StringBuilder text = new StringBuilder();
         if (!intro.isEmpty()) text.append(intro).append('\n');
@@ -198,10 +187,6 @@ public final class QuestionRound {
         return text.toString();
     }
 
-    /**
-     * The person's reply: a line per question with the answer they gave, in order, then any words
-     * they typed in the prompt.
-     */
     public String answers(List<String> given, String typed) {
         if (given.size() != questions.size())
             throw new IllegalArgumentException("One answer per question");

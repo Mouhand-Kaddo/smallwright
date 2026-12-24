@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
-/** Line icons on a 24-unit grid. [mirrored] ones point the other way when reading right to left. */
 internal enum class Icon(val path: String, val mirrored: Boolean = false) {
     BACK("M15 6L9 12L15 18", mirrored = true),
     FOLDED("M9 6L15 12L9 18", mirrored = true),
@@ -37,7 +36,6 @@ internal enum class Icon(val path: String, val mirrored: Boolean = false) {
     ),
 }
 
-/** An [icon] on its own is not read out; the control around it says what it does. */
 @Composable
 internal fun Mark(
     icon: Icon,
@@ -62,7 +60,6 @@ internal fun Mark(
     }
 }
 
-/** An icon to tap, read out as [label]. */
 @Composable
 internal fun IconKey(
     icon: Icon,

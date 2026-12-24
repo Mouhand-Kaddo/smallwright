@@ -27,17 +27,12 @@ import dev.smallwright.project.ChatStore
 private const val SOMETHING_ELSE = "Something else"
 private const val SEND_ANSWERS = "Send answers"
 
-/**
- * The person's picks for one round: the recommended answer of each question until they pick
- * another, or the words they type for something else.
- */
 class RoundAnswers(val round: QuestionRound) {
     private val picks = mutableStateListOf<Int>().apply { repeat(round.questions.size) { add(0) } }
     val own: List<TextBox> = List(round.questions.size) { TextBox(hint = "Your answer") }
 
     fun picked(question: Int): Int = picks[question]
 
-    /** Picks a choice; the index just past the last choice is something else. */
     fun pick(question: Int, choice: Int) {
         picks[question] = choice
     }
@@ -47,7 +42,6 @@ class RoundAnswers(val round: QuestionRound) {
     val complete: Boolean
         get() = round.questions.indices.all { !typing(it) || own[it].getText().isNotBlank() }
 
-    /** The answers, then the person's own words from [prompt]. */
     fun message(prompt: String): String {
         val given =
             round.questions.indices.map {
@@ -57,22 +51,16 @@ class RoundAnswers(val round: QuestionRound) {
     }
 }
 
-/**
- * Sends the answers with the person's words after them, leaving the prompt as they typed it: a
- * refused Send can be tried again without the answers ever being in the prompt twice.
- */
 internal fun sendAnswers(ui: UiState, answers: RoundAnswers) {
     ui.sendAnswers(answers.message(ui.modelRequest.getText()))
 }
 
-/** The index of the round still waiting for answers: the latest, when nothing was sent after it. */
 fun openRound(turns: List<Turn>, live: Boolean): Int {
     if (live) return -1
     val asked = turns.indexOfLast { it.role == ChatStore.QUESTION }
     return if (asked > turns.indexOfLast { it.role == "user" }) asked else -1
 }
 
-/** A round from the builder: answerable while [open], plain text once answered. */
 @Composable
 internal fun QuestionTurn(ui: UiState, saved: String, open: Boolean) {
     val round = remember(saved) { QuestionRound.fromSaved(saved) }
@@ -143,7 +131,6 @@ private fun QuestionText(text: String) {
     )
 }
 
-/** One answer to tap, with the prompt's mark before it while picked. */
 @Composable
 private fun Choice(
     text: String,

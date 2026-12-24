@@ -9,10 +9,6 @@ import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-/**
- * Accepts only the bounded, message-free report format produced by generated apps. Class and method
- * names may use any letters and digits, and the dashes Kotlin puts in mangled names.
- */
 final class CrashReportImport {
     static final int MAX_BYTES = 16 * 1024;
     private static final String NAME = "[\\p{L}\\p{N}_$<>-]";

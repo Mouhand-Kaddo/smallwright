@@ -3,7 +3,6 @@ package dev.smallwright.libraries;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** A library's Maven coordinates: {@code group:artifact}, with an exact version when known. */
 public final class Library implements Comparable<Library> {
     private static final Pattern COORDINATES =
             Pattern.compile(
@@ -14,7 +13,6 @@ public final class Library implements Comparable<Library> {
     public final String group;
     public final String artifact;
 
-    /** Null when only {@code group:artifact} was given. */
     public final String version;
 
     private Library(String group, String artifact, String version) {
@@ -23,7 +21,6 @@ public final class Library implements Comparable<Library> {
         this.version = version;
     }
 
-    /** Parses {@code group:artifact} or {@code group:artifact:version}. */
     public static Library parse(String text) {
         Library library = parseOrNull(text);
         if (library == null)
@@ -35,7 +32,6 @@ public final class Library implements Comparable<Library> {
         return library;
     }
 
-    /** The library, or null when {@code text} is not valid coordinates. */
     public static Library parseOrNull(String text) {
         Matcher matcher = COORDINATES.matcher(text == null ? "" : text.trim());
         return matcher.matches()
@@ -51,7 +47,6 @@ public final class Library implements Comparable<Library> {
         return of(group, artifact, newVersion);
     }
 
-    /** {@code group:artifact}, the same for every version. */
     public String key() {
         return group + ":" + artifact;
     }

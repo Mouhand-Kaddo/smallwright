@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Correlate visible Stop with actual ECJ execution on the guarded physical A33.
-
-Run from the repo root after verifying/installing the harness APKs. This is a
-one-shot local probe, not a performance benchmark. It never reads credentials,
-clears app data, retries or terminates a timed-out target. Inspect recorded
-original host handles after any failure; only release the observer after its
-original controller handle is terminal. Raw records stay in ignored toolchains.
-"""
 import argparse, datetime, json, pathlib, re, subprocess, time, uuid
 p = pathlib.Path('toolchains/alpha-ecj-stop-20261011')
 parser = argparse.ArgumentParser()

@@ -23,10 +23,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/**
- * The skills part of Settings: a GitHub link to find skills, the skills found there to tick and
- * add, and the skills added, each turned on or off or removed.
- */
 @Composable
 internal fun SkillsSection(ui: UiState) {
     LaunchedEffect(Unit) { ui.onShowSkills.run() }
@@ -122,7 +118,6 @@ internal fun SkillsSection(ui: UiState) {
     }
 }
 
-/** A ticked or unticked skill with its description, and Remove for an added one. */
 @Composable
 private fun SkillLine(
     skill: SkillRow,

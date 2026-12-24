@@ -4,7 +4,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 
-/** Known temporary files for one build identity; complete artifacts are preserved. */
 final class RunRecovery {
     private RunRecovery() {}
 

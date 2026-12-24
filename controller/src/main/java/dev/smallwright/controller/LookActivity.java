@@ -16,10 +16,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-/**
- * One look_at_app (ADR 0008): asks the app's own BuilderLink$Look for a picture and hands what it
- * sent back to the waiting run. Not exported; finishing it brings the person back to the builder.
- */
 public final class LookActivity extends Activity {
     private static final String EXTRA_PACKAGE = "dev.smallwright.controller.extra.LOOK_PACKAGE";
     private static final String EXTRA_TARGET = "dev.smallwright.controller.extra.LOOK_TARGET";
@@ -34,11 +30,6 @@ public final class LookActivity extends Activity {
     private String nonce;
     private String packageName;
 
-    /**
-     * Opens the app's activity and waits for its picture, until Stop. A look that started but has
-     * no answer after {@link #LOOK_MILLIS}, because the app hangs or never shows, ends as not
-     * copied; that bounds Android and the app, never the model.
-     */
     static AppLink.Reply look(
             Context context, String packageName, String activity, BooleanSupplier active)
             throws Exception {
@@ -67,10 +58,6 @@ public final class LookActivity extends Activity {
         }
     }
 
-    /**
-     * Waits for the app's answer. Not started after {@code startMillis}: not opened. Started but
-     * unanswered after {@code lookMillis}: closed and not copied. Stop closes it and throws.
-     */
     static AppLink.Reply await(
             BlockingQueue<AppLink.Reply> reply,
             BooleanSupplier started,
@@ -101,7 +88,6 @@ public final class LookActivity extends Activity {
         }
     }
 
-    /** Ends the look and brings the person back to the builder, over whatever the look opened. */
     private static void close(String nonce) {
         LookActivity open = OPEN.get(nonce);
         if (open == null) return;

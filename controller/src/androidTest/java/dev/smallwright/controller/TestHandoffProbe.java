@@ -19,7 +19,6 @@ import dev.smallwright.project.ChatStore;
 import dev.smallwright.project.ProjectIdentity;
 import java.util.List;
 
-/** Uses only the owned live XML test project. Acceptance taps are synthetic test input. */
 final class TestHandoffProbe {
     private static String stage = "GUARD";
 

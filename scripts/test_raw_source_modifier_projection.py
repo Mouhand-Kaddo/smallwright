@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Test a bounded raw-model correction to three filtered API owner stubs.
-
-This opt-in host experiment never changes the worker, Metalava, release
-filter, or ABI comparator. It source-compiles three model-derived declarations
-into isolated copies of the current public API projection and never executes
-the resulting classes.
-"""
 
 import hashlib
 import json
@@ -197,7 +190,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
                        "LANG": "C.UTF-8"}
         save()
 
-        # Baseline REDs precede parser execution and every output write.
         with zipfile.ZipFile(BASELINE) as archive:
             originals = {name: ClassFile(archive.read(name), name)
                          for name in METHOD_CLASS_ENTRY.values()}
@@ -381,8 +373,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
                 self.assertEqual("COMMAND_LINE", selected["containingOrigin"], case)
             models[case] = model
 
-        # Each one-token mutation runs the same expected-flags assertion and
-        # must fail before any corrected stub or candidate JAR is emitted.
         mutation_red = {}
         for case in CASES:
             mutated = extract(case, mutated=True)
@@ -397,9 +387,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
         self.assertFalse((output / "corrected-candidate.jar").exists())
         save()
 
-        # Model-derived method text is the only selected source change. The raw
-        # prologue(s) travel with each emitted declaration and the source
-        # copies above remain the exact pinned AOSP inputs.
         def render_method(row, case):
             modifiers = [row["access"]]
             for key in ("static", "final", "synchronized", "native", "abstract"):
@@ -440,9 +427,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
             stub_input = SOURCE_STUBS / owner_stub_relative
             stub_bytes = stub_input.read_bytes()
             if case == "native":
-                # Keep the pinned projection's complete parameter annotation
-                # syntax. The raw model independently validated the method's
-                # owner, descriptor, erased types, names, and native modifier.
                 old_declaration = re.compile(
                     rb"(?m)^public static boolean isLoggable\([^\n]*\) \{ throw new RuntimeException\(\"Stub!\"\); \}$"
                 )
@@ -483,8 +467,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
                 changed, count = old.subn(new, stub_bytes)
                 self.assertEqual(1, count, case + " selected baseline declaration")
             else:
-                # This pinned source projection has one exact blank line after
-                # its class brace. Fail closed if its pinned bytes ever change.
                 suffix = b"}\n\n"
                 self.assertTrue(stub_bytes.endswith(suffix), case + " source stub shape")
                 closing_brace = len(stub_bytes) - len(suffix)
@@ -492,8 +474,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
                 changed = stub_bytes[:closing_brace] + b"\n\n" + new + stub_bytes[closing_brace:]
                 self.assertTrue(changed.endswith(suffix), case + " original class suffix")
                 self.assertEqual(stub_bytes[:closing_brace], changed[:closing_brace], case + " original prefix")
-            # Preserve the exact original AOSP prologue(s) in generated source,
-            # while all non-selected candidate-stub bytes remain unchanged.
             corrected = b"".join(headers) + changed
             destination = source_copy_root / owner_stub_relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -507,10 +487,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
         receipt["sourceDerivedDeclarations"] = method_fragments
         save()
 
-        # Compile only the exact pinned annotation sources used by the
-        # existing raw-source modifier experiment. Keep these support classes
-        # separate from the candidate JAR and place them first only while
-        # compiling the isolated owner source copies.
         metalava_source = PROBE / "metalava-r4"
         git_env = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8", "GIT_NO_LAZY_FETCH": "1",
                    "GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "protocol.allow",
@@ -665,8 +641,6 @@ class RawSourceModifierProjectionIntegrationTest(unittest.TestCase):
         receipt["status"] = "caller passed without SDK; API reference remains unopened"
         save()
 
-        # The SDK is first opened after model checks, mutation negatives,
-        # source recompilation/classfile checks, and caller compilation.
         actual_sdk_sha = digest(SDK)
         self.assertEqual(SDK_SHA256, actual_sdk_sha, "API 36 SDK reference changed")
         selected = {}

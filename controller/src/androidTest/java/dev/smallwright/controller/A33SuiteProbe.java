@@ -30,16 +30,6 @@ import java.util.List;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * One fixed supported request per run, driven only through the normal controller UI. A run either
- * starts from a fresh project's pristine default source (built once with the normal Build action)
- * or continues the project of an earlier accepted run. Each send needs the exact previewed context
- * hash; the run then works until the model is done. Only free models and the paid model the user
- * approved for step-run tests are sent. A run that ends with a round of questions is answered with
- * each question's recommended choice through Send answers, as a person accepting them would. A
- * verified app that failed its functional checklist may get up to three observed-feedback messages
- * through the same Send.
- */
 final class A33SuiteProbe {
     private static final String APPROVED_PAID_MODEL = "deepseek/deepseek-v4.1-flash";
     private static final String SEND_ANSWERS = "Send answers";
@@ -580,7 +570,6 @@ final class A33SuiteProbe {
         throw new AssertionError("Unknown fixed request");
     }
 
-    /** The open round's recommended choices, as Send answers words them with an empty prompt. */
     private static String recommendedAnswers(ChatStore chats, String project, String chat)
             throws Exception {
         List<ChatStore.Message> messages = chats.listMessages(project, chat);
@@ -611,10 +600,6 @@ final class A33SuiteProbe {
         return clicked;
     }
 
-    /**
-     * Rebuilds an accepted run's exact source snapshot as a new head through the editor and the
-     * normal Build button, so a later failed attempt cannot become the next baseline.
-     */
     private static JSONObject restoreAccepted(
             Instrumentation in,
             Activity ui,
@@ -844,10 +829,6 @@ final class A33SuiteProbe {
         return result;
     }
 
-    /**
-     * Reads the project when the app is not holding it: the app takes the one project lock for
-     * short reads at any time, and a read that finds it held is refused instead of waiting.
-     */
     private static <T> T whenFree(java.util.concurrent.Callable<T> read) throws Exception {
         long deadline = SystemClock.uptimeMillis() + 30_000;
         while (true) {

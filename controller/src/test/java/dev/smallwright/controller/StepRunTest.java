@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** A run driven by scripted model replies against a real project store; builds are simulated. */
 public final class StepRunTest {
     private static final String MAIN = "java/dev/smallwright/generated/counter/MainActivity.java";
     private static final String LAYOUT = "res/layout/empty.xml";
@@ -598,7 +597,6 @@ public final class StepRunTest {
         return () -> undefinedMethodIn(MAIN, line);
     }
 
-    /** A report as the controller decodes it from the worker, against the committed sources. */
     private JavaCompileFailure undefinedMethodIn(String path, int line) throws Exception {
         java.util.SortedMap<String, byte[]> sources = new java.util.TreeMap<>();
         for (java.util.Map.Entry<String, byte[]> file :

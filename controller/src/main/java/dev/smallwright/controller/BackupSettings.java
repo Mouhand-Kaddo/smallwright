@@ -39,21 +39,12 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 
-/**
- * The backup part of Settings: writes every project into one encrypted file where the person
- * chooses, and restores the projects in such a file that this phone does not have. The file is
- * encrypted in private storage first, so nothing readable reaches the chosen place.
- */
 final class BackupSettings {
-    /** What the screen that owns this must provide. */
     interface Host {
-        /** Whether a backup or restore may start now. */
         boolean idle();
 
-        /** Keeps other work from starting while a backup or restore runs. */
         void busy(boolean working);
 
-        /** Shows the project list again after projects were added. */
         void projectsRestored();
     }
 
@@ -73,7 +64,6 @@ final class BackupSettings {
     private final ActivityResultLauncher<String> chooseDestination;
     private final ActivityResultLauncher<String[]> chooseBackup;
 
-    /** Must be made while the activity is being created, so it gets results after a restart. */
     BackupSettings(
             ComponentActivity activity,
             UiState ui,
@@ -193,7 +183,6 @@ final class BackupSettings {
                 "Could not make the backup. Check that the phone has free space, then try again.");
     }
 
-    /** Runs also when Android restarted the screen while the file picker was open. */
     private void save(Uri destination) {
         File file = file("backup-export");
         if (destination == null) {
@@ -374,7 +363,6 @@ final class BackupSettings {
                 "Could not restore the backup. Projects that were restored are in your list of apps.");
     }
 
-    /** Tells when the last backup was made and which projects it does not hold. */
     private void showLast() {
         SharedPreferences saved = preferences();
         long at = saved.getLong(SAVED_AT, 0);
@@ -388,7 +376,6 @@ final class BackupSettings {
         }
     }
 
-    /** {@code date} is null before the first backup. */
     static String lastBackup(String date, Set<String> ids, List<ProjectIdentity> projects) {
         if (date == null)
             return "No backup yet. If this app's data is lost, the apps you made can no longer be"
@@ -463,7 +450,6 @@ final class BackupSettings {
                     for (EditText input : inputs) input.setText("");
                 });
         dialog.show();
-        // Set after showing, so a phrase that does not fit keeps the dialog open.
         dialog.getButton(AlertDialog.BUTTON_POSITIVE)
                 .setOnClickListener(
                         button -> {

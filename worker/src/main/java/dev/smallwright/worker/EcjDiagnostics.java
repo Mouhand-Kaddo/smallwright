@@ -16,10 +16,6 @@ import org.eclipse.jdt.core.compiler.CategorizedProblem;
 import org.eclipse.jdt.internal.compiler.ICompilerRequestor;
 import org.eclipse.jdt.internal.compiler.batch.Main;
 
-/**
- * Captures numeric ECJ errors for the admitted project sources, without retaining compiler prose. A
- * problem names its source by index into the admitted paths in sorted order.
- */
 final class EcjDiagnostics {
     private static final int MAX_PROBLEMS = CompilerDiagnostics.MAX_PROBLEMS;
     private static final int MAX_SOURCE_BYTES = 1024 * 1024;
@@ -60,7 +56,6 @@ final class EcjDiagnostics {
         }
     }
 
-    /** {@code admitted} maps each project path, such as java/p/MainActivity.java, to its file. */
     static Result compile(String[] arguments, PrintWriter writer, SortedMap<String, File> admitted)
             throws IOException {
         if (admitted.isEmpty() || admitted.size() > CompilerDiagnostics.MAX_SOURCES)
@@ -109,7 +104,6 @@ final class EcjDiagnostics {
 
         Collector(PrintWriter writer, Map<String, Integer> indexes, List<Integer> lineCounts) {
             super(writer, writer, false);
-            // ECJ canonicalizes its compilation-unit filenames, including Android data aliases.
             this.indexes = indexes;
             this.lineCounts = lineCounts;
         }
@@ -125,8 +119,6 @@ final class EcjDiagnostics {
                         for (CategorizedProblem problem : reported) {
                             int category = problem.getCategoryID();
                             int line = problem.getSourceLineNumber();
-                            // ECJ 4.12 categories are 0..170 in increments of ten. No messages or
-                            // arguments.
                             if (!problem.isError()
                                     || problem.getID() == 0
                                     || category < 0
@@ -138,8 +130,6 @@ final class EcjDiagnostics {
                             else problems.add(new Problem(file, problem.getID(), category, line));
                         }
                 }
-                // ECJ's requestor owns error counts, logging and class output as well as
-                // diagnostics.
                 delegate.acceptResult(result);
             };
         }
@@ -148,7 +138,6 @@ final class EcjDiagnostics {
             try {
                 return indexes.get(new File(new String(filename)).getCanonicalPath());
             } catch (IOException unavailable) {
-                // Fail closed for diagnostics without bypassing ECJ's real requestor.
                 return null;
             }
         }

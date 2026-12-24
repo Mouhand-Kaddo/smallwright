@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import org.junit.Test;
 
-/** Keeps the worker's disposable compile fixture byte-for-byte equal to the default project. */
 public final class DefaultSourceProbeFixtureTest {
     @Test
     public void workerProbeUsesExactDefaultSource() throws Exception {

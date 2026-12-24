@@ -16,7 +16,6 @@ import dev.smallwright.project.ProjectIdentity;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/** One frozen Reset request on the accepted counter project, through the real approval UI. */
 final class PhoneAlphaResetProbe {
     private static final String RUN_ID = "s23_counter02_20261002_01";
     private static final String PREFS = "phone-alpha-reset-" + RUN_ID;

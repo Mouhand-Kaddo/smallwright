@@ -71,7 +71,6 @@ import dev.smallwright.controller.PictureShrink
 import dev.smallwright.project.ChatStore
 import kotlinx.coroutines.delay
 
-/** The chat: your words in bubbles on the right, the builder's steps and replies on the left. */
 @Composable
 internal fun Conversation(ui: UiState, scroll: ScrollState, modifier: Modifier) {
     val turns = ui.transcript
@@ -193,13 +192,11 @@ internal fun BuilderReply(text: String) {
     }
 }
 
-/** The note left by an undo, quieter than the builder's words. */
 @Composable
 private fun UndoNote(text: String) {
     BasicText(text, style = Type.small.copy(color = Ink.dim))
 }
 
-/** A plain Undo under the summary of the run that made the latest change. */
 @Composable
 private fun UndoUnderReply(undo: Control) {
     if (!undo.isEnabled) return
@@ -219,7 +216,6 @@ private fun UndoUnderReply(undo: Control) {
     }
 }
 
-/** Finished steps as one line that says what they did; tapping it lists them. */
 @Composable
 private fun StepGroup(steps: List<Step>, ended: Boolean) {
     if (steps.isEmpty()) return
@@ -268,25 +264,18 @@ private fun StepGroup(steps: List<Step>, ended: Boolean) {
     }
 }
 
-/**
- * Takes less room in the feed than the finger gets: a line keeps its 48 dp to tap, and the 10 dp
- * above and below its words reach into the gaps between messages.
- */
 internal fun Modifier.snug(): Modifier = layout { measurable, constraints ->
     val line = measurable.measure(constraints)
     val reach = 10.dp.roundToPx()
     layout(line.width, (line.height - 2 * reach).coerceAtLeast(0)) { line.place(0, -reach) }
 }
 
-/** Whether a step on its own has more to show than its one line. */
 private fun folds(step: Step): Boolean =
     step.detail.isNotEmpty() || step.trace.isNotEmpty() || step.picture != null
 
-/** Whether a step is the phone building the app. */
 internal fun isBuilding(step: Step?): Boolean =
     step?.kind == StepKind.RUNNING && step.text == "Building on this phone"
 
-/** A dot in the step's hue, its words, and what else it has to show under them. */
 @Composable
 private fun StepRow(step: Step) {
     val tone =
@@ -315,10 +304,6 @@ private fun StepRow(step: Step) {
     }
 }
 
-/**
- * A step's detail, the model's thinking and the picture of the app, whichever it has. A detail
- * longer than three lines is cut there; tapping it shows all of it.
- */
 @Composable
 private fun StepDetail(step: Step) {
     var full by remember { mutableStateOf(false) }
@@ -344,10 +329,6 @@ private fun StepDetail(step: Step) {
 private const val BLOCKS = 20
 private const val LIT = 6
 
-/**
- * A build under way: a run of lit blocks that crosses the row and starts over. The compiler does
- * not say how far it is, so neither do these. They stand still when animations are off.
- */
 @Composable
 private fun BuildingBlocks(modifier: Modifier = Modifier) {
     val at =
@@ -367,7 +348,6 @@ private fun BuildingBlocks(modifier: Modifier = Modifier) {
     }
 }
 
-/** [count] blocks across the row, each in the hue [tone] gives it. Not read out. */
 @Composable
 internal fun Blocks(count: Int, modifier: Modifier = Modifier, tone: (Int) -> Color) {
     Canvas(modifier.fillMaxWidth().height(12.dp)) {
@@ -380,7 +360,6 @@ internal fun Blocks(count: Int, modifier: Modifier = Modifier, tone: (Int) -> Co
     }
 }
 
-/** The picture of the app a look sent to the model, small and whole. */
 @Composable
 private fun LookPicture(jpeg: ByteArray) {
     val image = remember(jpeg) { PictureShrink.thumbnail(jpeg) } ?: return
@@ -392,10 +371,6 @@ private fun LookPicture(jpeg: ByteArray) {
     )
 }
 
-/**
- * The model's thinking in dim text, folded to two lines: its opening ones once finished, its newest
- * while the model still thinks. Tapping opens or folds it.
- */
 @Composable
 private fun ThinkingTrace(trace: String, live: Boolean) {
     var open by remember { mutableStateOf(false) }
@@ -437,7 +412,6 @@ private fun ThinkingTrace(trace: String, live: Boolean) {
     }
 }
 
-/** Enough of the end of a trace to fill two lines, so a long live trace is cheap to lay out. */
 private fun newestPart(trace: String): String {
     if (trace.length <= 400) return trace
     var start = trace.length - 400
@@ -445,10 +419,6 @@ private fun newestPart(trace: String): String {
     return trace.substring(start)
 }
 
-/**
- * What a screen reader says for a trace: all of it when open; folded, its opening words, or its
- * newest while the model still thinks.
- */
 @JvmOverloads
 fun traceDescription(trace: String, open: Boolean, live: Boolean = false): String {
     if (open) return "Thinking: $trace"
@@ -500,7 +470,6 @@ private fun Marked(tone: Color, pulse: Boolean = false, content: @Composable () 
     }
 }
 
-/** "", ".", "..", "..." in turn, padded so the line does not shift; static when motion is off. */
 @Composable
 internal fun movingDots(): String {
     if (!animationsOn()) return "..."
@@ -526,7 +495,6 @@ internal fun animationsOn(): Boolean {
     }
 }
 
-/** The one thing to do next, or null when the prompt is it. The harness state decides. */
 internal fun primaryAction(ui: UiState): Control? =
     when {
         ui.acceptTest.isEnabled -> ui.acceptTest
@@ -535,15 +503,8 @@ internal fun primaryAction(ui: UiState): Control? =
         else -> null
     }
 
-/**
- * Whether there are words to send. Send is then the next step and the state's action steps back.
- */
 internal fun typing(ui: UiState): Boolean = ui.modelRequest.getText().isNotBlank()
 
-/**
- * Whether Undo stands beside Install: the app just built is the change it would undo. Otherwise it
- * stays under the reply it belongs to.
- */
 internal fun undoBeside(ui: UiState): Boolean =
     ui.live == null &&
         ui.undo.isEnabled &&
@@ -551,10 +512,8 @@ internal fun undoBeside(ui: UiState): Boolean =
         ui.undoUnder >= 0 &&
         ui.transcript.drop(ui.undoUnder + 1).none { it.role == "user" }
 
-/** What a finished build leaves in the chat; once the app is installed, the next step says more. */
 private const val READY = "Your app is ready."
 
-/** What the project waits for: its one main action, with Open or Undo beside it. */
 @Composable
 private fun NextStep(ui: UiState, undo: Boolean) {
     val main = primaryAction(ui)
@@ -569,7 +528,6 @@ private fun NextStep(ui: UiState, undo: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Words to send or a failure to fix come first; the action then steps back.
             val next = !typing(ui) && ui.fix == null
             if (main != null) TerminalButton(main, tone = if (next) Ink.prompt else Ink.text)
             if (ui.openApp.isEnabled) TerminalButton(ui.openApp, tone = Ink.text)
@@ -590,7 +548,6 @@ private fun UndoBeside(undo: Control) {
     )
 }
 
-/** A picture as a small square, read out as [description]. */
 @Composable
 internal fun Thumbnail(image: Bitmap, description: String) {
     Image(

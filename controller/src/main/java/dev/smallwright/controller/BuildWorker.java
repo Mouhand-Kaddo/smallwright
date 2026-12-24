@@ -7,15 +7,10 @@ import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import dev.smallwright.controller.ui.WorkerState;
 
-/**
- * The separate worker app that builds projects. It is bound only when it is signed with this app's
- * key, so another app installed under the worker's package name never receives project files.
- */
 final class BuildWorker {
     static final ComponentName SERVICE =
             new ComponentName("dev.smallwright.worker", "dev.smallwright.worker.BuildService");
 
-    /** The worker APK this app carries, signed with this app's key and built at its version. */
     static final String BUNDLED_APK = "worker.apk";
 
     private BuildWorker() {}
@@ -42,7 +37,6 @@ final class BuildWorker {
         return installedVersion < ownVersion ? WorkerState.OUTDATED : WorkerState.READY;
     }
 
-    /** Returns false when the worker is missing, signed by another key, or refused the binding. */
     static boolean bind(Context context, ServiceConnection connection) {
         if (context.getPackageManager()
                         .checkSignatures(context.getPackageName(), SERVICE.getPackageName())

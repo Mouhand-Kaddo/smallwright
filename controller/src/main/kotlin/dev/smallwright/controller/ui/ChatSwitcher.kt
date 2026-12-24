@@ -34,17 +34,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/**
- * Closes the chats, then runs [control] once. A second tap that lands before they are gone does
- * nothing, so a double tap on New chat makes one chat.
- */
 internal fun runFromChats(ui: UiState, control: Control) {
     if (!ui.chatsOpen || !control.isEnabled) return
     ui.chatsOpen = false
     control.onClick.run()
 }
 
-/** Picks the chat at [position] once and closes the chats; later taps do nothing. */
 internal fun pickChat(ui: UiState, position: Int): Boolean {
     if (!ui.chatsOpen || !ui.chatPicker.isEnabled) return false
     ui.chatsOpen = false
@@ -52,7 +47,6 @@ internal fun pickChat(ui: UiState, position: Int): Boolean {
     return true
 }
 
-/** The open app's chats, then New chat, under its title. A tap outside or Back closes them. */
 @Composable
 internal fun ChatSwitcher(ui: UiState) {
     val focus = LocalFocusManager.current
@@ -128,7 +122,6 @@ private fun Chat(title: String, current: Boolean, enabled: Boolean, onClick: () 
     }
 }
 
-/** The prompt's mark beside the picked row; the others keep its room. Not read out. */
 @Composable
 internal fun PickedMark(picked: Boolean) {
     BasicText(

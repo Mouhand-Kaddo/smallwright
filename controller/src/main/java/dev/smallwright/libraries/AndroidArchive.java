@@ -12,17 +12,12 @@ import java.util.Enumeration;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * What the controller reads from an Android library (AAR): only its manifest, for merging into the
- * app's. The rest of the archive is unpacked by the worker, never here.
- */
 final class AndroidArchive {
     static final int MAX_MANIFEST_BYTES = 64 * 1024;
     static final int MAX_ENTRIES = 20_000;
 
     private AndroidArchive() {}
 
-    /** The library's manifest text; refuses archives that are not Android libraries. */
     static String manifest(Library library, File aar) throws IOException {
         try (ZipFile zip = new ZipFile(aar)) {
             if (zip.size() > MAX_ENTRIES)

@@ -7,15 +7,10 @@ import java.net.UnknownHostException;
 import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SSLSocketFactory;
 
-/**
- * Which addresses count as the public internet, and a TLS socket factory that refuses every other
- * address it finds a connection made to, before a byte is sent.
- */
 public final class PublicAddress {
     public static final String NOT_PUBLIC =
             "That address is not on the public internet, so the builder does not open it.";
 
-    /** IPv4 blocks that are not public internet addresses, as address and prefix length. */
     private static final int[][] NOT_PUBLIC_IPV4 = {
         {0x00000000, 8},
         {0x0A000000, 8},
@@ -32,7 +27,6 @@ public final class PublicAddress {
         {0xE0000000, 3},
     };
 
-    /** Opens TLS only over sockets connected to a public address. */
     public static final SSLSocketFactory SOCKETS =
             new Sockets(HttpsURLConnection.getDefaultSSLSocketFactory());
 
@@ -68,10 +62,6 @@ public final class PublicAddress {
         return true;
     }
 
-    /**
-     * Every address {@code host} has, refused unless all of them are public. An address written as
-     * the host is checked as it is, without a lookup.
-     */
     public static InetAddress[] resolvePublic(String host, Resolver resolver) throws IOException {
         String bare =
                 host.startsWith("[") && host.endsWith("]")
@@ -92,7 +82,6 @@ public final class PublicAddress {
         return addresses;
     }
 
-    /** Looks up a host's addresses. */
     public interface Resolver {
         InetAddress[] resolve(String host) throws UnknownHostException;
     }

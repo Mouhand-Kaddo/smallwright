@@ -23,10 +23,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/**
- * make_app_icon and make_image in a run: a scripted model, a stand-in image server and a real
- * project store.
- */
 public final class AppIconRunTest {
     private static final byte[] KEY = "dummy-key".getBytes(UTF_8);
     private static final String ICON_CALL = "{\"description\":\"A green leaf on white\"}";

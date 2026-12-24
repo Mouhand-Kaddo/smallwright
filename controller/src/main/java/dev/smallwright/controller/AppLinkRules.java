@@ -10,10 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.CRC32;
 
-/**
- * What the controller accepts from a generated app (ADR 0008). Pure, so every rule is host-tested;
- * the Android classes only gather the inputs.
- */
 final class AppLinkRules {
     static final int MAX_PNG_BYTES = 6 * 1024 * 1024;
     static final int MAX_PNG_SIDE = 4096;
@@ -26,7 +22,6 @@ final class AppLinkRules {
     private static final String CLASS_NAME =
             "[A-Za-z_$][A-Za-z0-9_$]*(?:\\.[A-Za-z_$][A-Za-z0-9_$]*)*";
 
-    /** The request cannot be met; the message tells the model why. */
     static final class Refused extends Exception {
         Refused(String message) {
             super(message);
@@ -35,10 +30,6 @@ final class AppLinkRules {
 
     private AppLinkRules() {}
 
-    /**
-     * True only when Android named the caller, it is this project's app, and the installed app has
-     * exactly one signer: the project's current certificate. A package name alone is never enough.
-     */
     static boolean acceptsSender(
             String callingPackage,
             String projectPackage,
@@ -55,12 +46,10 @@ final class AppLinkRules {
                 && MessageDigest.isEqual(installedSigners[0], projectCertificate);
     }
 
-    /** The authority of the app's look picture. */
     static String lookAuthority(String packageName) {
         return packageName + "." + ProjectStore.BUILDER_SUBPACKAGE;
     }
 
-    /** True for exactly content://&lt;package&gt;.builderlink/look.png with no query. */
     static boolean isLookUri(
             String scheme, String authority, String path, String query, String packageName) {
         return "content".equals(scheme)
@@ -69,7 +58,6 @@ final class AppLinkRules {
                 && query == null;
     }
 
-    /** Reads at most {@link #MAX_PNG_BYTES}; more is refused. */
     static byte[] readBounded(InputStream input) throws IOException {
         if (input == null) throw new IOException("The app sent no picture");
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -83,10 +71,6 @@ final class AppLinkRules {
         return bytes.toByteArray();
     }
 
-    /**
-     * Width and height of a PNG whose signature, chunk lengths and checksums are sound, with IHDR
-     * first and IEND last, each side 1 to {@link #MAX_PNG_SIDE} pixels. Nothing is decoded.
-     */
     static int[] pngSize(byte[] png) throws IOException {
         if (png == null || png.length > MAX_PNG_BYTES || png.length < PNG_SIGNATURE.length + 25)
             throw new IOException("Not a PNG picture");
@@ -125,10 +109,6 @@ final class AppLinkRules {
         }
     }
 
-    /**
-     * The full class name of the activity to open: the launcher when {@code requested} is null,
-     * otherwise a declared activity named in full, from the package (.Name) or by its class name.
-     */
     static String target(
             String requested, List<String> declared, String launcher, String packageName)
             throws Refused {

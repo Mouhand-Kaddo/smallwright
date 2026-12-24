@@ -13,20 +13,9 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.function.Consumer;
 
-/**
- * One streamed reply from OpenRouter or a model server, read as server-sent {@code
- * chat.completion.chunk} events and put back together as the reply a request without streaming
- * gets, so one parser checks both. Its words, tool calls and their names and ids are bounded by
- * {@link ModelClient#MAX_RESPONSE_BYTES}, each tool call counting {@link #CALL_BYTES} more, and
- * each event by {@link #MAX_EVENT_BYTES}, so a whole reply still fits in one escaped event.
- * Reasoning of any length is kept only as its start and its newest part.
- */
 final class ReplyStream {
     static final int MAX_EVENT_BYTES = 2 * ModelClient.MAX_RESPONSE_BYTES;
 
-    /**
-     * About what one more tool call takes in memory, so a stream cannot open countless empty ones.
-     */
     private static final int CALL_BYTES = 64;
 
     private final ModelProvider provider;
@@ -42,11 +31,6 @@ final class ReplyStream {
     private JsonObject usage;
     private long held;
 
-    /**
-     * Reasoning kept as its first {@code 2 * MAX_REASONING_BYTES} characters, one more when the
-     * last would split a character, more than the reply keeps after shortening, and its newest
-     * {@code MAX_REASONING_BYTES} characters or more.
-     */
     private static final class Thought {
         private static final int KEPT = ModelClient.MAX_REASONING_BYTES;
         final StringBuilder start = new StringBuilder();
@@ -77,11 +61,6 @@ final class ReplyStream {
         this.provider = provider;
     }
 
-    /**
-     * Reads the whole stream; {@code thinking} gets the newest part of the reasoning so far after
-     * each event. Each event is its {@code data:} lines joined, up to a blank line. A stream that
-     * ends before {@code [DONE]} is a dropped connection, and a line it cut short is never read.
-     */
     JsonObject read(
             InputStream input,
             ModelClient.Cancellation cancellation,
@@ -118,7 +97,6 @@ final class ReplyStream {
         return envelope();
     }
 
-    /** The usage the stream reported so far, or null. */
     JsonObject usage() {
         return usage;
     }

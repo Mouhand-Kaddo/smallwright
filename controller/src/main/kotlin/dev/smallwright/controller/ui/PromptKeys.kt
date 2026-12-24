@@ -23,7 +23,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-/** Send, in the prompt's hue once there are words to send. */
 @Composable
 internal fun SendKey(control: Control, ready: Boolean) {
     val lit = ready && control.isEnabled
@@ -33,7 +32,6 @@ internal fun SendKey(control: Control, ready: Boolean) {
     }
 }
 
-/** Stop, in Send's place while a run goes on. */
 @Composable
 internal fun StopKey(control: Control) {
     BlockKey(control, Modifier.border(1.5.dp, Ink.failed, Corner.row)) {
@@ -41,7 +39,6 @@ internal fun StopKey(control: Control) {
     }
 }
 
-/** A square key read out as its control's label. It gives a little under the finger. */
 @Composable
 private fun BlockKey(control: Control, face: Modifier, mark: @Composable BoxScope.() -> Unit) {
     Rendered(control)

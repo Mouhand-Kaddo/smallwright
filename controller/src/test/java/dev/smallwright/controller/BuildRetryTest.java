@@ -15,7 +15,6 @@ public final class BuildRetryTest {
     private final List<Long> pauses = new ArrayList<>();
     private int attempts;
 
-    /** Fails the first {@code times} attempts; a success returns null in place of an artifact. */
     private VerifiedArtifact run(Exception failure, int times) throws Exception {
         return BuildRetry.run(
                 () -> {

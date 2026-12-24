@@ -14,7 +14,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** lookup_code in a run: the platform jar and the run's own libraries, shown as plain steps. */
 public final class CodeLookupRunTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 

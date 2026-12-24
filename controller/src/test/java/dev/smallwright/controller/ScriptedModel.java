@@ -19,10 +19,6 @@ import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * OpenRouter replies scripted in order over a fake connection; records every request body. A
- * request that offers no tools asks for a summary and takes the next scripted summary instead.
- */
 final class ScriptedModel {
     private static final String REFUSED = "refused ";
     private static final byte[] KEY = "dummy-key".getBytes(StandardCharsets.US_ASCII);
@@ -41,7 +37,6 @@ final class ScriptedModel {
         return saysAndCalls(null, toolCalls);
     }
 
-    /** A reply with these words beside its tool calls; null words send no content. */
     ScriptedModel saysAndCalls(String text, String... toolCalls) {
         return reply("tool_calls", callMessage(text, toolCalls));
     }
@@ -66,10 +61,6 @@ final class ScriptedModel {
         return message;
     }
 
-    /**
-     * The next reply stops at the model's output limit partway through a write_file call, with its
-     * arguments cut short.
-     */
     ScriptedModel cutOff() {
         return reply(
                 "length",
@@ -91,53 +82,44 @@ final class ScriptedModel {
         return this;
     }
 
-    /** The next request is refused with this HTTP status. */
     ScriptedModel refused(int status) {
         return refused(status, -1);
     }
 
-    /** As above, asking to wait this many seconds before trying again; -1 asks for no wait. */
     ScriptedModel refused(int status, int retryAfterSeconds) {
         replies.add(REFUSED + status + " " + retryAfterSeconds);
         return this;
     }
 
-    /** The next request's stream ends before the model finishes. */
     ScriptedModel dropped() {
         return raw(SseBody.HEARTBEAT);
     }
 
-    /** The reply scripted last stops partway through its usage line, before {@code [DONE]}. */
     ScriptedModel cutShort() {
         String whole = replies.removeLast();
         return raw(whole.substring(0, whole.lastIndexOf("data: [DONE]") - 3));
     }
 
-    /** The context length the catalog lists for this model. */
     ScriptedModel context(int tokens) {
         contextTokens = tokens;
         return this;
     }
 
-    /** The reasoning text the replies scripted after this return; empty returns none. */
     ScriptedModel reasoning(String text) {
         reasoning = text;
         return this;
     }
 
-    /** The web searches the replies scripted after this report, each costing $0.007. */
     ScriptedModel webSearches(int count) {
         webSearches = count;
         return this;
     }
 
-    /** The prompt tokens the replies scripted after this report. */
     ScriptedModel promptTokens(int tokens) {
         promptTokens = tokens;
         return this;
     }
 
-    /** The completion tokens the replies scripted after this report. */
     ScriptedModel completionTokens(int tokens) {
         completionTokens = tokens;
         return this;
@@ -151,7 +133,6 @@ final class ScriptedModel {
         return this;
     }
 
-    /** The summary scripted last reports its usage, then its stream ends before {@code [DONE]}. */
     ScriptedModel summaryEndsBeforeDone() {
         String whole = summaries.removeLast();
         summaries.add(whole.substring(0, whole.lastIndexOf("data: [DONE]")));
@@ -196,7 +177,6 @@ final class ScriptedModel {
         return model(beforeEachReply, thinking -> {});
     }
 
-    /** As above; {@code thinking} gets the reasoning so far as each reply streams in. */
     StepRun.Model model(Consumer<CharSequence> thinking) {
         return model(() -> {}, thinking);
     }
@@ -235,26 +215,22 @@ final class ScriptedModel {
         return replies.size();
     }
 
-    /** The requests that asked for a summary, in order. */
     List<JsonObject> summaryRequests() {
         List<JsonObject> asked = new ArrayList<>();
         for (JsonObject body : sent) if (!body.has("tools")) asked.add(body);
         return asked;
     }
 
-    /** The requests that offered the run's tools, in order. */
     List<JsonObject> stepRequests() {
         List<JsonObject> asked = new ArrayList<>();
         for (JsonObject body : sent) if (body.has("tools")) asked.add(body);
         return asked;
     }
 
-    /** The messages of request number {@code index}, counting from zero. */
     JsonArray messages(int index) {
         return sent.get(index).getAsJsonArray("messages");
     }
 
-    /** The content of the last tool message in request {@code index}. */
     List<String> toolResults(int index) {
         List<String> results = new ArrayList<>();
         for (com.google.gson.JsonElement element : messages(index)) {

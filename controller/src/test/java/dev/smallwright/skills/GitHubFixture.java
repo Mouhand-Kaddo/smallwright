@@ -8,7 +8,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 
-/** A local stand-in for GitHub's API and raw file host serving one repository, owner/repo. */
 public final class GitHubFixture implements AutoCloseable {
     public static final String COMMIT = "49dd158d1076134a641b33efb035946536778336";
 
@@ -22,7 +21,6 @@ public final class GitHubFixture implements AutoCloseable {
         return new GitHubSkills(new GitHubSkills.Endpoints(server.base("api"), server.base("raw")));
     }
 
-    /** A SKILL.md with this name and description. */
     public static String skill(String name, String description, boolean personOnly) {
         return "---\nname: "
                 + name
@@ -34,7 +32,6 @@ public final class GitHubFixture implements AutoCloseable {
                 + "\n";
     }
 
-    /** Serves these files, by path, at the default branch of owner/repo. */
     public void publish(Map<String, String> files) {
         server.putRaw(
                 "api", "repos/owner/repo/commits/HEAD", COMMIT.getBytes(StandardCharsets.US_ASCII));

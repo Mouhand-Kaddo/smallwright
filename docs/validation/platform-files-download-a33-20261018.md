@@ -1,6 +1,6 @@
 # Android platform files download on the Galaxy A33, 2026-10-18
 
-Ticket #36 of spec #35. [ADR 0002](../adr/0002-android-platform-files-downloaded-from-google.md)
+Ticket #36 of spec #35. ADR 0002
 decides the route; this records what ran.
 
 ## Pinned values

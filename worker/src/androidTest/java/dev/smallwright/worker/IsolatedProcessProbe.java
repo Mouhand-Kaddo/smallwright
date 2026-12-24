@@ -15,7 +15,6 @@ import java.nio.file.Files;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/** Binds the debug-only isolated service and returns what it was allowed to do. */
 final class IsolatedProcessProbe {
     private static final String SERVICE = "dev.smallwright.worker.IsolatedProbeService";
 

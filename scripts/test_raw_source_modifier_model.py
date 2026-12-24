@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Test raw modifier retention through the pinned packaged Metalava source model.
-
-This is an opt-in, host-only mechanism check. It never supplies SDK inputs to
-Metalava's source parser and does not alter the production worker or comparator.
-"""
 
 import hashlib
 import json
@@ -213,7 +208,6 @@ class RawSourceModifierModelIntegrationTest(unittest.TestCase):
             save()
             return source_root
 
-        # Preserve each baseline RED separately from the direct source-model result.
         with zipfile.ZipFile(LOG_BASELINE) as archive:
             log = ClassFile(archive.read(CASES["native"][0]), CASES["native"][0])
         with self.assertRaises(AssertionError) as native_red:
@@ -334,8 +328,6 @@ class RawSourceModifierModelIntegrationTest(unittest.TestCase):
                 "sourceModelPath": str(output / (case + "-mutation.json"))}
             save()
 
-        # Compile call sites against the pre-existing filtered candidate. This
-        # checks callable shape only; it does not claim modifier preservation.
         caller = output / "RawModifierCaller.java"
         caller.write_text("""final class RawModifierCaller {
     static int call(android.app.ServiceStartNotAllowedException error) {
@@ -354,8 +346,6 @@ class RawSourceModifierModelIntegrationTest(unittest.TestCase):
                              "result": "callable selected public shapes compile; modifier retention checked separately"}
         save()
 
-        # Open the SDK reference only after source-model checks, mutations and
-        # candidate caller compilation have completed.
         sdk_sha = digest(SDK)
         self.assertEqual(SDK_SHA256, sdk_sha, "API 36 SDK reference changed")
         receipt["sdkReference"] = {"path": str(SDK), "sha256": sdk_sha, "openedLast": True}

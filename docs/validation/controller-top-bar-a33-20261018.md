@@ -3,7 +3,7 @@
 The user asked for the menu at the top left as an icon, no "Sent to <model>"
 status, no Stop or state word at the top right, Stop in place of Send during
 a run, and a menu without Project tools or the model. The design is in
-[ADR 0001](../adr/0001-terminal-controller-ui-in-compose.md), section
+ADR 0001, section
 "Update, 2026-10-18: a quieter top bar and menu".
 
 ## Device and build

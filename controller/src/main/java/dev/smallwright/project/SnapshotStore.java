@@ -27,7 +27,6 @@ final class SnapshotStore {
         write(revision, output, manifest, packageName, Map.of());
     }
 
-    /** As above, with the builder's own files added after the revision's (ADR 0008). */
     static void write(
             Path revision,
             Path output,

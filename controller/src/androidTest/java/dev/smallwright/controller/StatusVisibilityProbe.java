@@ -8,7 +8,6 @@ import dev.smallwright.controller.ui.ControllerScreenKt;
 import dev.smallwright.controller.ui.Labels;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** The result status, the prompt's Build it and the feedback step are on the screen when due. */
 final class StatusVisibilityProbe {
     static void run(Instrumentation instrumentation) throws Exception {
         Activity activity = launch(instrumentation);
@@ -22,8 +21,6 @@ final class StatusVisibilityProbe {
                         PhoneAlphaCounterProbe.mainValue(
                                 instrumentation,
                                 () -> Ui.state(activity).getStatus().getText().split("\\n", 2)[1]);
-                // The chat leaves out a message that only says the project is open and ready; the
-                // project tools show every message.
                 if (ControllerScreenKt.isRoutine(message))
                     Ui.showTools(instrumentation, activity, activity);
                 else Ui.closePages(instrumentation, activity);

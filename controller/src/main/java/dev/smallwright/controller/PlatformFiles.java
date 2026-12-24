@@ -15,16 +15,11 @@ import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * Google's Android platform files for one Android version: downloaded once from Google, checked
- * against pinned sizes and checksums, and kept unchanged in controller-private storage.
- */
 final class PlatformFiles {
     interface Progress {
         void bytes(long done, long total);
     }
 
-    /** The download did not match what Google published. What arrived has been thrown away. */
     static final class Refused extends IOException {
         Refused(String message) {
             super(message);
@@ -67,14 +62,10 @@ final class PlatformFiles {
         this.platform = platform;
     }
 
-    /** A quick check for screens: the kept jar has the pinned size. */
     boolean isPresent() {
         return jarFile().length() == platform.entrySize();
     }
 
-    /**
-     * The kept jar, after checking its size and SHA-256 again; this is what the worker is given.
-     */
     File verifiedJar() throws IOException {
         if (!isPresent() || !checksums(jarFile())[1].equals(platform.entrySha256()))
             throw new IOException("The Android platform files are missing or changed");

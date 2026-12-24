@@ -3,7 +3,6 @@ package dev.smallwright.controller;
 import java.security.Signature;
 import java.util.Arrays;
 
-/** Checks software certificate generation in ART with a disposable identity. */
 final class PortableSigningIdentityProbe {
     private PortableSigningIdentityProbe() {}
 

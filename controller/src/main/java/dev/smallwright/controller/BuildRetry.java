@@ -2,7 +2,6 @@ package dev.smallwright.controller;
 
 import java.util.function.BooleanSupplier;
 
-/** Repeats a build by itself when the build worker, not the project, was the problem. */
 final class BuildRetry {
     interface Attempt {
         VerifiedArtifact build() throws Exception;
@@ -15,14 +14,10 @@ final class BuildRetry {
     private static final int BUSY_RETRIES = 20;
     private static final long BUSY_PAUSE_MILLIS = 500;
 
-    /** Android restarts a worker that died; this leaves it time to connect again. */
     private static final long RESTART_PAUSE_MILLIS = 2_000;
 
     private BuildRetry() {}
 
-    /**
-     * A busy worker is waited for, up to 10 seconds; a stopped or stalled one is tried once more.
-     */
     static VerifiedArtifact run(Attempt attempt, BooleanSupplier active, Pause pause)
             throws Exception {
         int busy = 0;

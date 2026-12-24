@@ -5,7 +5,6 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/** Disposable emulator probe; uses the controller UID and dummy data. */
 public final class CredentialStoreProbe {
     private CredentialStoreProbe() {}
 

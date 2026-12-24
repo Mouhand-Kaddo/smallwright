@@ -31,7 +31,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Real UI/Binder/compiler; test transport holds EOF during actual worker input, never a model. */
 final class ActiveWorkerStopProbe {
     private static final String PREFS = "active-worker-stop-fixture-v5";
     private static volatile String stage = "GUARD";
@@ -70,8 +69,6 @@ final class ActiveWorkerStopProbe {
                 inst,
                 () -> {
                     TextBox editor = (TextBox) field(activity, "source");
-                    // Test assistance: bound display of the large synthetic comment, not source
-                    // bytes.
                 });
         try {
             ControllerUi.awaitProjectBinding(inst, activity);
@@ -105,8 +102,6 @@ final class ActiveWorkerStopProbe {
                     throw new AssertionError("Fixture signer existed before test");
                 StringBuilder edited = new StringBuilder(source.readSource()).append("\n/*");
                 Random random = new Random(6141);
-                // A valid incompressible comment fills the pipe so reader consumption is
-                // observable.
                 for (int i = 0; i < 24000; i++) edited.append((char) ('A' + random.nextInt(26)));
                 edited.append("*/\n");
                 String expected = edited.toString();
@@ -347,7 +342,6 @@ final class ActiveWorkerStopProbe {
         return text.toString();
     }
 
-    /** Exact real snapshot relay: draining a prefilled pipe proves active remote input progress. */
     static final class PausedTransfer extends IBuildService.Stub {
         final IBuildService real;
         final CountDownLatch draining = new CountDownLatch(1),
@@ -452,9 +446,6 @@ final class ActiveWorkerStopProbe {
                     throw new AssertionError(
                             "Leased snapshot does not contain the exact fixture Main source");
                 pipe = ParcelFileDescriptor.createPipe();
-                // Linux F_SETPIPE_SZ (1024 + 7): shrink only this disposable pipe.
-                // An admitted <64KiB source can then exercise bounded transport independently of
-                // scheduling.
                 if (Os.fcntlInt(pipe[1].getFileDescriptor(), 1031, 4096) != 4096)
                     throw new AssertionError("Fixture pipe capacity was not established");
                 int flags = Os.fcntlInt(pipe[1].getFileDescriptor(), OsConstants.F_GETFL, 0);
@@ -464,8 +455,6 @@ final class ActiveWorkerStopProbe {
                         flags | OsConstants.O_NONBLOCK);
                 int sent = 0;
                 boolean full = false;
-                // Fill before the remote reader exists: observation cannot depend on scheduler
-                // speed.
                 while (sent < bytes.length) {
                     try {
                         sent +=
@@ -523,8 +512,7 @@ final class ActiveWorkerStopProbe {
                 draining.countDown();
                 if (!release.await(holdSeconds, TimeUnit.SECONDS))
                     throw new AssertionError("Stop did not release bounded fixture transfer");
-                pipe[1].close(); // EOF now permits the actual compiler, which may finish after
-                // Stop.
+                pipe[1].close();
                 result = remote.get(20, TimeUnit.SECONDS);
                 return result;
             } catch (Exception failure) {

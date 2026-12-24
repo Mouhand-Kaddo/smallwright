@@ -2,7 +2,6 @@ package dev.smallwright.controller;
 
 import dev.smallwright.agent.ModelClient;
 
-/** What Stop ends: one model request, build or run, and the journal entry it may cancel. */
 final class StopToken {
     enum Result {
         REQUESTED,

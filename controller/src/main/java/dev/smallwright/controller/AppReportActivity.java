@@ -6,12 +6,6 @@ import android.os.Bundle;
 import android.util.Log;
 import dev.smallwright.project.ProjectIdentity;
 
-/**
- * Where a generated app's "Tell the builder" lands (ADR 0008). Exported with no intent filter. It
- * reads nothing from the intent until Android has named the caller and the caller is a project's
- * app signed by that project alone. It saves the report and opens the builder on that project,
- * through {@link OpenProjectActivity}; it never starts a run.
- */
 public final class AppReportActivity extends Activity {
     static final String EXTRA_PROJECT = "dev.smallwright.controller.extra.CRASH_PROJECT";
     static final String DRAFT = "The app crashed. Read the crash report and fix the cause.";

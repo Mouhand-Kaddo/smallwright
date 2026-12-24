@@ -10,10 +10,6 @@ import dev.smallwright.project.ProjectRegistry;
 import java.io.File;
 import java.nio.file.Files;
 
-/**
- * Leaves a throwaway project in the state of a delete killed after unpublishing, selected and with
- * a chat, then opens the controller and checks that startup finishes the delete.
- */
 final class InterruptedDeleteProbe {
     private InterruptedDeleteProbe() {}
 

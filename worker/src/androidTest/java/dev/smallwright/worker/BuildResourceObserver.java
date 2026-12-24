@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Numeric own-process profiling; no commands, source, signing bytes or compiler hooks. */
 final class BuildResourceObserver {
     static String run(Instrumentation inst, Context context, String id) throws Exception {
         return run(inst, context, id, false);
@@ -82,8 +81,6 @@ final class BuildResourceObserver {
                 maxGap = Math.max(maxGap, start - priorEnd);
                 Set<Integer> children = new HashSet<>();
                 boolean discoveryComplete = true;
-                // This Android kernel omits task/*/children. Inspect numeric process-directory
-                // ownership metadata first; read status only for our UID, then require this parent.
                 File[] candidates = new File("/proc").listFiles();
                 if (candidates == null || candidates.length > 4096)
                     throw new AssertionError("Process discovery bound");
@@ -215,7 +212,6 @@ final class BuildResourceObserver {
                             + " trackedProcesses="
                             + processes.size());
         }
-        // Finishing instrumentation can end the real worker. No observation timeout may do that.
         while (!new File(root, "release.ack").isFile()) Thread.sleep(50);
         if (failure != null) throw new AssertionError("Resource observation invalid");
         return "Resource observer PASS id="

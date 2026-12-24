@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Complements PackageManager, which omits archive intent filters from PackageInfo. */
 final class LauncherManifestPolicy {
     private static final int MAX_MANIFEST_BYTES = 256 * 1024;
     private static final String ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android";
@@ -26,13 +25,7 @@ final class LauncherManifestPolicy {
         return validate(apk, ProjectSourceStore.PACKAGE_NAME);
     }
 
-    /**
-     * Checks the compiled manifest has exactly one launcher activity, without data or attributes on
-     * its intent-filter, and that the project discovery action sits on that filter alone (and not
-     * at all for the legacy project). Returns the launcher activity's full class name.
-     */
     static String validate(File apk, String expectedPackage) throws IOException {
-        // This parser ships in the already pinned apksig library; no hidden platform API is used.
         try {
             AndroidBinXmlParser parser =
                     new AndroidBinXmlParser(ByteBuffer.wrap(readManifest(apk)));

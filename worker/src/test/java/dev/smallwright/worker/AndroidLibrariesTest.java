@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Android libraries (AARs) unpacked for a build: untrusted archives, checked entry by entry. */
 public final class AndroidLibrariesTest {
     private static final String APP =
             "dev.smallwright.generated.app0123456789abcdef0123456789abcdef";

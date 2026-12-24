@@ -28,7 +28,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Skills at the tap on Send: the list and a /name skill in the first request, and read_skill. */
 public final class RunSkillsTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
@@ -243,7 +242,6 @@ public final class RunSkillsTest {
                         steps);
     }
 
-    /** The content of tool result {@code position} in request {@code index}. */
     private static String toolResult(ScriptedModel model, int index, int position) {
         List<String> results = new ArrayList<>();
         for (com.google.gson.JsonElement message : model.messages(index)) {

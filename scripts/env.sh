@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Dot this file before running Gradle after local tooling is installed.
-# It intentionally contains paths only, not credentials.
 PLB_ROOT="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 
 export JAVA_HOME="$PLB_ROOT/toolchains/jdk-21.0.12.1+1"

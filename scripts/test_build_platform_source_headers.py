@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Regression tests for the development-only platform header builder."""
 
 import hashlib
 import json
@@ -224,9 +223,6 @@ class SourceReleaseFilterIntegrationTest(unittest.TestCase):
                 output=root / "built",
                 release_filter=selection,
             ))
-            # Actual r15 source marks this newly introduced class with enable_nfc_charging.
-            # The unflagged r14 source history has no such class; an empty export policy
-            # must not publish it. This is a test policy, not the AP3A release selection.
             with zipfile.ZipFile(artifact) as archive:
                 self.assertFalse("android/nfc/WlcListenerDeviceInfo.class" in archive.namelist(),
                                  "The empty policy published a future NFC class")

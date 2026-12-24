@@ -11,11 +11,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
 
-/**
- * Asks OpenRouter's image model for one picture, with the person's key, for an app icon or a
- * picture the app shows. The reply's PNG, JPEG or WebP is checked before anyone decodes it; its
- * reported cost is returned either way.
- */
 public final class ImageClient {
     public static final String MODEL = "google/gemini-3.1-flash-lite-image";
     private static final String DATED_MODEL = "google/gemini-3.1-flash-lite-image-20260630";
@@ -25,7 +20,6 @@ public final class ImageClient {
     public static final int MIN_SIDE = 64;
     public static final int MAX_SIDE = 4096;
 
-    /** Why a run with a model server makes no icon or picture: the image model is OpenRouter's. */
     public static final String NEEDS_OPENROUTER =
             "Icons and pictures are made only with an OpenRouter model. Pick one to make them";
 
@@ -34,7 +28,6 @@ public final class ImageClient {
 
     private final ModelClient transport;
 
-    /** The picture's shape, sent as OpenRouter's {@code image_config.aspect_ratio}. */
     public enum Shape {
         SQUARE("1:1"),
         WIDE("16:9"),
@@ -46,7 +39,6 @@ public final class ImageClient {
             this.aspectRatio = aspectRatio;
         }
 
-        /** The shape the builder named in lower case, or null for any other word. */
         public static Shape named(String name) {
             for (Shape shape : values())
                 if (shape.name().toLowerCase(java.util.Locale.ROOT).equals(name)) return shape;
@@ -62,12 +54,7 @@ public final class ImageClient {
         transport = new ModelClient(connections, ModelChoice.DEFAULT);
     }
 
-    /**
-     * What one image request gave: a checked PNG, JPEG or WebP, or why it cannot be used, and what
-     * it cost.
-     */
     public static final class Image {
-        /** The image, or null when {@link #refusal} says why it cannot be used. */
         public final byte[] bytes;
 
         public final String refusal;
@@ -89,10 +76,6 @@ public final class ImageClient {
         }
     }
 
-    /**
-     * Asks for one image. The reply is not streamed, so the wait has no time limit; Stop ({@code
-     * cancellation}) ends it.
-     */
     public Image make(
             byte[] credential, String prompt, Shape shape, ModelClient.Cancellation cancellation)
             throws IOException {
@@ -170,10 +153,6 @@ public final class ImageClient {
         }
     }
 
-    /**
-     * The image a data URL holds when it is a PNG, JPEG or WebP whose first bytes match that type.
-     * A PNG's size is checked here; Android reads the others' size before it decodes them.
-     */
     private static byte[] checkedImage(String url) throws RefusedImage {
         int comma = url.indexOf(',');
         String head = comma < 0 ? "" : url.substring(0, comma + 1);

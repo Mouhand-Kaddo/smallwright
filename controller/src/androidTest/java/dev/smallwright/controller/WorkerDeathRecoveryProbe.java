@@ -23,7 +23,6 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Actual admitted worker death, real native Build UI and retained-source retry; no model. */
 final class WorkerDeathRecoveryProbe {
     private static final String PREFS = "worker-death-recovery-fixture-v2";
     private static final String TITLE = "Worker Binder death fixture";
@@ -100,7 +99,6 @@ final class WorkerDeathRecoveryProbe {
                     inst,
                     () -> {
                         TextBox editor = (TextBox) ActiveBuildInterruptionProbe.field(ui, "source");
-                        // Test display assistance only; full synthetic source remains unchanged.
                     });
             if ("prepare".equals(phase)) {
                 stage = "PREPARE_EXACT_SOURCE";
@@ -153,9 +151,6 @@ final class WorkerDeathRecoveryProbe {
                     if (!"ERROR: Worker busy".equals(busy.getMessage())) throw busy;
                 }
                 stage = "VERIFY_ADMITTED_EDITOR";
-                // The live build lease intentionally rejects other ProjectStore reads.
-                // Exact leased source was checked by the relay; disk identity is checked after
-                // death.
                 if (!PhoneAlphaCounterProbe.mainValue(
                         inst,
                         () ->
@@ -219,7 +214,6 @@ final class WorkerDeathRecoveryProbe {
                 ActiveWorkerStopProbe.awaitIdle(inst, ui);
             }
             stage = "VERIFY_NATIVE_READY";
-            // Wait for startup receipt restoration, serialized on the actual controller executor.
             inst.waitForIdleSync();
             ((java.util.concurrent.ExecutorService)
                             ActiveBuildInterruptionProbe.field(ui, "executor"))
@@ -257,8 +251,6 @@ final class WorkerDeathRecoveryProbe {
                     + signer
                     + "\n";
         } finally {
-            // Failure cleanup must cancel completion before permitting a still-live compiler EOF.
-            // This is cleanup assistance, not a visible Stop test result.
             if (relay != null)
                 PhoneAlphaCounterProbe.onMain(
                         inst,

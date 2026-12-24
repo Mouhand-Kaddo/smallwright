@@ -5,7 +5,6 @@ import android.content.Context;
 import android.os.Process;
 import java.io.File;
 
-/** Actual native process/thread/exec checks, never compiler or generated-code substitution. */
 final class ChildProcessPolicyProbe {
     private static String stage = "GUARD";
 

@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Opt-in raw-source modifier experiments; never select worker inputs.
-
-Source-built headers supply resolution only. SDK classes never feed extraction
-or output. The narrow classpath is not a complete upstream Soong assembly.
-"""
 
 import json
 import os
@@ -49,9 +44,6 @@ PROGRESS_INPUTS.update({
     "modules-utils-r4-sparse/java/android/annotation/Dimension.java": "a610de9c8457a126707f36ad62b16409896986614a4ab7b3088cf361dbb9d59a",
     "modules-utils-r4-sparse/java/android/annotation/InterpolatorRes.java": "c1e9a98f2eac0af602b26928d18e235795ddce4d58056739bec3460ff323d131",
 })
-# Exact overrides declared by the pinned raw ProgressBar source, independently
-# checked at lines 1483, 1489, 1513, 1636, 2061, 2083, 2099, 2151, 2198,
-# 2219, 2244, 2317, 2337, 2352. These were inherited in the signature baseline.
 PROGRESS_OVERRIDES = {
     ("drawableHotspotChanged", "(FF)V"),
     ("drawableStateChanged", "()V"),
@@ -149,7 +141,7 @@ class RawPlatformSourceModifiersIntegrationTest(unittest.TestCase):
         def save():
             (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
-        save()  # Pin sources and actual installed runtime identity before tool launch.
+        save()
         release_options = []
         if release:
             policy, history = release

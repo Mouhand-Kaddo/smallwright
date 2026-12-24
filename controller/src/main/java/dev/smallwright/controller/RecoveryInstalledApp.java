@@ -8,11 +8,9 @@ import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.Arrays;
 
-/** Checks whether a recovered signer can update the currently installed generated app. */
 final class RecoveryInstalledApp {
     private RecoveryInstalledApp() {}
 
-    /** A null installed certificate and zero version mean the package is absent. */
     static int nextVersionCode(
             int savedVersionCode,
             byte[] recoveredCertificateDer,

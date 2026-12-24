@@ -8,11 +8,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/**
- * A project's brief: the person's decisions about the app, which the builder writes with
- * write_brief and reads at the start of every run. It is saved beside the project's other data,
- * outside its source revisions, so it is never built into the app and undo does not change it.
- */
 final class ProjectBrief {
     static final String FILE = "builder-brief.txt";
 
@@ -22,7 +17,6 @@ final class ProjectBrief {
         this.projectDirectory = projectDirectory;
     }
 
-    /** The saved brief, or empty when there is none or the saved one no longer passes. */
     String read() throws IOException {
         Path saved = new File(projectDirectory, FILE).toPath();
         byte[] bytes;
@@ -37,7 +31,6 @@ final class ProjectBrief {
         return text == null || refusal(text) != null ? "" : text;
     }
 
-    /** Replaces the brief with {@code text}, trimmed; refused unless {@link #refusal} is null. */
     void write(String text) throws IOException {
         String why = refusal(text);
         if (why != null) throw new IllegalArgumentException(why);
@@ -57,12 +50,10 @@ final class ProjectBrief {
         }
     }
 
-    /** Removes the brief, if there is one. */
     void clear() throws IOException {
         Files.deleteIfExists(new File(projectDirectory, FILE).toPath());
     }
 
-    /** Why {@code text} cannot be the brief, in words for the model, or null when it can. */
     static String refusal(String text) {
         String brief = text == null ? "" : cleaned(text);
         if (brief.isEmpty()) return "Not saved: the brief is empty.";

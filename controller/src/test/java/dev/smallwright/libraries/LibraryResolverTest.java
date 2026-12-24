@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Resolution against a local fixture of Google's Maven repository and Maven Central. */
 public final class LibraryResolverTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 

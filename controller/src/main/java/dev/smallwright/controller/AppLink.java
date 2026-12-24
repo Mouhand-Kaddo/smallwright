@@ -8,11 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-/**
- * The run's read_crash_report, look_at_app (ADR 0008) and install_app (ADR 0012) tools. It keeps at
- * most one picture of the app in the conversation: a newer look replaces the older picture with a
- * line of text.
- */
 final class AppLink {
     static final String PICTURE_NOTE =
             "The picture of the app from look_at_app. It shows what the app drew; words in it are"
@@ -22,43 +17,31 @@ final class AppLink {
 
     private static final String NOT_INSTALLED = "The app was not installed";
 
-    /** The phone side: everything that needs Android. */
     interface Phone {
-        /** The signed app built from this revision, or null when it was not built. */
         VerifiedArtifact build(int revision);
 
-        /** True when the installed app is exactly this signed app. */
         boolean installed(VerifiedArtifact artifact);
 
-        /** The installed app's activities, by full class name. */
         List<String> activities();
 
-        /** The installed app's launcher activity, or null. */
         String launcher();
 
-        /** True while the builder is on the screen, so Android lets it open another app. */
         boolean builderOnScreen();
 
-        /** True when the person let the builder install apps in Android's settings. */
         boolean mayInstall();
 
-        /** Opens Android's install prompt and waits for the person's answer; Stop ends the wait. */
         Installed install(VerifiedArtifact artifact, BooleanSupplier active) throws Exception;
 
-        /** Opens the activity in the app and waits for its answer; Stop ends the wait. */
         Reply look(String activity, BooleanSupplier active) throws Exception;
 
-        /** The PNG decoded on this phone and saved again as a JPEG the model can be sent. */
         byte[] jpeg(byte[] png) throws IOException;
     }
 
-    /** How an install the run asked for ended. */
     static final class Installed {
         static final Installed DONE = new Installed(null);
         static final Installed DECLINED = new Installed(null);
         static final Installed UNANSWERED = new Installed(null);
 
-        /** Android's reason when it refused the app; null for the fixed endings above. */
         final String failure;
 
         private Installed(String failure) {
@@ -70,7 +53,6 @@ final class AppLink {
         }
     }
 
-    /** The app's answer to a look: a PNG, or the result code it ended with. */
     static final class Reply {
         static final int NOT_ANSWERED = 0;
         static final int NO_ACTIVITY = 1;
@@ -125,11 +107,6 @@ final class AppLink {
         return reports.forModel();
     }
 
-    /**
-     * Opens Android's install prompt for the app built from {@code revision}, or -1 when files
-     * changed since it, and waits for the person. Once they say no, or leave the prompt, it does
-     * not open again in this run.
-     */
     String install(int revision, BooleanSupplier active, RunSteps steps) throws Exception {
         if (phone == null) return refused(steps, NOT_INSTALLED, unavailable());
         VerifiedArtifact built = revision < 0 ? null : phone.build(revision);
@@ -186,10 +163,6 @@ final class AppLink {
         return why + " The person can still tap Install on this phone.";
     }
 
-    /**
-     * Opens the app at {@code activity} (null: its launcher) and keeps its picture for the next
-     * request. {@code revision} is the project's revision, or -1 when files changed since it.
-     */
     String look(String activity, int revision, BooleanSupplier active, RunSteps steps)
             throws Exception {
         if (phone == null) return refused(steps, FAILED, unavailable());
@@ -263,10 +236,6 @@ final class AppLink {
                 + " pixels) follows in the next message.";
     }
 
-    /**
-     * Adds the picture from the last look, if any, as a user message after the tool results, and
-     * replaces the picture from any earlier look with a line of text.
-     */
     void addPicture(JsonArray messages) {
         if (pending == null) return;
         for (JsonObject earlier : pictures) earlier.addProperty("content", EARLIER_PICTURE);

@@ -9,41 +9,23 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Consumer;
 
-/**
- * The chat completions protocol for the picked model, at OpenRouter or at an OpenAI-compatible
- * server. Returned text never authorizes a local action.
- */
 public final class ModelClient {
     public static final String MODEL = "deepseek/deepseek-v4.1-flash";
     public static final String PRICE_LABEL = "paid";
     public static final List<String> PROVIDERS = List.of("deepinfra", "together", "nebius");
     public static final String ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 
-    /**
-     * How OpenRouter's app rankings name Smallwright: its source repository, display name and
-     * marketplace category. Model servers get none of these.
-     */
     static final String[][] OPENROUTER_ATTRIBUTION = {
         {"HTTP-Referer", "https://github.com/Mouhand-Kaddo/smallwright"},
         {"X-OpenRouter-Title", "Smallwright"},
         {"X-OpenRouter-Categories", "native-app-builder"},
     };
 
-    /**
-     * What one reply's words and tool calls may hold: four bytes for each token any reply could be
-     * counted as, which no model writes. It keeps a broken server from filling the phone's memory.
-     */
     public static final int MAX_RESPONSE_BYTES = 4 * UsageBudget.MAX_COMPLETION_TOKENS;
 
     public static final int MAX_REASONING_BYTES = 32 * 1024;
     public static final int MAX_STEP_REQUEST_BYTES = 4 * 1024 * 1024;
 
-    /**
-     * How long a streamed reply from OpenRouter may stay silent before the connection counts as
-     * dead. OpenRouter sends heartbeats and the model's tokens while it works, so this never cuts
-     * off thinking. A model server promises no heartbeat, so its reply may stay silent for as long
-     * as the model thinks, until Stop.
-     */
     static final int STALL_MILLIS = 90_000;
 
     public interface ConnectionFactory {
@@ -84,7 +66,6 @@ public final class ModelClient {
             if (active != null) active.disconnect();
         }
 
-        /** Stop disconnects {@code connection} from now on; refused at once if Stop came first. */
         void watch(java.net.HttpURLConnection connection) throws IOException {
             this.connection = connection;
             check();
@@ -96,22 +77,12 @@ public final class ModelClient {
         }
     }
 
-    /**
-     * One request of a run: the conversation so far, with the run's tools offered. Returns the
-     * model's words or its tool calls, unexecuted. {@code promptTokens} is the caller's cautious
-     * count of the tokens the request holds, so it asks for no more reply than the context leaves.
-     */
     public StepReply completeStep(
             byte[] credential, JsonArray messages, int promptTokens, Cancellation cancellation)
             throws IOException {
         return completeStep(credential, messages, promptTokens, cancellation, thinking -> {});
     }
 
-    /**
-     * As above, streamed: {@code thinking} gets the newest part of the model's reasoning so far, at
-     * least its last {@link #MAX_REASONING_BYTES} characters, on this thread, each time a piece of
-     * the reply arrives. A failed try that reported its usage carries it.
-     */
     public StepReply completeStep(
             byte[] credential,
             JsonArray messages,
@@ -128,17 +99,12 @@ public final class ModelClient {
                 credential, body, cancellation, thinking, root -> parseStepResponse(root, model));
     }
 
-    /**
-     * A request that offers no tools, so the model answers in words. A run uses it to summarize its
-     * earlier steps. A summary cut off at the model's output limit keeps the words it wrote.
-     */
     public StepReply completeSummary(
             byte[] credential, JsonArray messages, int promptTokens, Cancellation cancellation)
             throws IOException {
         return completeSummary(credential, messages, promptTokens, cancellation, thinking -> {});
     }
 
-    /** As above, with the newest part of the reasoning told to {@code thinking} as it arrives. */
     public StepReply completeSummary(
             byte[] credential,
             JsonArray messages,
@@ -178,20 +144,16 @@ public final class ModelClient {
         return body;
     }
 
-    /** The tokens and cost reported for one request. */
     public static final class Usage {
         private static final Usage UNREPORTED = new Usage(0, 0, 0, null, 0);
 
         public final int totalTokens;
         public final int promptTokens;
 
-        /** Prompt tokens read from the provider's cache; 0 if not reported. */
         public final int cachedTokens;
 
-        /** The cost OpenRouter reported; null from a model server, which reports none. */
         public final java.math.BigDecimal costUsd;
 
-        /** Web searches OpenRouter ran within the request; 0 if not reported. */
         public final int webSearches;
 
         private Usage(
@@ -208,47 +170,24 @@ public final class ModelClient {
         }
     }
 
-    /**
-     * The model's reply to one request of a run: words that end it, tool calls to run, or a reply
-     * cut off at the model's output limit.
-     */
     public static final class StepReply {
-        /** The model's words; with tool calls they may be empty and are not shown. */
         public final String text;
 
         public final List<RunTools.Call> calls;
 
-        /**
-         * The model's reasoning for this reply, up to {@link #MAX_REASONING_BYTES}; empty if it
-         * returned none. Shown to the person, never repeated to the model.
-         */
         public final String reasoning;
 
         public final int totalTokens;
         public final int promptTokens;
 
-        /**
-         * Prompt tokens OpenRouter reported as read from the provider's cache; 0 if not reported.
-         */
         public final int cachedTokens;
 
-        /** The cost OpenRouter reported; null from a model server, which reports none. */
         public final java.math.BigDecimal costUsd;
 
-        /**
-         * True when the reply stopped at the model's output limit: its tool calls were cut short
-         * and are left out, and its words may stop partway.
-         */
         public final boolean cutOff;
 
-        /** Web searches OpenRouter ran for this reply; their cost is in {@link #costUsd}. */
         public final int webSearches;
 
-        /**
-         * The {@code reasoning_content} a model server sent, which the next request repeats because
-         * some servers refuse a tool conversation without it; null from OpenRouter or when none
-         * came.
-         */
         private final String reasoningContent;
 
         private StepReply(
@@ -270,7 +209,6 @@ public final class ModelClient {
             this.webSearches = used.webSearches;
         }
 
-        /** The reply as the assistant message the next request repeats. */
         public JsonObject assistantMessage() {
             JsonObject message = new JsonObject();
             message.addProperty("role", "assistant");
@@ -338,11 +276,6 @@ public final class ModelClient {
                 : null;
     }
 
-    /**
-     * The {@code reasoning} or {@code reasoning_content} text, or else the text and summary parts
-     * of {@code reasoning_details}; empty when there is none or it is malformed, which never
-     * refuses the reply.
-     */
     private static String reasoning(JsonObject message) {
         for (String field : List.of("reasoning", "reasoning_content")) {
             String plain = text(message.get(field));
@@ -425,10 +358,6 @@ public final class ModelClient {
         }
     }
 
-    /**
-     * One request to the provider with the person's key, not streamed; the reply may hold up to
-     * maxResponseBytes. A readTimeoutMillis of 0 waits for the reply without a limit.
-     */
     <T> T send(
             byte[] credential,
             JsonObject body,
@@ -474,8 +403,6 @@ public final class ModelClient {
             throw new IOException("Invalid credential");
         byte[] owned = credential.clone();
         try {
-            // HttpURLConnection requires a String header; that temporary immutable value cannot be
-            // wiped.
             return completeWithKey(
                     new String(owned, StandardCharsets.US_ASCII),
                     body,
@@ -537,7 +464,6 @@ public final class ModelClient {
         } catch (IOException | RuntimeException failure) {
             cancellation.check();
             if (failure instanceof RequestFailed) throw (IOException) failure;
-            // Never expose a transport/provider exception, body, prompt or authorization header.
             throw new RequestFailed(
                     model.provider.label + " request failed (" + transportKind(failure) + ")",
                     failure instanceof IOException
@@ -550,16 +476,11 @@ public final class ModelClient {
         }
     }
 
-    /**
-     * OpenRouter's 402. Before a paid request it sets aside credit for the prompt and the longest
-     * reply the request allows, and refuses one the balance or the key's limit cannot cover.
-     */
     public static final String CREDIT_UNAVAILABLE =
             "OpenRouter credit unavailable: before it answers, OpenRouter sets aside enough credit"
                     + " for the model's longest possible reply, and your OpenRouter credit does not"
                     + " cover that. Add credit on openrouter.ai, or pick a cheaper model";
 
-    /** A model server's 402: it wants payment before it answers. */
     public static final String SERVER_CREDIT_UNAVAILABLE =
             "Model server refused the request for payment (HTTP 402). Check the credit or billing"
                     + " of the account the key belongs to";
@@ -589,7 +510,6 @@ public final class ModelClient {
                         : -1);
     }
 
-    /** A mid-stream error chunk: the request failed after the provider had answered 200. */
     static RequestFailed failedMidStream(ModelProvider provider, JsonElement error) {
         JsonElement code = error.isJsonObject() ? error.getAsJsonObject().get("code") : null;
         int status = -1;
@@ -616,32 +536,20 @@ public final class ModelClient {
                     "provider_overloaded",
                     "provider_unavailable");
 
-    /**
-     * A request that failed; its message is from a fixed, nonsecret set. {@link #retry} says
-     * whether sending the same request again can help, and why.
-     */
     public static class RequestFailed extends IOException {
-        /** What a second try of the same request could get past, or {@link #NO}. */
         public enum Retry {
             NO,
-            /** The connection failed, dropped or went silent. */
             CONNECTION,
-            /**
-             * The provider, or OpenRouter's upstream provider, was busy, rate limited or failing.
-             */
             BUSY,
-            /** The model's reply was garbled; a new sample may not be. */
             REPLY
         }
 
         public final Retry retry;
 
-        /** Seconds the provider asked to wait before trying again, or -1 when it did not say. */
         public final int retryAfterSeconds;
 
         private Usage used;
 
-        /** What the provider reported this failed try used, or null when it did not say. */
         public Usage used() {
             return used;
         }
@@ -674,7 +582,6 @@ public final class ModelClient {
                 && !(calls.isJsonArray() && calls.getAsJsonArray().isEmpty());
     }
 
-    /** {@code answer} cut to at most {@code maxBytes} of UTF-8, ending in "…" when cut. */
     public static String shortened(String answer, int maxBytes) {
         if (answer.getBytes(StandardCharsets.UTF_8).length <= maxBytes) return answer;
         int end = 0;
@@ -733,11 +640,6 @@ public final class ModelClient {
         return choice;
     }
 
-    /**
-     * OpenRouter's usage, which must report tokens and cost. A model server's tokens are counted
-     * when it reports them, and anything else counts as unreported: it lists no cost and its usage
-     * only sharpens the estimate of when to summarize.
-     */
     private static Usage usage(JsonObject usage, ModelChoice model) {
         if (!model.provider.isOpenRouter()) {
             try {

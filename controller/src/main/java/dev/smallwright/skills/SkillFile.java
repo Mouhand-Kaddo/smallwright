@@ -13,12 +13,6 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * A skill's {@code SKILL.md}, read as the Agent Skills format describes it: YAML frontmatter
- * between {@code ---} lines with a required {@code name} and {@code description}, then Markdown.
- * Only top-level scalar fields are read; values with an unquoted colon are accepted, as other skill
- * clients accept them.
- */
 public final class SkillFile {
     public static final String NAME = "SKILL.md";
     public static final int MAX_FILE_BYTES = 64 * 1024;
@@ -32,7 +26,6 @@ public final class SkillFile {
     public final String name;
     public final String description;
 
-    /** False when the skill says {@code disable-model-invocation: true}: only /name starts it. */
     public final boolean modelInvocable;
 
     private SkillFile(String name, String description, boolean modelInvocable) {
@@ -47,7 +40,6 @@ public final class SkillFile {
                 && VALID_NAME.matcher(name).matches();
     }
 
-    /** The bytes as UTF-8 text, or null when they are not. */
     public static String text(byte[] bytes) {
         try {
             return StandardCharsets.UTF_8
@@ -61,7 +53,6 @@ public final class SkillFile {
         }
     }
 
-    /** Parses and checks a {@code SKILL.md}; the message of a refusal is plain. */
     public static SkillFile parse(byte[] bytes) throws IOException {
         if (bytes.length > MAX_FILE_BYTES) throw new IOException("SKILL.md is larger than 64 KB.");
         String text = text(bytes);

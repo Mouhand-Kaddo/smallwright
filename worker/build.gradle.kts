@@ -18,7 +18,6 @@ val verifyCompilerInputs =
         inputs.files(compilerInputs, aapt2Binary)
         inputs.file(rootProject.file("toolchain/manifest.json"))
         inputs.file(rootProject.file("scripts/verify_compiler_inputs.py"))
-        // Always attest the files, even when the consuming task is already up to date.
         outputs.upToDateWhen { false }
         workingDir(rootProject.projectDir)
         commandLine(
@@ -121,7 +120,6 @@ tasks.configureEach {
     }
 }
 
-// Trusted instrumentation fixture only; no native reader ships in the worker APK.
 val kernelResourceTests = providers.gradleProperty("kernelResourceTests").orNull == "true"
 val kernelUsageJni = layout.buildDirectory.dir("generated/kernel-usage-probe/jni")
 val buildKernelUsageProbe =

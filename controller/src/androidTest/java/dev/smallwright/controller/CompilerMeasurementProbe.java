@@ -27,7 +27,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Measures two normal native Build UI runs; acknowledgments occur outside timed work. */
 final class CompilerMeasurementProbe {
     private static final String PREFS = "compiler-measurement-fixture-v9";
     private static final String TITLE = "Compiler measurement fixture";
@@ -58,7 +57,7 @@ final class CompilerMeasurementProbe {
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         try {
             ControllerUi.awaitProjectBinding(inst, ui);
-            ActiveWorkerStopProbe.awaitWorker(inst, ui); // Handshake only, no compiler probe.
+            ActiveWorkerStopProbe.awaitWorker(inst, ui);
             if ("measure".equals(phase)) {
                 stage = "CREATE_PROJECT";
                 marker(

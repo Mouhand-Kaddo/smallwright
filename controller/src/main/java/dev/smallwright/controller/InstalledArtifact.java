@@ -8,7 +8,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Objects;
 
-/** Recognition only: does not install, launch, infer consent or infer functional success. */
 final class InstalledArtifact {
     private InstalledArtifact() {}
 

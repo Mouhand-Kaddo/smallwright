@@ -15,9 +15,6 @@ import dev.smallwright.agent.ModelChoice
 import dev.smallwright.agent.ReasoningLevel
 import java.util.function.Consumer
 
-/**
- * Text the screen shows or lets the person edit. Mirrors the EditText calls the controller makes.
- */
 class TextBox(initial: String = "", hint: String = "") {
     val state = TextFieldState(initial)
     var hint by mutableStateOf(hint)
@@ -27,10 +24,8 @@ class TextBox(initial: String = "", hint: String = "") {
 
     fun setText(text: CharSequence) = state.setTextAndPlaceCursorAtEnd(text.toString())
 
-    /** The characters as the field holds them. */
     fun chars(): CharSequence = state.text
 
-    /** Empties the field and its undo history. */
     @OptIn(ExperimentalFoundationApi::class)
     fun clear() {
         state.clearText()
@@ -38,12 +33,10 @@ class TextBox(initial: String = "", hint: String = "") {
     }
 }
 
-/** One action the person can take. Mirrors the Button calls the controller makes. */
 class Control(label: String) {
     var label by mutableStateOf(label)
     var isEnabled by mutableStateOf(false)
     private var shownCount by mutableIntStateOf(0)
-    /** True while the screen is rendering this control somewhere. */
     val isShown: Boolean
         get() = shownCount > 0
 
@@ -68,7 +61,6 @@ class Control(label: String) {
     }
 }
 
-/** A choice among named items. Mirrors the Spinner calls the controller makes. */
 class Picker {
     var items by mutableStateOf(listOf<String>())
     var selectedItemPosition by mutableStateOf(-1)
@@ -77,7 +69,6 @@ class Picker {
 
     fun getCount(): Int = items.size
 
-    /** Moves the selection without notifying, as Spinner.setSelection does before its listener. */
     fun setSelection(position: Int) {
         selectedItemPosition = position
     }
@@ -89,7 +80,6 @@ class Picker {
     }
 }
 
-/** One entry of the chat transcript, with small copies of the pictures sent with it. */
 data class Turn
 @JvmOverloads
 constructor(
@@ -99,12 +89,6 @@ constructor(
     val images: List<Bitmap> = emptyList(),
 )
 
-/**
- * One line of builder activity, the way a coding agent reports what it is doing. [trace] is the
- * model's thinking behind a "Thought for" step, empty when it returned none; on a [StepKind.PLAN]
- * step it is the plan as [dev.smallwright.agent.RunPlan.saved] writes it. [picture] is the JPEG of
- * the app a look sent to the model, kept only while the run shows and never saved.
- */
 data class Step
 @JvmOverloads
 constructor(
@@ -116,26 +100,17 @@ constructor(
 )
 
 enum class StepKind {
-    /** Waiting for the model; its dot pulses. */
     THINKING,
-    /** A local step under way, such as a build. */
     RUNNING,
-    /** A question for the person; the run waits for the answer. */
     ASKING,
     CALLED,
     DONE,
     FAILED,
-    /** The run's to-do list; its text is the progress, such as "3 of 7 done". */
     PLAN,
 }
 
-/** The run going on in one chat: the words just sent, if any, and the steps so far. */
 data class LiveRun(val chatId: String, val request: String?, val steps: List<Step>)
 
-/**
- * Builder steps as one chat message: a line per step, with tab-separated kind, text, detail and,
- * when there is one, the trace with its backslashes, line breaks and tabs escaped.
- */
 object StepLog {
     @JvmStatic
     fun encode(steps: List<Step>): String =
@@ -191,30 +166,22 @@ object StepLog {
     }
 }
 
-/** What the apps list says about one app. */
 data class AppRow(
     val id: String,
     val name: String,
-    /** The title of the chat the app opens on, empty when it has none yet. */
     val chat: String,
     val state: AppRowState,
-    /** When its files or chats last changed, in epoch milliseconds. */
     val changedAt: Long,
-    /** The icon of the installed app, or null for the letter of its name. */
     val icon: Bitmap? = null,
 )
 
 enum class AppRowState {
     WORKING,
-    /** The newest version is built and not installed. */
     INSTALL,
-    /** The newest version is installed. */
     INSTALLED,
-    /** No build of the newest version. */
     IDLE,
 }
 
-/** A skill in Settings: one found at a link, ticked to add, or one added, turned on. */
 data class SkillRow(
     val name: String,
     val description: String,
@@ -224,7 +191,6 @@ data class SkillRow(
     val onlyIn: String? = null,
 )
 
-/** First-run screens, in order. */
 enum class OnboardingStep {
     WELCOME,
     KEY,
@@ -232,7 +198,6 @@ enum class OnboardingStep {
     PLATFORM,
 }
 
-/** Where the Android platform files are: not asked for, downloading, failed, or kept. */
 enum class PlatformState {
     OFFER,
     DOWNLOADING,
@@ -240,9 +205,6 @@ enum class PlatformState {
     DONE,
 }
 
-/**
- * The separate build worker app: usable, missing, older than this app, or signed by another key.
- */
 enum class WorkerState {
     READY,
     MISSING,
@@ -257,7 +219,6 @@ enum class ModelListState {
     FAILED,
 }
 
-/** Everything the screen renders. The controller owns and updates it; the screen only reads it. */
 class UiState {
     val status = TextBox("Smallwright\nConnecting to isolated compiler worker...")
     val source = TextBox(hint = "The app's main source file")
@@ -315,18 +276,14 @@ class UiState {
 
     var transcript by mutableStateOf(listOf<Turn>())
     var selectedChatId by mutableStateOf<String?>(null)
-    /** The transcript index of the builder's summary that a small Undo sits under, or -1. */
     var undoUnder by mutableIntStateOf(-1)
     var live by mutableStateOf<LiveRun?>(null)
     var screenshot by mutableStateOf<Bitmap?>(null)
-    /** Small copies of the pictures attached to the next message, in the order picked. */
     var attachments by mutableStateOf(listOf<Bitmap>())
-    /** Small copies of the pictures sent with the message the run is working on. */
     var sending by mutableStateOf(listOf<Bitmap>())
     var keyResult by mutableStateOf("")
     var hasKey by mutableStateOf(false)
     var signInStarted by mutableStateOf(false)
-    /** The model server's saved address, empty when none is saved. */
     var serverSaved by mutableStateOf("")
     var hasServerKey by mutableStateOf(false)
     var serverResult by mutableStateOf("")
@@ -340,20 +297,13 @@ class UiState {
     var skills by mutableStateOf(listOf<SkillRow>())
     var skillsMessage by mutableStateOf("")
     var skillsDamaged by mutableStateOf(false)
-    /** True while the screen shows the list of apps; false in one app's chat. */
     var appsOpen by mutableStateOf(false)
-    /** What the list says about each app, in the order of [projectPicker]; empty until read. */
     var apps by mutableStateOf(listOf<AppRow>())
-    /** Reads [apps] again. */
     var onReadApps: Runnable = Runnable {}
-    /** True while the chats of the open app are listed under its title. */
     var chatsOpen by mutableStateOf(false)
-    /** Sends the answers to an open question round as the next message. */
     var sendAnswers: (String) -> Unit = {}
-    /** True from picking another project until its chats are loaded. */
     var openingProject by mutableStateOf(false)
     var toolsOpen by mutableStateOf(false)
-    /** The open project's brief, empty when the builder has written none. */
     var projectBrief by mutableStateOf("")
     var settingsOpen by mutableStateOf(false)
     var modelPageOpen by mutableStateOf(false)
@@ -365,7 +315,6 @@ class UiState {
     var platformMessage by mutableStateOf("")
     var platformNeededNote by mutableStateOf(false)
     var worker by mutableStateOf(WorkerState.READY)
-    /** The one tap that fixes the failure in the status message, or null. */
     var fix by mutableStateOf<Fix?>(null)
 
     var model by mutableStateOf(ModelChoice.DEFAULT, referentialEqualityPolicy())
@@ -386,9 +335,7 @@ class UiState {
     var onToggleAskBeforeLibraries: Runnable = Runnable {}
     var onToggleAskBeforeSkills: Runnable = Runnable {}
     var onShowSkills: Runnable = Runnable {}
-    /** When the last backup was made and which projects it does not hold. */
     var backupLast by mutableStateOf("")
-    /** What the running or last backup or restore did. */
     var backupResult by mutableStateOf("")
     var onShowBackup: Runnable = Runnable {}
     var onSettingsClosed: Runnable = Runnable {}

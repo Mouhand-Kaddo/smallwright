@@ -25,11 +25,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
-/**
- * One Send's run: a model request, then the tools it called, again and again until the model
- * answers with no tool call or the run is stopped. Edits go to a run-owned working copy at the
- * run's base revision; {@code build} and the end of the run commit them as one checked revision.
- */
 final class StepRun {
     static final String PLATFORM_NEEDED =
             "Building needs the Android platform files from Google, and they are not on this phone"
@@ -60,7 +55,6 @@ final class StepRun {
     private static final int MAX_SEARCH_MATCHES = 100;
     private static final int MAX_FAILURE_DETAIL_BYTES = 2048;
 
-    /** A short ownership claim orders Stop and completion without waiting on publication I/O. */
     static final class Control {
         enum StopOutcome {
             REQUESTED,
@@ -85,10 +79,6 @@ final class StepRun {
             return finished;
         }
 
-        /**
-         * Publishes the verified app, then records readiness. Once completion owns the result, Stop
-         * returns at once and leaves publication to settle; a crash leaves BUILDING for recovery.
-         */
         void finish(
                 BooleanSupplier active,
                 int revision,
@@ -114,7 +104,6 @@ final class StepRun {
         }
     }
 
-    /** Persists the installable artifact receipt before the journal can claim readiness. */
     interface Publish {
         void publish(int revision, VerifiedArtifact artifact) throws Exception;
     }
@@ -123,44 +112,32 @@ final class StepRun {
         void advance(RunJournal.State state, int revision, String buildId, Integer reportedTokens);
     }
 
-    /** The model picked at the tap. */
     interface Model {
-        /**
-         * One request with the conversation so far and the run's tools; {@code promptTokens} is a
-         * cautious count of the tokens it holds.
-         */
         ModelClient.StepReply next(JsonArray messages, int promptTokens) throws Exception;
 
-        /** One request that offers no tools, to summarize the earlier steps. */
         ModelClient.StepReply summarize(JsonArray messages, int promptTokens) throws Exception;
 
-        /** The model's context length, as its provider lists it. */
         int contextTokens();
 
-        /** One image request for an app icon or a picture, with the person's key. */
         default ImageClient.Image image(String prompt, ImageClient.Shape shape) throws Exception {
             throw new IOException("Images cannot be made here");
         }
 
-        /** One public web page, read so that Stop ends it. */
         default WebPages.Page webPage(String url) throws Exception {
             throw new IOException("Web pages cannot be read on this phone right now.");
         }
     }
 
-    /** Builds a committed revision on the phone and returns the verified, published app. */
     interface Build {
         VerifiedArtifact build(int revision, String buildId) throws Exception;
     }
 
-    /** The project moved past the run's revision; the run saves nothing more. */
     static final class StaleRevision extends IllegalStateException {
         StaleRevision() {
             super("Stale project revision");
         }
     }
 
-    /** The phone has no Android platform files, so nothing can be built. */
     static final class PlatformFilesMissing extends IOException {
         PlatformFilesMissing() {
             super("Android platform files are not on this phone");
@@ -169,7 +146,6 @@ final class StepRun {
 
     static final String STORAGE_FULL_STEP = "Your phone's storage is full";
 
-    /** The phone ran out of storage; the model cannot fix that, so the run ends. */
     static final class StorageFull extends IOException {
         StorageFull(Throwable cause) {
             super("No space left on this phone", cause);
@@ -187,23 +163,17 @@ final class StepRun {
         }
     }
 
-    /** What the run ended with. */
     static final class Outcome {
-        /** The builder's reply for the chat. */
         final String reply;
 
-        /** The project revision the run ended at. */
         final int revision;
 
-        /** The app built from {@link #revision}, or null when the run ended without one. */
         final VerifiedArtifact artifact;
 
         final boolean platformNeeded;
 
-        /** The run ended on a limit the person set, not because the model was done. */
         final boolean limitReached;
 
-        /** The questions the run ended on, or null when it did not end on ask. */
         final QuestionRound round;
 
         final int requests;
@@ -334,23 +304,19 @@ final class StepRun {
         javaDirectory = "java/" + source.packageName().replace('.', '/') + "/";
     }
 
-    /** Gives the run read_crash_report, install_app and look_at_app for the project's app. */
     StepRun appLink(AppLink link) {
         this.link = java.util.Objects.requireNonNull(link);
         return this;
     }
 
-    /** Model requests made so far, however the run ends. */
     int requests() {
         return requests;
     }
 
-    /** The cost OpenRouter reported for those requests, in US dollars; 0 from a model server. */
     BigDecimal costUsd() {
         return cost;
     }
 
-    /** Token counts reported for those requests: prompt, of which cached, and reply. */
     String tokenCounts() {
         return promptTokens
                 + " prompt tokens ("
@@ -364,7 +330,6 @@ final class StepRun {
         count(reply.totalTokens, reply.promptTokens, reply.cachedTokens, reply.costUsd);
     }
 
-    /** Sends a model request, trying again while that can help and the run is within its limits. */
     private ModelClient.StepReply send(RequestRetry.Request request, BooleanSupplier active)
             throws Exception {
         return retry.send(
@@ -374,10 +339,6 @@ final class StepRun {
                 () -> watch.reached(stepsTaken, cost) == null);
     }
 
-    /**
-     * One try of a model request, timed from its own start; a failed try counts the usage it
-     * reported.
-     */
     private ModelClient.StepReply attempt(RequestRetry.Request request) throws Exception {
         tryStarted = System.nanoTime();
         try {
@@ -399,11 +360,6 @@ final class StepRun {
         completionTokens += total - prompt;
     }
 
-    /**
-     * Runs until the model answers in words. Throws when the run is stopped or fails; the journal
-     * then records CANCELLED or FAILED at the last committed revision and uncommitted edits are
-     * gone.
-     */
     Outcome run(
             String approvedContext,
             int baseRevision,
@@ -424,7 +380,6 @@ final class StepRun {
                 steps);
     }
 
-    /** As above, with the pictures approved with the first message sent after its text. */
     Outcome run(
             String approvedContext,
             AttachedImages images,
@@ -588,10 +543,6 @@ final class StepRun {
         }
     }
 
-    /**
-     * The messages with earlier steps summarized, or unchanged when a failed summary took the run
-     * to one of its limits.
-     */
     private JsonArray compact(JsonArray messages, Model model, BooleanSupplier active)
             throws Exception {
         steps.show(StepKind.THINKING, "Summarizing earlier steps to make room", "");
@@ -766,15 +717,10 @@ final class StepRun {
                 active);
     }
 
-    /** Writes a checked PNG into the working copy; returns the tool result for the model. */
     private interface ImageWrite {
         String write(byte[] png) throws IOException;
     }
 
-    /**
-     * One paid image request within the run's spending limit, counted like a model request. A
-     * request that fails without a reply to count stops further image requests in this run.
-     */
     private String makeImage(
             String what,
             String prompt,

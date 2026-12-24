@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Bounded raw-source ActivityWindowInfo owner-resolution checkpoint.
-
-The opt-in integration uses the pinned stock Metalava parser and source graph
-under toolchains/. It creates no API output and never opens SDK definitions.
-"""
 
 import collections
 import hashlib
@@ -30,8 +25,6 @@ EXPECTED_SOURCE_SHA256 = "7589b07cf9e5229d5803b3dcc410c3fa17db2b10b4e4fc2c06af00
 
 
 class ActivityWindowInfoBaselineTest(unittest.TestCase):
-    """Check the archived measured predecessor, without parser or SDK work."""
-
     def test_pinned_unresolved_inventory_has_nine_activity_window_info_contexts(self):
         inventory_path = BASELINE_GRAPH / "unresolved-signature-types.json"
         self.assertEqual(
@@ -154,7 +147,6 @@ BASELINE_GRAPH_HASHES = {
 
 
 def unresolved_contexts(inventory, owner_name):
-    """Return the measured unresolved contexts for one exact symbolic type."""
     matches = [row for row in inventory if row.get("type") == owner_name]
     if len(matches) != 1:
         raise AssertionError(f"Expected one unresolved row for {owner_name}, found {len(matches)}")
@@ -170,7 +162,6 @@ def json_file(path):
 
 
 def input_path(path):
-    """Resolve archived receipt paths against the pinned input checkout."""
     path = Path(path)
     return path if path.is_absolute() else INPUTS / path
 
@@ -219,14 +210,12 @@ def diagnostic_counts(log_text):
 
 
 def qualify_activity_window_info_type(type_name):
-    """Qualify only the exact symbolic owner token, never a member identifier."""
     if type_name == ACTIVITY_WINDOW_INFO:
         return ACTIVITY_WINDOW_INFO_PUBLIC_NAME
     return type_name
 
 
 def qualify_activity_window_info_context(context):
-    """Map only ActivityWindowInfo tokens in method parameter type lists."""
     owner, marker, suffix = context.partition("/call:")
     if not marker:
         return context
@@ -279,7 +268,6 @@ def named_soong_block(text, name):
 
 
 def link_accounting(result, source_paths, baseline_jar):
-    """Verify parser-reported origins against exact copied sources/classpath."""
     counts = collections.Counter()
     baseline_prefix = str(baseline_jar) + "!/"
     with zipfile.ZipFile(baseline_jar) as archive:
@@ -597,7 +585,6 @@ def run_checkpoint(testcase):
         save()
         return result, inv, run_row
 
-    # Build new isolated roots from the exact original sources in the frozen receipt.
     originals = []
     for item in baseline_receipt["original_sources"]:
         source = input_path(item["path"])

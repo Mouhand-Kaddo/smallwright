@@ -14,7 +14,6 @@ import dev.smallwright.protocol.IBuildService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** A separately signed app tries to bind and invoke the protected build service. */
 public final class HostileCallerInstrumentation extends Instrumentation {
     private static final String WORKER = "dev.smallwright.worker";
     private static final String PERMISSION = "dev.smallwright.permission.BIND_BUILD_WORKER";

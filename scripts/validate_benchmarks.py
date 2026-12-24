@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Validate the repo's bounded benchmark JSONL schema without external packages."""
 
 import json
 import math

@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Shared journal guards for the frozen Reset and Step trials' three/four/five prior runs. */
 final class PhoneAlphaRunHistory {
     private PhoneAlphaRunHistory() {}
 
@@ -32,7 +31,6 @@ final class PhoneAlphaRunHistory {
             }
         }
         if (ids.size() != count) fail();
-        // Finish the read-only query before production validation opens its database.
         Map<Integer, String> result = new TreeMap<>();
         for (String id : ids) {
             RunJournal.Snapshot run = new RunJournal(target, project.id()).load(id);

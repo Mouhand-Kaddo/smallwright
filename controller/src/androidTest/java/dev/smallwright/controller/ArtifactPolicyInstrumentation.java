@@ -12,7 +12,6 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 
-/** Uses real compiled APK manifests and Android's PackageManager archive parser. */
 public final class ArtifactPolicyInstrumentation extends Instrumentation {
     private Bundle arguments;
 

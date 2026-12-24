@@ -27,9 +27,6 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Actual busy Binder admission and native UI recovery; injected pending-run preparation, no model.
- */
 final class BusyRecoveryProbe {
     private static String stage = "PREPARE", state = "";
 

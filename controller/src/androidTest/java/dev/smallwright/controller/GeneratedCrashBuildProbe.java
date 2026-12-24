@@ -14,7 +14,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Disposable emulator candidate with a deliberate Java crash on counter tap. */
 final class GeneratedCrashBuildProbe {
     private GeneratedCrashBuildProbe() {}
 
@@ -57,7 +56,6 @@ final class GeneratedCrashBuildProbe {
                 throw new AssertionError("No safe test version is available");
             version = (int) installed + 1;
         } catch (PackageManager.NameNotFoundException missing) {
-            // Fresh emulator: version 1 is available.
         }
 
         CountDownLatch connected = new CountDownLatch(1);

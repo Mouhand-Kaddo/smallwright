@@ -29,47 +29,30 @@ import java.util.concurrent.Executor;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-/**
- * Owns a project's work: the run one Send starts, manual and recovered builds, and Stop. Work goes
- * on with no screen attached; the screen that attaches observes builder steps, status and outcomes
- * through a {@link Listener}, and the run notification follows the run through {@link RunNotices}.
- * State changes and listener calls happen on the main thread.
- */
 final class RunCoordinator {
     static final String READY = "Your app is ready.";
 
-    /** What the attached screen shows. Called on the main thread. */
     interface Listener {
-        /** A run started with this first builder step; its typed message, if any, was sent. */
         default void started(LiveRun live) {}
 
-        /** The current run's builder steps, or null when none are live. */
         default void steps(LiveRun live) {}
 
-        /** The run's messages are saved: swap its live steps for the saved chat at once. */
         default void chatSaved(String chatId) {}
 
         default void status(String message) {}
 
-        /** The app Install offers now; null offers none. */
         default void offer(VerifiedArtifact artifact) {}
 
-        /** The message's attached crash report went with it. */
         default void reportUsed() {}
 
-        /** The saved source and revision the editor follows; null keeps what it shows. */
         default void saved(String source, Integer revision) {}
 
-        /** A build failed: what the status now says and the tap that fixes it. */
         default void failed(String message, Fix fix) {}
 
-        /** The note about the saved build waiting at startup; null clears it. */
         default void recoveryNote(String message) {}
 
-        /** The run saved its changes, but building needs the Android platform files first. */
         default void platformNeeded() {}
 
-        /** Busy or Stop state changed. */
         default void changed() {}
     }
 
@@ -89,7 +72,6 @@ final class RunCoordinator {
     private ProjectIdentity running;
     private LiveRun liveSteps;
 
-    /** SHA-256 of the context the last send approved at its tap; probes compare it. */
     private volatile String approvedContextSha256;
 
     private volatile ModelClient.Cancellation activeModelCall;
@@ -117,7 +99,6 @@ final class RunCoordinator {
         this.notices = notices;
     }
 
-    /** Shows this screen the work from now on, starting with the run's steps so far. */
     void attach(Listener screen, Supplier<IBuildService> screenWorker) {
         listener = screen;
         worker = screenWorker;
@@ -128,17 +109,14 @@ final class RunCoordinator {
         if (listener == screen) listener = DETACHED;
     }
 
-    /** The chat on screen now; nulls when the screen is not visible. */
     void viewing(String projectId, String chatId) {
         notices.viewing(projectId, chatId);
     }
 
-    /** The project whose work is going on, or null when none is. */
     ProjectIdentity runningProject() {
         return isBusy() ? running : null;
     }
 
-    /** Stop from a run notification: it stops the run that notification shows, if still working. */
     void stopFromNotice(String runId) {
         if (notices.stops(runId) && stop() != null) listener.changed();
     }
@@ -153,7 +131,6 @@ final class RunCoordinator {
         }
     }
 
-    /** Takes over an opened project's saved build. */
     void restore(RunJournal.Snapshot pending) {
         pendingRecovery = pending;
     }
@@ -175,7 +152,6 @@ final class RunCoordinator {
         return token != null && !token.requested;
     }
 
-    /** Stops the current work as Stop does; null when there is nothing to stop. */
     StopToken.Result stop() {
         StopToken token = activeStop;
         StopToken.Result result = stopActive();
@@ -189,20 +165,17 @@ final class RunCoordinator {
         return result;
     }
 
-    /** Stops the current work and keeps a saved build waiting; null when nothing was stopped. */
     StopToken.Result stopActive() {
         StopToken token = activeStop;
         if (token == null || token.requested) return null;
         return token.stop();
     }
 
-    /** The person's answer to the question the run is waiting on, if any. */
     void answerQuestion(boolean add) {
         RunQuestion asked = asking;
         if (asked != null) asked.answer(add);
     }
 
-    /** Lets Stop end a model request its owner runs itself. */
     StopToken hold(ModelClient.Cancellation cancellation) {
         StopToken token = new StopToken(cancellation);
         activeModelCall = cancellation;
@@ -228,17 +201,14 @@ final class RunCoordinator {
                 throw new IllegalStateException("No generated version available");
             installed = (int) installedVersion;
         } catch (PackageManager.NameNotFoundException missing) {
-            // No installed generated app is visible to this controller.
         }
         return RunRecovery.nextVersionCode(stored, journal, installed);
     }
 
-    /** The version saved for the project's next build; 1 before its first. */
     int savedNextVersion(ProjectIdentity project) {
         return versions.getInt(versionKey(project), 1);
     }
 
-    /** Makes the project's next build use at least this version. */
     void raiseNextVersion(ProjectIdentity project, int next) {
         saveNextVersion(project, next - 1);
     }
@@ -261,7 +231,6 @@ final class RunCoordinator {
         return new RunJournal(context.getApplicationContext(), project.id());
     }
 
-    /** Saves the edited source as a new revision and builds it. */
     void build(
             ProjectIdentity project,
             ProjectSourceStore projectSource,
@@ -352,7 +321,6 @@ final class RunCoordinator {
         }
     }
 
-    /** Rebuilds the revision a run committed before the process ended. */
     void resumePendingBuild(
             ProjectIdentity project,
             ProjectSourceStore projectSource,
@@ -490,11 +458,6 @@ final class RunCoordinator {
         }
     }
 
-    /**
-     * The one send: a run that works in steps until the model answers. The tap approves the whole
-     * run with this message, this model, this thinking level and the context prepared now. Throws
-     * when the context cannot be prepared; nothing was sent then.
-     */
     void send(
             ProjectIdentity project,
             ProjectSourceStore projectSource,
@@ -854,7 +817,6 @@ final class RunCoordinator {
             try {
                 ended = projectSource.revision();
             } catch (IOException ignored) {
-                /* The run's own revision stays the honest fallback. */
             }
             String message =
                     GenerationFailure.runEnded(
@@ -909,7 +871,6 @@ final class RunCoordinator {
                 latestSource = projectSource.readSource();
                 latestRevision = projectSource.revision();
             } catch (Exception ignored) {
-                /* Preserve the editor if the store is temporarily unavailable. */
             }
             String displayedSource = latestSource;
             Integer displayedRevision = latestRevision;
@@ -924,16 +885,11 @@ final class RunCoordinator {
         }
     }
 
-    /**
-     * The worker connection to build with: the one approved at the send, or the new one Android made
-     * after the worker restarted. Both reach the same installed worker, checked when it was bound.
-     */
     private IBuildService currentWorker(IBuildService approved) {
         if (approved.asBinder().isBinderAlive()) return approved;
         return worker.get();
     }
 
-    /** Keeps the steps shown so far, so the chat can tell them if the process ends now. */
     private static void remember(StopToken run, LiveRun live) {
         try {
             run.journal.showed(run.runId, InterruptedRuns.steps(live.getSteps()));
@@ -942,7 +898,6 @@ final class RunCoordinator {
         }
     }
 
-    /** The run's chat holds its messages now. */
     private static void forget(StopToken run) {
         try {
             run.journal.saved(run.runId);
@@ -951,7 +906,6 @@ final class RunCoordinator {
         }
     }
 
-    /** Lets Undo find this run's change; without it the change just cannot be undone. */
     private void rememberChange(
             ProjectSourceStore projectSource,
             int startRevision,
@@ -973,11 +927,6 @@ final class RunCoordinator {
         }
     }
 
-    /**
-     * Saves a run's messages, then swaps the live view for the saved chat in one screen update.
-     * Null steps, a null closing role or a null status leave that message out. Returns false when
-     * the chat could not be saved, so the run's progress stays for the next time the project opens.
-     */
     private boolean finishRun(
             ProjectIdentity project,
             ProjectSourceStore projectSource,

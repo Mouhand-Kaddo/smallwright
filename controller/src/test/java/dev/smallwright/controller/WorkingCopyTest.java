@@ -16,7 +16,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** A run's edits stay within what a build of the project, with the builder's own file, can hold. */
 public final class WorkingCopyTest {
     private static final int MEGABYTE = 1024 * 1024;
 
@@ -47,7 +46,6 @@ public final class WorkingCopyTest {
         return "assets/data/" + index + ".bin";
     }
 
-    /** Fills the project with whole-megabyte assets and one asset of the rest, to this total. */
     private Map<String, byte[]> filledTo(WorkingCopy files, long total) {
         Map<String, byte[]> assets = new TreeMap<>();
         long left = total - projectBytes(files);

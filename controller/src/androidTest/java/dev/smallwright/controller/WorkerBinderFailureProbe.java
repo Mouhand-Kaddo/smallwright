@@ -21,9 +21,7 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Forces a bounded input failure through the real authorized Binder service. */
 final class WorkerBinderFailureProbe {
-    /** Negotiated diagnostic output retains the original admission and timeout boundary. */
     static String runDiagnostics(Context controller, boolean lifecycle) throws Exception {
         File root =
                 Files.createTempDirectory(
@@ -109,7 +107,6 @@ final class WorkerBinderFailureProbe {
                         worker.buildWithDiagnostics(input, output, report);
                         admitted.append(kind).append(' ');
                     } catch (IllegalArgumentException expected) {
-                        /* Exact descriptor policy rejection. */
                     }
                 } finally {
                     if (pipe != null) {
@@ -247,7 +244,6 @@ final class WorkerBinderFailureProbe {
         }
     }
 
-    /** A silent writer retains its pipe; the worker must finish without producer EOF. */
     static String runHeldOpen(Context controller) throws Exception {
         File root =
                 Files.createTempDirectory(
@@ -307,7 +303,6 @@ final class WorkerBinderFailureProbe {
                 closeQuietly(snapshot[1]);
                 closeQuietly(artifact[0]);
                 closeQuietly(artifact[1]);
-                // The old implementation can now finish: never leave a blocked request behind.
                 try {
                     build.get(10, TimeUnit.SECONDS);
                 } finally {
@@ -622,8 +617,7 @@ final class WorkerBinderFailureProbe {
             try {
                 int written = Os.write(writer, chunk, 0, chunk.length);
                 sent += written;
-                if (wasFull)
-                    return; // The worker drained a full pipe while its Binder call was active.
+                if (wasFull) return;
             } catch (ErrnoException failure) {
                 if (failure.errno != OsConstants.EAGAIN) throw failure;
                 wasFull = true;

@@ -22,13 +22,6 @@ import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * The project libraries of one build, with each Android library (AAR) unpacked into scratch. An AAR
- * is untrusted: only its manifest, {@code classes.jar}, {@code libs/*.jar}, {@code
- * res/<type>/<file>}, {@code R.txt} and {@code jni/<abi>/lib<name>.so} for the phone's ABIs are
- * unpacked, every entry name is checked, and unpacked bytes are counted as they are read, whatever
- * the archive claims. A {@code .so} anywhere else is refused. Plain JARs pass through unchanged.
- */
 final class AndroidLibraries {
     static final int MAX_ENTRIES = 50_000;
     static final long MAX_UNPACKED_BYTES = 256L * 1024 * 1024;
@@ -62,14 +55,11 @@ final class AndroidLibraries {
     private static final Pattern LIBRARY_SYMBOL =
             Pattern.compile("(int|int\\[\\]) (\\S+) (\\S+) .*");
 
-    /** One unpacked Android library. */
     static final class Android {
         final String packageName;
 
-        /** Its {@code res} directory, or null when it has no resources. */
         final File resources;
 
-        /** Its {@code R.txt}: the resource symbols its classes use, or null when it has none. */
         final File symbols;
 
         Android(String packageName, File resources, File symbols) {
@@ -79,12 +69,10 @@ final class AndroidLibraries {
         }
     }
 
-    /** Class path and dex inputs, in order: plain JARs and each AAR's own JARs. */
     final List<File> jars = new ArrayList<>();
 
     final List<Android> android = new ArrayList<>();
 
-    /** The native libraries to package, unpacked, by their APK path {@code lib/<abi>/<name>}. */
     final Map<String, File> nativeLibraries = new TreeMap<>();
 
     private final List<String> abis;
@@ -95,7 +83,6 @@ final class AndroidLibraries {
         this.abis = abis;
     }
 
-    /** Unpacks the libraries, keeping native code only for {@code abis}, the phone's ABIs. */
     static AndroidLibraries unpack(
             List<File> libraries, File directory, String appPackage, List<String> abis)
             throws IOException {
@@ -219,11 +206,6 @@ final class AndroidLibraries {
             throw new IOException(what + " holds a file with an unsafe name: " + bounded(name));
     }
 
-    /**
-     * Writes an R class for each Android library package, holding only the symbols the library's
-     * {@code R.txt} names, with the values AAPT2 gave them when linking the app ({@code
-     * appSymbols}). Returns the sources by package.
-     */
     Map<String, File> writeRClasses(File appSymbols, File directory) throws IOException {
         Map<String, String[]> app = new HashMap<>();
         for (String line : lines(appSymbols)) {

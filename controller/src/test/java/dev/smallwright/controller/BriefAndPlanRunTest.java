@@ -17,7 +17,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** write_brief and update_plan in a run: a scripted model against a real project store. */
 public final class BriefAndPlanRunTest {
     private static final String BRIEF =
             "For: me, to count glasses of water.\n- One screen with a big plus button";

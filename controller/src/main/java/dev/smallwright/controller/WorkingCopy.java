@@ -10,7 +10,6 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
-/** A run's own copy of the project files at its base revision. Edits stay here until committed. */
 final class WorkingCopy {
     private final ProjectSourceStore source;
     private final TreeMap<String, byte[]> files;
@@ -21,7 +20,6 @@ final class WorkingCopy {
     private int revision;
     private boolean manifestStored;
 
-    /** Refused with a stale revision when the project is no longer at {@code revision}. */
     WorkingCopy(ProjectSourceStore source, int revision) throws IOException {
         this.source = source;
         this.revision = revision;
@@ -58,11 +56,6 @@ final class WorkingCopy {
         write(Map.of(path, content));
     }
 
-    /**
-     * Writes every file, or none when the change would take the project past its size or file
-     * limits, which leave room for the builder's own code in every build. A change that does not
-     * grow a project already past them is allowed, so it can be made smaller.
-     */
     void write(Map<String, byte[]> changes) throws IOException {
         long before = 0;
         for (byte[] content : files.values()) before += content.length;
@@ -111,10 +104,6 @@ final class WorkingCopy {
         return !written.isEmpty() || !deleted.isEmpty();
     }
 
-    /**
-     * Saves every edit as one new revision on top of this copy's revision, and returns it. A stale
-     * revision is refused and nothing is saved.
-     */
     int commit() throws IOException {
         if (!changed()) return revision;
         if (!manifestStored && files.containsKey(AppManifestPolicy.PATH))

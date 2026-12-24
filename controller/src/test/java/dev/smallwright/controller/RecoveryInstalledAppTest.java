@@ -98,7 +98,6 @@ public final class RecoveryInstalledAppTest {
                 () -> RecoveryInstalledApp.nextVersionCode(1, current, null, current, -1));
     }
 
-    /** The next version for a backup made at version 7 with the current signer. */
     private static int next(byte[] lineage, byte[] installed, long version) throws Exception {
         return RecoveryInstalledApp.nextVersionCode(
                 7, certificate(currentSigner), lineage, installed, version);

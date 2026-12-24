@@ -2,6 +2,7 @@ package dev.smallwright.controller;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+
 import dev.smallwright.agent.ImageClient;
 import dev.smallwright.agent.ModelClient;
 import dev.smallwright.agent.QuestionRound;
@@ -13,6 +14,7 @@ import dev.smallwright.libraries.LibraryList;
 import dev.smallwright.project.ProjectStore;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import dev.smallwright.security.ContextFilter;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.CharacterCodingException;
@@ -526,7 +528,7 @@ final class StepRun {
                     JsonObject result =
                             message(
                                     "tool",
-                                    RunTools.ASK.equals(call.name)
+                                    RunTools.ASK.equals(call.name) && call.problem == null
                                             ? ask(call, reply)
                                             : execute(call, active));
                     result.addProperty("tool_call_id", call.id);
@@ -629,6 +631,8 @@ final class StepRun {
     }
 
     private String execute(RunTools.Call call, BooleanSupplier active) throws Exception {
+        if (call.problem != null)
+            return refused("The builder used a tool the wrong way", call.problem);
         switch (call.name) {
             case RunTools.LIST_FILES:
                 return listFiles();

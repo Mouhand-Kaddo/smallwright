@@ -129,15 +129,8 @@ default, kept on the phone. It is shown beside the model choice only for models
 that OpenRouter lists with reasoning, taken at the tap with the model, and sent
 as OpenRouter's reasoning effort (off sends `none`).
 
-**Interview**:
-The builder's rounds of three or four plain numbered questions, each with a
-suggested answer, before it builds a new app or makes a big change. It ends
-with a short plan the person agrees to. Small changes, fixes and "just build
-it" skip it.
-_Avoid_: grilling, questionnaire
-
 **Project brief**:
-The decisions an interview settled, in short plain words, which the builder
+The decisions the person settled about the app, in short plain words, which the builder
 writes and reads at the start of every run in the project. It is kept beside
 the project's chats, outside its revisions, so it is never built into the app
 and undo leaves it as it is.

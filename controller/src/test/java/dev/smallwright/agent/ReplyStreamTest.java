@@ -5,13 +5,15 @@ import static org.junit.Assert.*;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
+import org.junit.Test;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-import org.junit.Test;
 
 /** A streamed reply put back together from its fragments, and how a failed stream is classed. */
 public final class ReplyStreamTest {
@@ -120,8 +122,8 @@ public final class ReplyStreamTest {
                                 null)
                         + chunk(
                                 "{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":"
-                                        + "\"both.\",\"index\":0},{\"type\":\"reasoning.encrypted\","
-                                        + "\"data\":\"c2VjcmV0\",\"index\":1}]}",
+                                    + "\"both.\",\"index\":0},{\"type\":\"reasoning.encrypted\","
+                                    + "\"data\":\"c2VjcmV0\",\"index\":1}]}",
                                 null)
                         + chunk("{\"content\":\"Hel\"}", null)
                         + chunk("{\"content\":\"lo there\"}", null)
@@ -309,14 +311,14 @@ public final class ReplyStreamTest {
         ModelClient.RequestFailed failed = failure(garbled);
         assertEquals("Invalid model response (tool arguments json)", failed.getMessage());
         assertEquals(ModelClient.RequestFailed.Retry.REPLY, failed.retry);
-        String unknownTool =
+        String wrongType =
                 chunk(
-                                "{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"type\":\"function\","
-                                        + "\"function\":{\"name\":\"run_shell\",\"arguments\":"
+                                "{\"tool_calls\":[{\"index\":0,\"id\":\"a\",\"type\":\"code\","
+                                        + "\"function\":{\"name\":\"list_files\",\"arguments\":"
                                         + "\"{}\"}}]}",
                                 null)
                         + ending("tool_calls");
-        assertEquals(ModelClient.RequestFailed.Retry.NO, failure(unknownTool).retry);
+        assertEquals(ModelClient.RequestFailed.Retry.NO, failure(wrongType).retry);
         assertEquals(
                 ModelClient.RequestFailed.Retry.NO,
                 failure("data: {not json\n\n" + ending("stop")).retry);

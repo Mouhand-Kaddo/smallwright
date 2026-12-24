@@ -617,8 +617,7 @@ final class WorkerBinderFailureProbe {
             try {
                 int written = Os.write(writer, chunk, 0, chunk.length);
                 sent += written;
-                if (wasFull)
-                    return;
+                if (wasFull) return;
             } catch (ErrnoException failure) {
                 if (failure.errno != OsConstants.EAGAIN) throw failure;
                 wasFull = true;

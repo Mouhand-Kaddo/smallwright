@@ -164,7 +164,7 @@ emulators: `./scripts/run-portable-signer-store-test.sh 31` (or `36`) checks
 Android Keystore wrapping, tamper/missing-key failure and a valid public
 lineage with test-only identities.
 
-Backups ([ADR 0012](adr/0012-one-encrypted-backup-of-every-project.md)) have
+Backups have
 host tests in `BackupArchiveTest` and `BackupRestoreTest`. After assembling the
 controller debug and androidTest APKs, `./scripts/run-backup-test.sh SERIAL`
 backs up a disposable project with its real Keystore-wrapped signer, deletes
@@ -262,6 +262,20 @@ The phases are, in order:
 - `repairPreview` and `repairSend`, while the journal is REPAIR_NEEDED;
 - `accept`, only after the functional checklist is written up, with `-e checklistRecord docs/validation/<record>.md`;
 - `restoreSelection` and `verifySelection`, or `endRepair` to end a pending repair through its real dialog.
+
+`scripts/suite/suite.py` drives these phases from the computer. It needs
+`PHONE_SERIAL`, and `APPROVED_MODEL` for a paid model:
+
+```bash
+python3 scripts/suite/suite.py run <runId> <promptId> [--continue RUN [--restore]] [--fixture checklist|records] [--resume]
+python3 scripts/suite/suite.py feedback <runId> <promptId> <logRunId> <observation file>
+python3 scripts/suite/suite.py answers <runId> <promptId>
+python3 scripts/suite/suite.py recover <runId> <promptId> <productionRun> <approved context sha256>
+python3 scripts/suite/suite.py accept <runId> <promptId> <checklist record path>
+python3 scripts/suite/suite.py row <runId> <promptId> <install_result> <functional_result> <notes>
+python3 scripts/suite/suite.py ui <texts|click|steps|longClick|setText> [target] [value]
+python3 scripts/suite/suite.py ui steps "longClick:Tea|click:Rename|setText:Tea=Green tea|click:Save"
+```
 
 The probe checks only the record path's format. The operator must write the
 record first and make it name the run's APK hash. The controller allows at most

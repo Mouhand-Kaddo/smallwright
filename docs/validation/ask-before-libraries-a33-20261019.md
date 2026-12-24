@@ -3,8 +3,8 @@
 Ticket #50. A Settings switch, "Ask before adding libraries" (off by default),
 turns `add_library` into a question in the chat. The run pauses at the call,
 like a permission prompt, and nothing is downloaded until the person says yes.
-Decisions: [ADR 0003](../adr/0003-a-run-works-in-steps-until-the-model-is-done-with-no-default-limits.md),
-[ADR 0004](../adr/0004-generated-apps-are-ordinary-android-apps.md).
+Decisions: ADR 0003,
+ADR 0004.
 
 ## Design
 

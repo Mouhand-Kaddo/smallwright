@@ -210,8 +210,7 @@ final class LocalBuildCoordinator {
         boolean detailed;
         try {
             String capability = worker.handshake(2);
-            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3"
-                    .equals(capability)) {
+            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3".equals(capability)) {
                 throw new IOException("Unexpected worker diagnostics capability");
             }
             detailed = true;

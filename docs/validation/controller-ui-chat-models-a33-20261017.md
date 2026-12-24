@@ -5,7 +5,7 @@ for new users, a chat that shows the builder working, an OpenRouter model
 picker in place of the cost notes, and no "verified signed APK" text. They
 also asked that Build it, Send my feedback and Fix the build error send at
 once, with no review dialog, and changed the rule in AGENTS.md to match. The
-design is in [ADR 0001](../adr/0001-terminal-controller-ui-in-compose.md),
+design is in ADR 0001,
 section "Update, 2026-10-17".
 
 ## Device and build

@@ -799,8 +799,7 @@ final class SigningRotationApkProbe {
             sign(unsigned2, signed2, newApkSigner, lineage);
             verify(controller, signed2, 2, true);
 
-            byte[] savedLineage =
-                    lineage.getBytes();
+            byte[] savedLineage = lineage.getBytes();
             byte[] sealedKey = null;
             byte[] portableCertificate = null;
             if (portable) {

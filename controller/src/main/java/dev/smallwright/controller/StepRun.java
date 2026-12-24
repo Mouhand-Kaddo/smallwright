@@ -315,12 +315,11 @@ final class StepRun {
         return this;
     }
 
-    private boolean addNotes(JsonArray messages, List<String> said) {
+    private void addNotes(JsonArray messages, List<String> said) {
         for (String text : said) {
             steps.said(text);
             messages.add(compaction.added(text));
         }
-        return !said.isEmpty();
     }
 
     int requests() {
@@ -1046,8 +1045,7 @@ final class StepRun {
         if (report == null)
             return "The build failed: the Java code did not compile, and the compiler gave no"
                     + " details.";
-        StringBuilder errors =
-                new StringBuilder("The build failed. Java compiler errors:\n");
+        StringBuilder errors = new StringBuilder("The build failed. Java compiler errors:\n");
         for (CompilerDiagnostics.Problem problem : report.problems) {
             String path = problem.file < report.paths.size() ? report.paths.get(problem.file) : "?";
             errors.append(path).append(':').append(problem.line).append(": ");

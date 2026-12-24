@@ -186,8 +186,7 @@ final class ProductionSnapshotProbe {
             int stringIndex = dex.getInt(types + typeIndex * 4);
             int stringOffset = dex.getInt(strings + stringIndex * 4);
             int cursor = stringOffset;
-            while ((bytes[cursor++] & 0x80) != 0) {
-            }
+            while ((bytes[cursor++] & 0x80) != 0) {}
             int end = cursor;
             while (bytes[end] != 0) end++;
             String name = new String(bytes, cursor, end - cursor, StandardCharsets.UTF_8);

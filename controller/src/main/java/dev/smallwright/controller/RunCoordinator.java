@@ -82,7 +82,9 @@ final class RunCoordinator {
     private volatile StopToken activeStop;
     private volatile RunQuestion asking;
     private volatile PersonNotes notes;
+    private String notesChat;
     private List<String> waitingNotes = List.of();
+    private List<String> unsentNotes = List.of();
     private boolean generationInProgress;
     private boolean buildInProgress;
     private boolean recoveryQueued;
@@ -160,13 +162,20 @@ final class RunCoordinator {
                 && canStop()
                 && open != null
                 && open.isOpen()
-                && liveSteps != null
-                && liveSteps.getChatId().equals(chatId);
+                && chatId != null
+                && chatId.equals(notesChat);
     }
 
     boolean addNote(String chatId, String text) {
         PersonNotes open = notes;
         return takesNotes(chatId) && open.add(text);
+    }
+
+    void handBackUnsent() {
+        if (listener == DETACHED || unsentNotes.isEmpty()) return;
+        List<String> unsent = unsentNotes;
+        unsentNotes = List.of();
+        listener.unsent(unsent);
     }
 
     private void showWaiting(List<String> waiting) {
@@ -459,8 +468,7 @@ final class RunCoordinator {
                                                 || stopToken.requested
                                                 || stopToken.completion.isFinished())
                                             listener.status(note);
-                                        else
-                                            listener.failed(note, FailureHelp.build(failure).fix);
+                                        else listener.failed(note, FailureHelp.build(failure).fix);
                                     });
                         } finally {
                             main.execute(
@@ -511,8 +519,8 @@ final class RunCoordinator {
                             + " Nothing was sent.");
         if (!isBusy() && !InterruptedRuns.writeUnsaved(journal(project), chatStore, project.id()))
             throw new RunSkills.Refused(GenerationFailure.CHAT_UNSAVED);
-        ContextPreviewGate.Preview preview = gate.previewChat(
-                        chatId, request, revision, images, model.contextTokens);
+        ContextPreviewGate.Preview preview =
+                gate.previewChat(chatId, request, revision, images, model.contextTokens);
         IBuildService approvedWorker = worker.get();
         if (isBusy() || approvedWorker == null) return;
         RunJournal runJournal = null;
@@ -585,6 +593,7 @@ final class RunCoordinator {
             PersonNotes runNotes =
                     new PersonNotes(waiting -> main.execute(() -> showWaiting(waiting)));
             notes = runNotes;
+            notesChat = chatId;
             generationInProgress = true;
             running = project;
             listener.offer(null);
@@ -685,22 +694,24 @@ final class RunCoordinator {
         asking = question;
         StepRun stepRun =
                 new StepRun(
-                        projectSource,
-                        stopToken.completion,
-                        new LibraryTools(
-                                LibraryTools.repositories(context),
-                                RunSettings.asksBeforeLibraries(context)
-                                        ? question
-                                        : library -> true,
-                                platformFiles::verifiedJar),
-                        RunSettings.load(context),
-                        preview.skills(),
-                        new SkillAdding(
-                                new GitHubSkills(GitHubSkills.PUBLIC),
-                                RunSettings.asksBeforeSkills(context) ? question::asks : null,
-                                project.title()),
-                        new AppIcons(LauncherIcon::square, LauncherIcon::picture),
-                        RequestRetry.standard(model.provider))
+                                projectSource,
+                                stopToken.completion,
+                                new LibraryTools(
+                                        LibraryTools.repositories(context),
+                                        RunSettings.asksBeforeLibraries(context)
+                                                ? question
+                                                : library -> true,
+                                        platformFiles::verifiedJar),
+                                RunSettings.load(context),
+                                preview.skills(),
+                                new SkillAdding(
+                                        new GitHubSkills(GitHubSkills.PUBLIC),
+                                        RunSettings.asksBeforeSkills(context)
+                                                ? question::asks
+                                                : null,
+                                        project.title()),
+                                new AppIcons(LauncherIcon::square, LauncherIcon::picture),
+                                RequestRetry.standard(model.provider))
                         .notes(runNotes);
         if (AppLinkSources.applies(project.packageName()))
             stepRun.appLink(
@@ -915,7 +926,8 @@ final class RunCoordinator {
                         generationInProgress = false;
                         if (notes == runNotes) notes = null;
                         showLive(null);
-                        if (!unsent.isEmpty()) listener.unsent(unsent);
+                        unsentNotes = unsent;
+                        handBackUnsent();
                         if (activeStop == stopToken) activeStop = null;
                         listener.saved(displayedSource, displayedRevision);
                         listener.changed();

@@ -1,6 +1,6 @@
 # OpenRouter sign-in on the A33 (2026-11-03)
 
-Design: [ADR 0010](../adr/0010-openrouter-sign-in-by-pasted-code.md).
+Design: ADR 0010.
 
 ## Build
 

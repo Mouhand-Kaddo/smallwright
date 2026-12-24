@@ -129,8 +129,7 @@ final class BusyRecoveryProbe {
             if (!connected.await(10, TimeUnit.SECONDS) || remote.get() == null)
                 throw new AssertionError("Worker unavailable");
             IBuildService real = remote.get();
-            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3"
-                    .equals(real.handshake(2)))
+            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3".equals(real.handshake(2)))
                 throw new AssertionError("Worker negotiation differs");
             input = ParcelFileDescriptor.createPipe();
             Os.fcntlInt(

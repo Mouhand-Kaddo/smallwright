@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Uses the persistent task-local emulator. It never starts, stops, uninstalls, or clears apps.
 source "$(dirname -- "$0")/env.sh"
 adb="$ANDROID_HOME/platform-tools/adb"
 "$adb" -e get-state | grep -qx device

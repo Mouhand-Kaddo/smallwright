@@ -1,4 +1,3 @@
-# One case per line: accept|refuse, a tab, the path. $JAVA stands for the project's Java package directory.
 accept	$JAVAHelper.java
 accept	$JAVAui/ListScreen.java
 accept	$JAVAdata/model/Note.java

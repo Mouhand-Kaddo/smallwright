@@ -180,8 +180,7 @@ final class ContextPreviewGate {
             if (speaker == null) continue;
             String said =
                     asked ? QuestionRound.fromSaved(message.text).historyText() : message.text;
-            String line =
-                    speaker + ": " + ModelClient.shortened(said, historyBytes / 4) + "\n";
+            String line = speaker + ": " + ModelClient.shortened(said, historyBytes / 4) + "\n";
             if (used + utf8Length(line) > historyBytes) break;
             used += utf8Length(line);
             prior.add(line);

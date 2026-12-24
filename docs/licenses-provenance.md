@@ -37,8 +37,7 @@ The worker contains ECJ 4.12 (EPL-2.0), R8/D8 8.13.23 (BSD-3-Clause plus the
 libraries R8 bundles) and the source-built ARM64 AAPT2 (Apache-2.0 plus its
 linked components). The controller contains AndroidX, Compose, Kotlin,
 kotlinx, Gson, apksig and Bouncy Castle. Neither APK contains Google's
-`android.jar`: the controller downloads Google's platform files during setup
-(docs/adr/0002-android-platform-files-downloaded-from-google.md) and hands them
+`android.jar`: the controller downloads Google's platform files during setup and hands them
 unchanged to the worker. Release builds are `arm64-v8a` only.
 
 ## ECJ source

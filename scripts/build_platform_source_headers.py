@@ -29,7 +29,7 @@ LIBCORE_WARNING_PATTERN = "+*:-android.*:+android.icu.*:-dalvik.*"
 
 
 class BuildError(Exception):
-    """Input validation or pipeline failure."""
+    pass
 
 
 @dataclass(frozen=True)

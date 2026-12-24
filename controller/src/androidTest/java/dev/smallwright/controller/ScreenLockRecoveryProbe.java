@@ -90,9 +90,7 @@ final class ScreenLockRecoveryProbe {
             PhoneAlphaCounterProbe.onMain(
                     inst,
                     () -> {
-                        TextBox editor =
-                                (TextBox)
-                                        field(ui, "source");
+                        TextBox editor = (TextBox) field(ui, "source");
                     });
             if ("prepare".equals(phase)) {
                 stage = "EXACT_SOURCE";
@@ -249,8 +247,7 @@ final class ScreenLockRecoveryProbe {
                         inst,
                         () -> {
                             Control stop = (Control) field(ui, "stop");
-                            if (stop.isEnabled())
-                                Ui.click(stop);
+                            if (stop.isEnabled()) Ui.click(stop);
                         });
             if (relay != null) relay.release.countDown();
             PhoneAlphaCounterProbe.onMain(inst, ui::finish);

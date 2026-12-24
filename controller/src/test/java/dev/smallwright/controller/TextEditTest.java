@@ -28,7 +28,8 @@ public final class TextEditTest {
     public void forgivesTrailingSpacesLineEndingsAndTypographicMarks() throws Exception {
         assertEquals("a\nB\nc\n", edited("a\nb  \nc\n", "a\nb\n", "a\nB\n"));
         assertEquals("a\r\nB\r\nc\r\n", edited("a\r\nb\r\nc\r\n", "a\nb\n", "a\nB\n"));
-        assertEquals("x\n", edited("say \u201chi\u201d \u2013 it\u2019s\n", "say \"hi\" - it's", "x"));
+        assertEquals(
+                "x\n", edited("say \u201chi\u201d \u2013 it\u2019s\n", "say \"hi\" - it's", "x"));
         assertEquals("x", edited("a\u00a0b", "a b", "x"));
     }
 

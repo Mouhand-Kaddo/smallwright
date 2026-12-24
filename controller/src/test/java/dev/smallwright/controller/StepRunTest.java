@@ -1,8 +1,8 @@
 package dev.smallwright.controller;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.*;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.smallwright.controller.ui.LiveRun;
@@ -906,8 +906,8 @@ public final class StepRunTest {
                                         DETAIL,
                                         "content",
                                         "package dev.smallwright.generated.counter;\n"
-                                            + "class DetailActivity extends android.app.Activity"
-                                            + " {}\n"))
+                                                + "class DetailActivity extends android.app.Activity"
+                                                + " {}\n"))
                         .calls("build", "{}")
                         .answer("Added a second screen.");
         StepRun.Outcome outcome = run(script, builds(OK));
@@ -1023,7 +1023,8 @@ public final class StepRunTest {
                                         "keep the counter old",
                                         "new_text",
                                         "keep the counter new"));
-        for (int read = 0; read < READS; read++) script.calls("write_file", args("path", NOTES, "content", notes("new")));
+        for (int read = 0; read < READS; read++)
+            script.calls("write_file", args("path", NOTES, "content", notes("new")));
         script.calls(
                         "edit_file",
                         args(

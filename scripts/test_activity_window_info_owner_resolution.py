@@ -25,7 +25,6 @@ EXPECTED_SOURCE_SHA256 = "7589b07cf9e5229d5803b3dcc410c3fa17db2b10b4e4fc2c06af00
 
 
 class ActivityWindowInfoBaselineTest(unittest.TestCase):
-
     def test_pinned_unresolved_inventory_has_nine_activity_window_info_contexts(self):
         inventory_path = BASELINE_GRAPH / "unresolved-signature-types.json"
         self.assertEqual(

@@ -1,4 +1,5 @@
 package dev.smallwright.agent;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -353,8 +354,8 @@ public final class RunTools {
                 tool(
                         EDIT_FILE,
                         "Replace one exact piece of a file's text. old_text must occur exactly once"
-                            + " in the file; include enough surrounding lines to make it unique, or"
-                            + " set replace_all to change every place it occurs.",
+                                + " in the file; include enough surrounding lines to make it unique, or"
+                                + " set replace_all to change every place it occurs.",
                         "path",
                         "string",
                         "Project path",

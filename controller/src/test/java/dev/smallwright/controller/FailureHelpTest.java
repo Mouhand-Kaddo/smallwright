@@ -4,17 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.content.pm.PackageInstaller;
-
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
-
-import org.junit.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
+import org.junit.Test;
 
 public final class FailureHelpTest {
     private static final String WORKER_CACHE =

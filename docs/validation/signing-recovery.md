@@ -1,7 +1,7 @@
 # Signing identity and recovery boundary
 
 The recovery file described here was replaced on 2026-12-24 by one backup of
-every project ([ADR 0012](../adr/0012-one-encrypted-backup-of-every-project.md)).
+every project (ADR 0012).
 The signing-key rotation results below still apply.
 
 `ProjectSigner` generates the `generated-counter-alpha` RSA private key in

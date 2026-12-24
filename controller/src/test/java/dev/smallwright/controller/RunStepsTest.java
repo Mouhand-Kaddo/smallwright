@@ -214,7 +214,8 @@ public final class RunStepsTest {
         for (int step = 1; step <= 400; step++)
             steps.add(StepKind.DONE, "Read src/Screen" + step + ".java", "");
         List<Step> saved = StepLog.decode(steps.saved());
-        assertEquals(new Step(StepKind.SAID, "You added a message", "", "Make it green"), saved.get(0));
+        assertEquals(
+                new Step(StepKind.SAID, "You added a message", "", "Make it green"), saved.get(0));
         assertEquals("Read src/Screen400.java", saved.get(saved.size() - 1).getText());
         assertTrue(saved.size() < 401);
     }

@@ -23,8 +23,7 @@ public final class CompilerDiagnostics {
     public static final int MAX_SOURCES = 500;
     public static final int MAX_MESSAGE_CHARS = 400;
     private static final int PROBLEM_BYTES = 18;
-    public static final int MAX_BYTES =
-            39 + (PROBLEM_BYTES + 3 * MAX_MESSAGE_CHARS) * MAX_PROBLEMS;
+    public static final int MAX_BYTES = 39 + (PROBLEM_BYTES + 3 * MAX_MESSAGE_CHARS) * MAX_PROBLEMS;
     private static final int MAX_SOURCE_BYTES = 1024 * 1024;
 
     private CompilerDiagnostics() {}

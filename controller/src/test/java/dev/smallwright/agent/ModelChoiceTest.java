@@ -463,11 +463,9 @@ public class ModelChoiceTest {
     @Test
     public void onlyClaudeModelsAreAskedToCacheTheConversation() throws Exception {
         JsonObject body = send(SONNET, reply("anthropic/claude-sonnet-5.5", "0.01"));
-        assertEquals(
-                JsonParser.parseString("{\"type\":\"ephemeral\"}"), body.get("cache_control"));
+        assertEquals(JsonParser.parseString("{\"type\":\"ephemeral\"}"), body.get("cache_control"));
         assertFalse(body.has("session_id"));
-        assertFalse(
-                send(ModelChoice.DEFAULT, reply(ModelClient.MODEL, "0")).has("cache_control"));
+        assertFalse(send(ModelChoice.DEFAULT, reply(ModelClient.MODEL, "0")).has("cache_control"));
     }
 
     @Test
@@ -475,11 +473,15 @@ public class ModelChoiceTest {
         assertEquals("chat_1", sessionOf(ModelChoice.DEFAULT, reply(ModelClient.MODEL, "0")));
         ModelChoice own =
                 ModelChoice.atServer(
-                        ModelProvider.openAiCompatible("https://api.example.com/v1"), "gpt-5.5", 200_000);
+                        ModelProvider.openAiCompatible("https://api.example.com/v1"),
+                        "gpt-5.5",
+                        200_000);
         assertNull(sessionOf(own, reply("gpt-5.5", "0")));
         assertThrows(
                 IllegalArgumentException.class,
-                () -> new ModelClient(ModelChoice.DEFAULT, ReasoningLevel.DEFAULT).conversation("a b"));
+                () ->
+                        new ModelClient(ModelChoice.DEFAULT, ReasoningLevel.DEFAULT)
+                                .conversation("a b"));
     }
 
     private static String sessionOf(ModelChoice model, String response) throws Exception {

@@ -365,8 +365,7 @@ final class ProjectInstallProbe {
 
     private static void drain(InputStream input) throws IOException {
         byte[] buffer = new byte[256];
-        while (input.read(buffer) != -1) {
-        }
+        while (input.read(buffer) != -1) {}
     }
 
     private static void waitEnabled(Instrumentation instrumentation, Control control)

@@ -136,8 +136,7 @@ final class EcjDiagnostics {
                                                 problem.getID(),
                                                 category,
                                                 line,
-                                                CompilerDiagnostics.oneLine(
-                                                        problem.getMessage())));
+                                                CompilerDiagnostics.oneLine(problem.getMessage())));
                         }
                 }
                 delegate.acceptResult(result);

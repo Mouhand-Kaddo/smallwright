@@ -775,6 +775,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         source.setText(savedSource);
         modelRequest.setText("");
         if (identity.id().equals(crashDraftProject)) showCrashDraft();
+        runs.handBackUnsent();
         clearAttachments();
         selectedCrashReport = null;
         screenshotSelectionSequence++;
@@ -1644,7 +1645,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         stop.setEnabled(
                 (isBusy() || runs.pendingRecovery() != null) && runs.canStop() && !destroyed);
         source.setEnabled(idle && runs.pendingRecovery() == null);
-        boolean addsNote = !destroyed && runs.takesNotes(selectedChat == null ? null : selectedChat.id);
+        boolean addsNote =
+                !destroyed && runs.takesNotes(selectedChat == null ? null : selectedChat.id);
         modelRequest.setEnabled(idle || addsNote);
         build.setText(
                 runs.pendingRecovery() != null
@@ -1657,8 +1659,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 idle
                         && runs.pendingRecovery() == null
                         && BuilderChanges.refusal(false, unsavedEdits(), undoable) == null);
-        generate.setEnabled(
-                addsNote || idle && worker != null && runs.pendingRecovery() == null);
+        generate.setEnabled(addsNote || idle && worker != null && runs.pendingRecovery() == null);
         previewContext.setEnabled(idle);
         providerKey.setEnabled(idle);
         saveProviderKey.setEnabled(idle);

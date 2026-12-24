@@ -679,7 +679,10 @@ public final class RunTools {
                                 + " saved data is put back afterwards, so repeat the steps that lead"
                                 + " to a screen. What the app does outside its own data, such as"
                                 + " sending, calling, or changing contacts or a website, is real and"
-                                + " stays: do not do such a step unless the person asked for it. It"
+                                + " stays: do not do such a step unless the person asked for it."
+                                + " When the app asks for a permission, the question is closed"
+                                + " without an answer, so you see the app as it is without that"
+                                + " permission. It"
                                 + " needs the current version installed and a model that reads"
                                 + " pictures.",
                         properties);

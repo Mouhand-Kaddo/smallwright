@@ -27,24 +27,34 @@ final class AppsList {
             String chat = "";
             long changed = project.directory().lastModified();
             try {
-                chat = openChat(context, project, chats);
+                chat = project.isNamed() ? "" : firstRequest(project, chats);
+                if (chat.isEmpty()) chat = openChat(context, project, chats);
                 changed = Math.max(changed, chats.changedAt(project.id()));
             } catch (IOException | RuntimeException unreadable) {
                 Log.w("SmallwrightApps", "Could not read a project's chats", unreadable);
             }
+            boolean working = project.id().equals(runningId);
             PackageInfo installed = installed(context, project);
             rows.add(
                     new AppRow(
                             project.id(),
                             project.title(),
                             chat,
-                            project.id().equals(runningId)
-                                    ? AppRowState.WORKING
-                                    : state(project, installed),
+                            working ? AppRowState.WORKING : state(project, installed),
                             changed,
-                            icon(context, installed)));
+                            icon(context, installed),
+                            !working && NewApp.isUntouched(project, chats)));
         }
         return rows;
+    }
+
+    static String firstRequest(ProjectIdentity project, ChatStore store) throws IOException {
+        List<ChatStore.Chat> chats = store.listChats(project.id());
+        for (int oldest = chats.size() - 1; oldest >= 0; oldest--)
+            for (ChatStore.Message message : store.listMessages(project.id(), chats.get(oldest).id))
+                if (message.role.equals("user"))
+                    return message.text.strip().replaceAll("\\s+", " ");
+        return "";
     }
 
     private static String openChat(Context context, ProjectIdentity project, ChatStore store)

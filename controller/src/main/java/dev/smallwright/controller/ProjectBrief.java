@@ -57,6 +57,11 @@ final class ProjectBrief {
         }
     }
 
+    /** Removes the brief, if there is one. */
+    void clear() throws IOException {
+        Files.deleteIfExists(new File(projectDirectory, FILE).toPath());
+    }
+
     /** Why {@code text} cannot be the brief, in words for the model, or null when it can. */
     static String refusal(String text) {
         String brief = text == null ? "" : cleaned(text);

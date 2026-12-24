@@ -15,9 +15,10 @@ import java.util.Set;
 
 /**
  * Brings the projects in a backup file back. A project that is already on this phone is never
- * changed. A restored project joins the project list last, after its source, key and version are
- * saved, so an interrupted restore leaves nothing half-restored in the list; restoring the same
- * file again finishes it.
+ * changed, except the first project, which always exists: it is replaced while it never signed an
+ * app. A restored project joins the project list last, after its source, key and version are saved,
+ * so an interrupted restore leaves nothing half-restored in the list; restoring the same file again
+ * finishes it.
  */
 final class BackupRestore {
     /** The project facts that need Android. */
@@ -44,8 +45,11 @@ final class BackupRestore {
         void discard(String projectId) throws Exception;
     }
 
-    /** One project in the file; {@code here} when this phone already has it. */
-    record Found(String projectId, String title, boolean here) {}
+    /**
+     * One project in the file; {@code here} when this phone already has it, {@code replaces} when
+     * restoring it overwrites work in the first project.
+     */
+    record Found(String projectId, String title, boolean here, boolean replaces) {}
 
     /** Titles, in the file's order. */
     record Result(List<String> restored, List<String> kept, List<String> failed) {}
@@ -68,7 +72,13 @@ final class BackupRestore {
                 backup -> {
                     if (!ids.add(backup.projectId))
                         throw new GeneralSecurityException("Backup lists a project twice");
-                    found.add(new Found(backup.projectId, backup.title, !missing(backup)));
+                    boolean missing = missing(backup);
+                    found.add(
+                            new Found(
+                                    backup.projectId,
+                                    backup.title,
+                                    !missing,
+                                    missing && replacesWork(backup)));
                 });
         if (found.isEmpty()) throw new GeneralSecurityException("Backup holds no projects");
         return found;
@@ -130,22 +140,34 @@ final class BackupRestore {
         source.initialize();
         boolean sameSource = same(source.readRevision(source.revision()), backup.files);
         byte[] certificate = phone.certificate(backup.projectId);
+        // Without a key it never signed an app, so no installed app depends on what is here.
+        if (certificate == null) return true;
         boolean sameSigner = Arrays.equals(certificate, backup.signer.certificate().getEncoded());
         // A project that was never built is backed up as version 1 and still has 1 as its next.
         if (sameSource && sameSigner && phone.savedNextVersion(original) >= backup.versionCode)
             return false;
         return (sameSource || source.isPristineDefaultSnapshot())
-                && (sameSigner || certificate == null)
+                && sameSigner
                 && !phone.hasRuns(backup.projectId);
     }
 
-    /** The first project always exists, so a backup of it fills it in while it is untouched. */
+    private boolean replacesWork(ProjectBackup backup) throws Exception {
+        if (!ProjectRegistry.isOriginal(backup.projectId)) return false;
+        ProjectSourceStore source = new ProjectSourceStore(registry.ensureLegacyProject());
+        String brief = source.brief().read();
+        return !brief.isEmpty() && !brief.equals(backup.brief)
+                || !source.isPristineDefaultSnapshot()
+                        && !same(source.readRevision(source.revision()), backup.files);
+    }
+
+    /**
+     * The first project always exists, so a backup of it is written over it. The key is saved last:
+     * until then an interrupted restore still counts as missing and can be repeated.
+     */
     private void restoreOriginal(ProjectBackup backup) throws Exception {
         ProjectIdentity original = registry.ensureLegacyProject();
         ProjectSourceStore source = new ProjectSourceStore(original);
         int next = phone.nextVersion(backup);
-        if (phone.certificate(backup.projectId) == null)
-            phone.saveSigner(backup.projectId, backup.signer, backup.lineage);
         int revision = source.revision();
         Map<String, byte[]> current = source.readRevision(revision);
         if (!same(current, backup.files)) {
@@ -153,8 +175,11 @@ final class BackupRestore {
             removed.removeAll(backup.files.keySet());
             source.commit(revision, backup.files, removed);
         }
-        if (!backup.brief.isEmpty()) source.brief().write(backup.brief);
+        if (backup.brief.isEmpty()) source.brief().clear();
+        else source.brief().write(backup.brief);
         phone.raiseNextVersion(original, next);
+        if (phone.certificate(backup.projectId) == null)
+            phone.saveSigner(backup.projectId, backup.signer, backup.lineage);
     }
 
     private void restoreListed(ProjectBackup backup) throws Exception {

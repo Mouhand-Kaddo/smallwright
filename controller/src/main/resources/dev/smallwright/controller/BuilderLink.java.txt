@@ -30,11 +30,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Pattern;
 
-/**
- * Added by Smallwright to every app it makes: it saves a crash report the person can send
- * to the builder, and draws the app's own screen when the builder asks. Only the builder app,
- * by package and signing certificate, can ask.
- */
 public final class BuilderLink {
   static final String CONTROLLER = "@CONTROLLER@";
   static final String CONTROLLER_CERT_SHA256 = "@CONTROLLER_CERT_SHA256@";
@@ -71,7 +66,6 @@ public final class BuilderLink {
     }
   }
 
-  /** Starts with the app's process, before any of its activities, and is never exported. */
   public static final class Starter extends ContentProvider {
     @Override public boolean onCreate() {
       Context app = getContext().getApplicationContext();
@@ -237,7 +231,6 @@ public final class BuilderLink {
     @Override public void onActivityDestroyed(Activity activity) {}
   }
 
-  /** Runs in its own process, so it still opens after the app's process crashed. */
   public static final class Crash extends Activity {
     private byte[] report;
 
@@ -312,7 +305,6 @@ public final class BuilderLink {
     }
   }
 
-  /** Opens one of the app's activities for the builder and copies its window to a picture. */
   public static final class Look extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private String target;

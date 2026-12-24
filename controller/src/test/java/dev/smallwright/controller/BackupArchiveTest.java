@@ -70,7 +70,6 @@ public final class BackupArchiveTest {
         swapped.position(HEADER);
         swapped.put(sealed, HEADER + record, record).put(sealed, HEADER, record);
         assertThrows(GeneralSecurityException.class, () -> readAll(swapped.array(), key));
-        // Dropping the last project must not look like a complete backup.
         ByteBuffer dropped = ByteBuffer.allocate(sealed.length - record);
         dropped.put(sealed, 0, HEADER + record);
         dropped.put(sealed, HEADER + 2 * record, sealed.length - HEADER - 2 * record);

@@ -20,10 +20,6 @@ import java.util.List;
 import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 
-/**
- * A stand-in for OpenRouter's image generation on 127.0.0.1: answers every chat completion with the
- * reply set last and records what was sent. No real image model is ever asked.
- */
 public final class ImageServer implements AutoCloseable {
     private final ServerSocket server;
     private volatile int status = 200;
@@ -83,12 +79,10 @@ public final class ImageServer implements AutoCloseable {
         return line.toString(StandardCharsets.US_ASCII.name());
     }
 
-    /** Connections that reach this server instead of OpenRouter's chat completions. */
     public ModelClient.ConnectionFactory connections() {
         return connections(ModelClient.ENDPOINT);
     }
 
-    /** Connections that reach this server instead of {@code endpoint}. */
     public ModelClient.ConnectionFactory connections(String endpoint) {
         return url -> {
             if (!endpoint.equals(url.toString())) throw new AssertionError("Unexpected URL " + url);
@@ -111,7 +105,6 @@ public final class ImageServer implements AutoCloseable {
         return this;
     }
 
-    /** A reply carrying this data URL as its one image, with the cost reported. */
     public ImageServer image(String dataUrl, String cost) {
         return answer(200, reply(ImageClient.MODEL, dataUrl, cost).toString());
     }
@@ -155,7 +148,6 @@ public final class ImageServer implements AutoCloseable {
         return root;
     }
 
-    /** A real PNG of this size, one colour, written without any image library. */
     public static byte[] png(int width, int height) {
         byte[] row = new byte[1 + width * 4];
         for (int x = 0; x < width; x++) {
@@ -200,7 +192,6 @@ public final class ImageServer implements AutoCloseable {
         out.write(bytes.array(), 0, bytes.capacity());
     }
 
-    /** Only a PNG signature and header chunk claiming this size; no picture follows. */
     public static byte[] header(int width, int height) {
         ByteBuffer bytes = ByteBuffer.allocate(8 + 8 + 13 + 4);
         bytes.put(SIGNATURE);

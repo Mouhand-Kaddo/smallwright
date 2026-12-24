@@ -27,10 +27,6 @@ import java.nio.file.Files;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Fixed counter_03 evaluation with normal-UI baseline build and preserved data; no credential reads
- * or developer edits.
- */
 final class A33Counter03Probe {
     private static final String RUN = "a33_counter03_20261012_01";
     private static final String PREFS = "a33-suite-counter-" + RUN;

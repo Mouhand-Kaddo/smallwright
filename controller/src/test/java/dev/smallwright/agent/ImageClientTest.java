@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.Test;
 
-/** The app icon image request, against a local stand-in for OpenRouter. */
 public final class ImageClientTest {
     private static final byte[] KEY = "dummy-key".getBytes(StandardCharsets.US_ASCII);
 

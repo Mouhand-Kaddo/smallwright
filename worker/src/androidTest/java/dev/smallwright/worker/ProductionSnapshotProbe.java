@@ -14,7 +14,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
-/** Exercises the same snapshot build called by the authenticated Binder entrypoint. */
 final class ProductionSnapshotProbe {
     private static final String SECOND_PACKAGE =
             "dev.smallwright.generated.app0123456789abcdef0123456789abcdef";
@@ -188,7 +187,6 @@ final class ProductionSnapshotProbe {
             int stringOffset = dex.getInt(strings + stringIndex * 4);
             int cursor = stringOffset;
             while ((bytes[cursor++] & 0x80) != 0) {
-                /* UTF-16 length prefix. */
             }
             int end = cursor;
             while (bytes[end] != 0) end++;

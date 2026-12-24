@@ -48,11 +48,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Fixed counter_04 evaluation using a probe-authored test fixture entered through the ordinary
- * editor and saved only by the normal Build action; no credential reads or direct source-store
- * seed.
- */
 final class A33Counter04Probe {
     private static final String RUN = "a33_counter04_20261017_01";
     private static final String PREFS = "a33-suite-counter-" + RUN;
@@ -903,7 +898,6 @@ final class A33Counter04Probe {
                     "Original project/chat UI and preference selection not restored");
     }
 
-    /** One-shot, unsigned worker replay of the already committed R1 baseline snapshot. */
     private static JSONObject diagnoseBaselineBuild(
             Instrumentation in,
             Context target,
@@ -1339,9 +1333,6 @@ final class A33Counter04Probe {
         return apk;
     }
 
-    /**
-     * Reads the pinned baseline without asking ProjectStore to move or reinterpret current HEAD.
-     */
     private static Map<String, byte[]> readHistoricalSnapshot(
             Context target, ProjectSourceStore source, int revision) throws Exception {
         if (revision != 1) throw new AssertionError("Only the pinned R1 baseline is in scope");

@@ -17,12 +17,6 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Resolves a project's libraries to the JAR and AAR files a build needs. Compile and runtime
- * dependencies are followed transitively, the highest requested version of each library wins,
- * exclusions apply below the dependency that declares them, and versions, properties and managed
- * versions are read through parent POMs and imported BOMs.
- */
 public final class LibraryResolver {
     private static final int MAX_PARENTS = 10;
     private static final int MAX_LIBRARIES = 300;
@@ -32,14 +26,12 @@ public final class LibraryResolver {
             List.of("kotlin-stdlib-jdk7", "kotlin-stdlib-jdk8", "kotlin-stdlib-common");
     private static final Pattern EXACT_RANGE = Pattern.compile("\\[([^,\\]]+)(?:\\]|,.*)");
 
-    /** One library a build uses, with its checked JAR or AAR file in the cache. */
     public static final class Resolved {
         public final Library library;
         public final File file;
         public final String sha256;
         public final String repository;
 
-        /** The manifest of an Android library (AAR); null for a plain JAR. */
         public final String manifest;
 
         Resolved(Library library, MavenRepositories.Fetched fetched, String manifest) {
@@ -76,7 +68,6 @@ public final class LibraryResolver {
         this.repositories = repositories;
     }
 
-    /** The libraries, with every library they need, sorted by name. */
     public List<Resolved> resolve(List<Library> wanted) throws IOException {
         Map<String, Library> selected = new TreeMap<>();
         for (Library library : wanted) select(selected, library);
@@ -115,11 +106,6 @@ public final class LibraryResolver {
         return resolved;
     }
 
-    /**
-     * Kotlin's standard library parts follow kotlin-stdlib's version, as Kotlin's Gradle metadata
-     * requires: from Kotlin 1.8 the parts are empty and their classes are in kotlin-stdlib, so an
-     * older part beside a newer kotlin-stdlib would define the same classes twice.
-     */
     private static boolean alignKotlin(Map<String, Library> selected) {
         Library stdlib = selected.get(KOTLIN + "kotlin-stdlib");
         if (stdlib == null) return false;
@@ -175,7 +161,6 @@ public final class LibraryResolver {
         return reached;
     }
 
-    /** The library a dependency entry asks for, or null when a build does not need it. */
     private Library dependency(
             Library owner, Model model, Pom.Dependency dependency, Set<String> exclusions)
             throws IOException {

@@ -35,7 +35,6 @@ private val HOW_IT_WORKS =
         "this phone builds it and installs it",
     )
 
-/** First run: what the app does, the OpenRouter key, and the model. */
 @Composable
 internal fun Onboarding(ui: UiState, step: OnboardingStep) {
     BackHandler(enabled = step != OnboardingStep.WELCOME || ui.onboardingDone) {
@@ -87,7 +86,6 @@ private fun ColumnScope.Welcome(ui: UiState) {
     Primary("Get started") { ui.onboarding = OnboardingStep.KEY }
 }
 
-/** The welcome lines type out once, as a terminal prints them; all at once when motion is off. */
 @Composable
 private fun TypedLines(lines: List<String>) {
     val total = lines.sumOf { it.length }

@@ -15,10 +15,6 @@ import java.security.KeyStore;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 
-/**
- * Stores one model credential in controller-private, non-backed-up storage, under its own Android
- * Keystore key: the OpenRouter key, or the key of the OpenAI-compatible server.
- */
 public final class CredentialStore {
     private static final String KEYSTORE = "AndroidKeyStore";
     private final AtomicFile file;
@@ -43,13 +39,11 @@ public final class CredentialStore {
                 "dev.smallwright.controller.server_credential.v1");
     }
 
-    /** True when a key is saved, including AtomicFile's backup copy. Reads no key bytes. */
     public synchronized boolean exists() {
         File base = file.getBaseFile();
         return base.isFile() || new File(base.getPath() + ".bak").isFile();
     }
 
-    /** The caller owns the input and must clear it when no longer needed. */
     public synchronized void save(byte[] credential) throws IOException, GeneralSecurityException {
         if (credential == null || credential.length == 0 || credential.length > 8192) {
             throw new IllegalArgumentException("Invalid credential length");
@@ -70,7 +64,6 @@ public final class CredentialStore {
         }
     }
 
-    /** Returns a caller-owned byte array, or null when no credential has been saved. */
     public synchronized byte[] load() throws IOException, GeneralSecurityException {
         byte[] envelope;
         try (FileInputStream input = file.openRead()) {

@@ -9,16 +9,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * The builder's to-do list for a big job, from its latest update_plan call: steps in plain words,
- * each to do, being done or done. Saved as one line per step, its mark first.
- */
 public final class RunPlan {
     public static final int MAX_STEPS = 20;
     public static final int MAX_STEP_CHARS = 200;
     private static final Set<String> STEP_FIELDS = Set.of("text", "status");
 
-    /** Where a step stands; {@link #mark} is how the checklist and the saved plan show it. */
     public enum Status {
         TODO("[ ]"),
         DOING("[>]"),
@@ -47,7 +42,6 @@ public final class RunPlan {
         }
     }
 
-    /** A plan the controller does not show; the message tells the model what to fix. */
     public static final class Refused extends Exception {
         Refused(String message) {
             super(message);
@@ -60,7 +54,6 @@ public final class RunPlan {
         this.items = List.copyOf(items);
     }
 
-    /** The plan from an update_plan call's arguments. */
     public static RunPlan fromCall(String arguments) throws Refused {
         String shape =
                 "Not updated: steps must be a list of 1 to "
@@ -112,7 +105,6 @@ public final class RunPlan {
         return true;
     }
 
-    /** A plan as {@link #saved} wrote it, or null when it is not one. */
     public static RunPlan fromSaved(String saved) {
         if (saved == null || saved.isEmpty()) return null;
         String[] lines = saved.split("\n", -1);
@@ -139,7 +131,6 @@ public final class RunPlan {
         return saved.toString();
     }
 
-    /** How far the plan is, such as "3 of 7 done". */
     public String progress() {
         int done = 0;
         for (Item item : items) if (item.status == Status.DONE) done++;

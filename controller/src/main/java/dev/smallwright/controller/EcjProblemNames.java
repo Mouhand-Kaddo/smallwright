@@ -2,7 +2,6 @@ package dev.smallwright.controller;
 
 import java.util.Map;
 
-/** ECJ 4.12 IProblem constant names for common compile errors, sent instead of compiler prose. */
 final class EcjProblemNames {
     private static final Map<Integer, String> NAMES =
             Map.ofEntries(

@@ -11,7 +11,6 @@ import java.io.File;
 import java.util.UUID;
 import org.json.JSONObject;
 
-/** Test-only own-package aggregate metadata. Never enumerates or reads private files. */
 public final class OwnPackageStorage {
     private static String stage = "GUARD";
 
@@ -100,8 +99,6 @@ public final class OwnPackageStorage {
                                         .put("observations", observations)
                                         .put("fixtureAllocatedBytes", allocated)
                                 + "\n");
-                // Preserve the observed lag; do not change the contract or retry the fixture.
-                // The caller records a safe named failure after this numeric-only observation.
                 in.sendStatus(0, evidence);
                 throw new AssertionError("Package cache/data delta not reflected within15s");
             }

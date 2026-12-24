@@ -12,7 +12,6 @@ import java.util.List;
 import java.util.function.Consumer;
 import org.junit.Test;
 
-/** A streamed reply put back together from its fragments, and how a failed stream is classed. */
 public final class ReplyStreamTest {
     private static final byte[] KEY = "dummy-key".getBytes(StandardCharsets.US_ASCII);
     private static final String USAGE =

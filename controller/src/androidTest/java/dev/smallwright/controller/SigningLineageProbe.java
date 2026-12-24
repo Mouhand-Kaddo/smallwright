@@ -12,7 +12,6 @@ import java.util.Date;
 import java.util.UUID;
 import javax.security.auth.x500.X500Principal;
 
-/** Checks apksig lineage creation using only disposable Android Keystore aliases. */
 final class SigningLineageProbe {
     static String run() throws Exception {
         KeyStore store = KeyStore.getInstance("AndroidKeyStore");

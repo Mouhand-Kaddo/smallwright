@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/** Binds the first request of a run to the person's message and the project revision at the tap. */
 final class ContextPreviewGate {
     private final ProjectSourceStore source;
     private final ChatStore chats;
@@ -108,10 +107,6 @@ final class ContextPreviewGate {
         return approve(preview, currentRequest, expectedRevision, AttachedImages.NONE);
     }
 
-    /**
-     * Returns the payload of the preview when the request, revision, chat and pictures are still
-     * the ones it was made with; the pictures sent are then {@link Preview#images()}.
-     */
     String approve(
             Preview preview, String currentRequest, int expectedRevision, AttachedImages images)
             throws IOException {
@@ -159,10 +154,6 @@ final class ContextPreviewGate {
 
     private static final int MIN_HISTORY_BYTES = 8 * 1024;
 
-    /**
-     * The latest chat turns that fit, oldest first, each shortened to a quarter of the room; an undo note counts as the person's, and status and step lines
-     * stay out.
-     */
     private String requestWithHistory(String chatId, String request, int historyBytes)
             throws IOException {
         if (chatId == null) return request;
@@ -212,7 +203,6 @@ final class ContextPreviewGate {
         return added.toString();
     }
 
-    /** What the person wrote earlier in the chat, oldest first. */
     private List<String> personMessages(String chatId) throws IOException {
         List<String> texts = new ArrayList<>();
         if (chatId == null || chats == null) return texts;
@@ -252,12 +242,10 @@ final class ContextPreviewGate {
             this.historyBytes = historyBytes;
         }
 
-        /** The pictures attached when this preview was made. */
         AttachedImages images() {
             return images;
         }
 
-        /** The skills as they were when this preview was made. */
         RunSkills skills() {
             return skills;
         }

@@ -1,7 +1,6 @@
 #include <jni.h>
 #include <sys/resource.h>
 
-/* Trusted test-harness reader. No generated code, process launch or compiler hooks. */
 JNIEXPORT jlongArray JNICALL
 Java_dev_smallwright_worker_KernelResourceUsageProbe_readNativeUsage(JNIEnv *env, jclass type) {
     (void)type;

@@ -14,7 +14,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Lookups against the real Android platform jar and library JAR and AAR files. */
 public final class CodeLookupTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 

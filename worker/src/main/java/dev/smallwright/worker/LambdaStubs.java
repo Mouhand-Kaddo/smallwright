@@ -9,14 +9,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * The sources of AOSP libcore's {@code core-lambda-stubs-for-system-modules} (filegroup {@code
- * openjdk_lambda_stub_files} at libcore commit de876a01b29230b877c9f408348c38a90ee724a5), shipped
- * unchanged as worker assets under the GPLv2 with the Classpath exception. They declare the three
- * {@code java.lang.invoke} classes that ECJ needs for lambdas, method references and serializable
- * lambdas and that Google's android.jar leaves out. They are compile-only: D8 desugars every use,
- * and only the generated app's package is dexed.
- */
 final class LambdaStubs {
     static final String ASSET_DIRECTORY = "core-lambda-stubs";
     static final Map<String, String> SHA256 =
@@ -35,7 +27,6 @@ final class LambdaStubs {
 
     private LambdaStubs() {}
 
-    /** Copies each pinned source into {@code scratch}, refusing any whose SHA-256 differs. */
     static List<File> write(Assets assets, File scratch) throws IOException {
         List<File> sources = new ArrayList<>();
         for (Map.Entry<String, String> stub : SHA256.entrySet()) {

@@ -9,13 +9,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Runs {@code add_skill}: finds the skills at a GitHub link and adds them, or the one named, turned
- * on for every project or for this one only, and readable for the rest of the run. A skill already
- * on this phone is never replaced. Asks the person first when they chose that in Settings.
- */
 final class SkillAdding {
-    /** Whether the person agrees, asked before anything is downloaded. */
     interface Permission {
         boolean asks(String question, String detail);
     }
@@ -26,7 +20,6 @@ final class SkillAdding {
     private final Permission permission;
     private final String projectTitle;
 
-    /** {@code permission} is null when skills are added without asking. */
     SkillAdding(GitHubSkills github, Permission permission, String projectTitle) {
         this.github = github;
         this.permission = permission;

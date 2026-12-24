@@ -11,7 +11,6 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Bounded image intake and system-picker intent, with no provider upload. */
 final class ScreenshotPickerProbe {
     private ScreenshotPickerProbe() {}
 
@@ -72,7 +71,6 @@ final class ScreenshotPickerProbe {
             ScreenshotPicker.readPreview(source, uri);
             throw new AssertionError("Invalid image accepted");
         } catch (IOException expected) {
-            /* bounded failure */
         }
     }
 

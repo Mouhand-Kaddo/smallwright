@@ -10,11 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Tells a chat about its run that process death ended or whose chat could not be saved, when the
- * project opens again: the person's message, the builder steps it had shown and a closing status.
- * Nothing is sent to the model again, and the project stays at the revision the run last saved.
- */
 final class InterruptedRuns {
     static final String ENDED =
             "The builder was closed before it finished, so this run ended here. Your project is as"
@@ -37,19 +32,12 @@ final class InterruptedRuns {
                 && StepRun.STORAGE_FULL_STEP.equals(last.getText());
     }
 
-    /** What the step lines may take in one chat message, not counting their traces. */
     static final int MAX_ROW_BYTES = 8 * 1024;
 
-    /** What the traces of the steps kept may take together, before escaping. */
     static final int MAX_TRACE_BYTES = 256 * 1024;
 
     private InterruptedRuns() {}
 
-    /**
-     * The steps as the chat keeps them: the run's plan first, whole, then the newest steps whose
-     * lines fit in {@link #MAX_ROW_BYTES}, with the newest traces that fit in {@link
-     * #MAX_TRACE_BYTES}.
-     */
     static String steps(List<Step> steps) {
         List<Step> work = new ArrayList<>();
         Step plan = null;
@@ -83,7 +71,6 @@ final class InterruptedRuns {
         return StepLog.encode(said);
     }
 
-    /** Where the newest steps that fit in {@link #MAX_ROW_BYTES} start. */
     private static int rows(List<Step> steps) {
         int first = steps.size();
         int bytes = -1;
@@ -100,7 +87,6 @@ final class InterruptedRuns {
         return first;
     }
 
-    /** Closes this project's interrupted runs, then writes each one's messages to its chat. */
     static int reopen(RunJournal journal, ChatStore chats, String projectId, int revision)
             throws IOException {
         int closed = journal.recover(revision);
@@ -108,10 +94,6 @@ final class InterruptedRuns {
         return closed;
     }
 
-    /**
-     * Writes the messages of this project's ended runs that their chats do not hold yet. Returns
-     * false when one could not be written; it is tried again next time.
-     */
     static boolean writeUnsaved(RunJournal journal, ChatStore chats, String projectId) {
         List<RunJournal.Progress> pending;
         try {
@@ -147,10 +129,6 @@ final class InterruptedRuns {
         return all;
     }
 
-    /**
-     * Writes what the chat does not hold yet of this run, after any messages the run itself saved
-     * before the process ended. Writing again adds nothing.
-     */
     static void save(
             ChatStore chats, String projectId, RunJournal.Progress run, RunJournal.Snapshot latest)
             throws IOException {

@@ -34,10 +34,6 @@ import dev.smallwright.agent.ModelChoice
 import dev.smallwright.agent.ModelSections
 import dev.smallwright.agent.ReasoningLevel
 
-/**
- * The model page: pick the model that writes your apps from OpenRouter's models or from the
- * OpenAI-compatible server's, and how much it thinks. A thinking level counts from the next Send.
- */
 @Composable
 internal fun ModelPage(ui: UiState) {
     BackHandler { ui.modelPageOpen = false }
@@ -68,10 +64,6 @@ internal fun ModelPage(ui: UiState) {
     }
 }
 
-/**
- * The server's models: a name typed or picked from its list, which loads on first show. A server
- * that lists none still takes a typed name.
- */
 @Composable
 private fun ColumnScope.ServerModels(ui: UiState) {
     if (!ui.hasServerKey) {
@@ -116,7 +108,6 @@ private fun ColumnScope.ServerModels(ui: UiState) {
     }
 }
 
-/** Search field and list. Loads the list on first show; a failed load waits for Try again. */
 @Composable
 internal fun ColumnScope.ModelPicker(ui: UiState, onPicked: () -> Unit) {
     LaunchedEffect(Unit) { if (ui.modelList == ModelListState.IDLE) ui.onLoadModels.run() }

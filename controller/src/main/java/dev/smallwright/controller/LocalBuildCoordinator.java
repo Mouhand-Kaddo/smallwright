@@ -18,7 +18,6 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/** Compiles one already committed revision and returns only a verified signed artifact. */
 final class LocalBuildCoordinator {
     private static final int MAX_ADMITTED_SOURCE_BYTES = 1024 * 1024;
     private final Context context;
@@ -42,7 +41,6 @@ final class LocalBuildCoordinator {
         this.identity = identity;
     }
 
-    /** Call off the UI thread. Version allocation and installation remain controller decisions. */
     VerifiedArtifact buildCommittedRevision(
             int expectedRevision, int versionCode, IBuildService worker) throws Exception {
         if (worker == null) throw new IOException("Worker is not connected");
@@ -104,7 +102,6 @@ final class LocalBuildCoordinator {
         }
     }
 
-    /** Recovery-safe output is scoped to a journaled build identity. */
     VerifiedArtifact buildCommittedRevision(
             int expectedRevision, int versionCode, String buildId, IBuildService worker)
             throws Exception {
@@ -158,7 +155,6 @@ final class LocalBuildCoordinator {
         }
     }
 
-    /** A saved build keeps its identity while a previous worker request settles. */
     VerifiedArtifact buildRecoveredRevision(
             int revision,
             int versionCode,
@@ -253,10 +249,6 @@ final class LocalBuildCoordinator {
         }
     }
 
-    /**
-     * The checked JAR and AAR files the revision's library list needs, from the controller's cache
-     * or downloaded. Read before the build lease, which keeps the store busy.
-     */
     private List<LibraryResolver.Resolved> libraries(int revision) throws IOException {
         try {
             return LibraryTools.resolve(
@@ -268,7 +260,6 @@ final class LocalBuildCoordinator {
         }
     }
 
-    /** Hands the worker each library file as a read-only descriptor with its SHA-256. */
     private static void giveLibraries(
             IBuildService worker, List<LibraryResolver.Resolved> libraries) throws Exception {
         ParcelFileDescriptor[] files = new ParcelFileDescriptor[libraries.size()];
@@ -287,7 +278,6 @@ final class LocalBuildCoordinator {
         }
     }
 
-    /** The snapshot's Java sources by path, as the worker admits them for its report. */
     private static java.util.SortedMap<String, byte[]> admittedSources(File snapshot)
             throws IOException {
         java.util.SortedMap<String, byte[]> sources = new java.util.TreeMap<>();
@@ -311,7 +301,6 @@ final class LocalBuildCoordinator {
         return sources;
     }
 
-    /** Bounded sentinel read using APIs available at the project's minimum Android version. */
     private static byte[] readAtMost(InputStream input, int capacity) throws IOException {
         byte[] bytes = new byte[capacity];
         int used = 0;

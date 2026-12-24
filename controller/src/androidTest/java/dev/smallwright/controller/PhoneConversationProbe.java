@@ -17,7 +17,6 @@ import dev.smallwright.project.ProjectIdentity;
 import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Physical acceptance using a new, explicitly named test project; never reads a key. */
 final class PhoneConversationProbe {
     private static final String PREFS = "phone-conversation-probe";
     private static final String REQUEST =

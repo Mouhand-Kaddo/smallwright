@@ -15,7 +15,6 @@ import java.nio.file.Files;
 import java.security.MessageDigest;
 import java.util.Arrays;
 
-/** Real production entrypoint fault in disposable worker-UID storage, without Binder injection. */
 final class ScratchPreparationFailureProbe {
     private ScratchPreparationFailureProbe() {}
 
@@ -54,7 +53,6 @@ final class ScratchPreparationFailureProbe {
                                             | ParcelFileDescriptor.MODE_READ_WRITE)) {
                 FileDescriptor inputFd = input.getFileDescriptor();
                 FileDescriptor outputFd = output.getFileDescriptor();
-                // Attest both actual descriptors are open before invoking production ownership.
                 Os.fstat(inputFd);
                 Os.fstat(outputFd);
                 try {
@@ -64,7 +62,6 @@ final class ScratchPreparationFailureProbe {
                     if (!"Could not create build scratch directory".equals(expected.getMessage()))
                         throw new AssertionError("Unexpected scratch failure class or phase");
                 }
-                // Check before test-owned try-with-resources can close either descriptor.
                 requireClosed(inputFd);
                 requireClosed(outputFd);
             }

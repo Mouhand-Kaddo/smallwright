@@ -1,6 +1,5 @@
 package dev.smallwright.controller.ui
 
-/** Every button label, named by what happens when it is used. Probes read the same values. */
 object Labels {
     @JvmField val GENERATE = "Send"
     @JvmField val INSTALL = "Install on this phone"

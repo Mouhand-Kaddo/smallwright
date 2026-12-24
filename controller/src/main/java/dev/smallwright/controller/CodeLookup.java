@@ -23,11 +23,6 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipInputStream;
 
-/**
- * Finds a class, or a class's members, in the jars an app compiles against: the Android platform
- * files and the project's libraries. Class files are read by exact entry name, as bytes, and
- * parsed; nothing is extracted, loaded or run.
- */
 final class CodeLookup {
     static final int MAX_PAGE_LINES = 150;
     static final int MAX_PAGE_BYTES = 32 * 1024;
@@ -46,9 +41,7 @@ final class CodeLookup {
     private static final Pattern BUNDLED_JAR =
             Pattern.compile("libs/[A-Za-z0-9_][A-Za-z0-9_.+-]{0,99}\\.jar");
 
-    /** A JAR, or an Android library (AAR) whose classes.jar and libs/*.jar hold its classes. */
     static final class Archive {
-        /** Where the classes come from, such as {@code the Android platform files}. */
         final String label;
 
         final File file;
@@ -61,7 +54,6 @@ final class CodeLookup {
         }
     }
 
-    /** The tool result, and a short detail for the step: empty when found. */
     static final class Result {
         final String text, detail;
 
@@ -73,12 +65,6 @@ final class CodeLookup {
 
     private CodeLookup() {}
 
-    /**
-     * Looks up {@code symbol}: a class, simple or fully qualified, optionally followed by {@code
-     * .member} or {@code #member}. Members are shown from {@code offset}, counting from 1. An
-     * archive that cannot be read is left out, and the result says so. Stop, when {@code active}
-     * turns false, ends it with a {@link CancellationException}.
-     */
     static Result find(List<Archive> archives, String symbol, int offset, BooleanSupplier active)
             throws IOException {
         String name = symbol.trim();
@@ -125,7 +111,6 @@ final class CodeLookup {
                 : members(path, file, label, member, offset);
     }
 
-    /** The symbol as a step names it: no package, such as {@code Paint.setFlags}. */
     static String shortName(String symbol) {
         String name = symbol.trim();
         if (name.indexOf('(') >= 0) name = name.substring(0, name.indexOf('('));
@@ -301,10 +286,6 @@ final class CodeLookup {
         return new Result(text.toString(), "Several classes");
     }
 
-    /**
-     * How far {@code candidate} is from {@code wanted}, ignoring case and underscores; -1 when it
-     * is not close. A candidate containing what was asked for is always close.
-     */
     private static int closeness(String wanted, String candidate) {
         String a = normal(wanted), b = normal(candidate);
         if (a.isEmpty() || b.isEmpty()) return -1;
@@ -343,7 +324,6 @@ final class CodeLookup {
         return text.getBytes(StandardCharsets.UTF_8).length;
     }
 
-    /** A name close to one that does not exist, ranked by distance, then by rank. */
     private static final class Close {
         static final Comparator<Close> ORDER =
                 Comparator.comparingInt((Close close) -> close.distance)
@@ -361,12 +341,10 @@ final class CodeLookup {
         }
     }
 
-    /** Where one class file is: an entry of a jar, or of a jar inside an Android library. */
     private static final class Location {
         final Archive archive;
         final ZipFile zip;
 
-        /** The jar inside an Android library that holds the class; null for a plain jar. */
         final ZipEntry jar;
 
         Location(Archive archive, ZipFile zip, ZipEntry jar) {
@@ -376,11 +354,9 @@ final class CodeLookup {
         }
     }
 
-    /** The classes of every archive by binary name; the first archive holding a name wins. */
     private static final class ClassPath implements Closeable {
         final Map<String, Location> classes = new LinkedHashMap<>();
 
-        /** A line for each archive that could not be read and was left out. */
         final StringBuilder skipped = new StringBuilder();
 
         private final List<ZipFile> open = new ArrayList<>();
@@ -447,7 +423,6 @@ final class CodeLookup {
             if (!ANONYMOUS.matcher(binary).matches()) classes.putIfAbsent(binary, location);
         }
 
-        /** Classes a name matches: a fully qualified name exactly, else by its simple name. */
         List<String> named(String name) {
             String candidate = name.replace('.', '/');
             while (true) {
@@ -468,7 +443,6 @@ final class CodeLookup {
             return found;
         }
 
-        /** The class, then the classes and interfaces it extends that are on the path. */
         List<ClassFile> hierarchy(ClassFile start) throws IOException {
             List<ClassFile> found = new ArrayList<>(List.of(start));
             Set<String> seen = new HashSet<>(Set.of(start.name));

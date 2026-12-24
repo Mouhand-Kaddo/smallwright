@@ -11,10 +11,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The declarations in one class file, read from its bytes as Java source would write them. The
- * class is never loaded, run or verified as code; a malformed class file is refused whole.
- */
 final class ClassFile {
     static final int MAX_BYTES = 1024 * 1024;
 
@@ -38,7 +34,6 @@ final class ClassFile {
     private static final int CLASS = 7;
     private static final int STRING = 8;
 
-    /** One field, constructor or method. */
     static final class Member {
         final String name, descriptor;
         final boolean method;
@@ -82,10 +77,8 @@ final class ClassFile {
         }
     }
 
-    /** The binary name, such as {@code android/view/View$OnClickListener}. */
     final String name;
 
-    /** The binary name of the superclass; null for {@code java/lang/Object}. */
     final String superName;
 
     final List<String> interfaceNames;
@@ -127,7 +120,6 @@ final class ClassFile {
         }
     }
 
-    /** Public and protected members: constructors, then fields, then methods, each by name. */
     List<Member> members() {
         List<Member> constructors = new ArrayList<>(), named = new ArrayList<>();
         for (Member method : methods)
@@ -142,7 +134,6 @@ final class ClassFile {
         return members;
     }
 
-    /** The class as its declaration would start, such as {@code public class a.B extends a.C}. */
     String declaration() {
         boolean isInterface = (access & INTERFACE) != 0;
         StringBuilder text = new StringBuilder(deprecated ? "@Deprecated " : "");
@@ -167,7 +158,6 @@ final class ClassFile {
         return text.toString();
     }
 
-    /** The member as Java source declares it, with a constant's value. */
     String declaration(Member member) {
         StringBuilder text = new StringBuilder(member.deprecated ? "@Deprecated " : "");
         int flags = member.access;
@@ -201,7 +191,6 @@ final class ClassFile {
         return text.toString();
     }
 
-    /** The name a constructor has in source, such as {@code OnClickListener}. */
     String simpleName() {
         String display = Types.display(name);
         return display.substring(display.lastIndexOf('.') + 1);
@@ -547,7 +536,6 @@ final class ClassFile {
         }
     }
 
-    /** Descriptors and generic signatures, written as Java source types. */
     private static final class Types {
         static final class Method {
             final String typeParameters, result;

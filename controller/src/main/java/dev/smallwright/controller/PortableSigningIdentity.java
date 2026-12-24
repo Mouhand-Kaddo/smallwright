@@ -19,7 +19,6 @@ import javax.security.auth.x500.X500Principal;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
-/** A newly generated software signer; no current project key is read here. */
 final class PortableSigningIdentity {
     private static final int KEY_BITS = 3072;
     private static final int MAX_DER_BYTES = 16 * 1024;

@@ -17,7 +17,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Each run limit ends a run at the right step with the right message; none is on by default. */
 public final class StepRunLimitsTest {
     private static final String MAIN = "java/dev/smallwright/generated/counter/MainActivity.java";
     private static final String SCREEN = "java/dev/smallwright/generated/counter/ListScreen.java";

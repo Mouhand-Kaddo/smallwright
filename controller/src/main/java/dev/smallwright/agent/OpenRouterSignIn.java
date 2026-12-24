@@ -20,11 +20,6 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.regex.Pattern;
 
-/**
- * One OpenRouter sign-in without a callback (OAuth PKCE, headless): the person approves on
- * OpenRouter's page, which shows a one-time code; the pasted code and this sign-in's verifier are
- * exchanged for a key the person owns. Nothing on this phone listens for a reply.
- */
 public final class OpenRouterSignIn {
     static final String EXCHANGE = "https://openrouter.ai/api/v1/auth/keys";
     private static final String AUTHORIZE = "https://openrouter.ai/auth";
@@ -32,7 +27,6 @@ public final class OpenRouterSignIn {
     private static final int MAX_REPLY_BYTES = 16 * 1024;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    /** OpenRouter refused the code: mistyped, already used, or older than ten minutes. */
     public static final class RefusedCode extends IOException {
         RefusedCode() {
             super("OpenRouter refused the sign-in code");
@@ -51,7 +45,6 @@ public final class OpenRouterSignIn {
         return new OpenRouterSignIn(base64Url(random));
     }
 
-    /** OpenRouter's page to open in the browser; it names the new key Smallwright. */
     public String authorizationUrl() {
         return AUTHORIZE
                 + "?code_challenge="
@@ -69,10 +62,6 @@ public final class OpenRouterSignIn {
         }
     }
 
-    /**
-     * The key for the code the person pasted, as caller-owned ASCII bytes that pass the same check
-     * as a pasted key. Call off the UI thread.
-     */
     public byte[] exchange(String pasted) throws IOException {
         return exchange(pasted, ModelProvider.OPENROUTER::open);
     }

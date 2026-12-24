@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.junit.Test;
 
-/** Library manifests merged into the app's before the manifest policy checks the result. */
 public final class LibraryManifestMergeTest {
     private static final String PACKAGE =
             "dev.smallwright.generated.app0123456789abcdef0123456789abcdef";

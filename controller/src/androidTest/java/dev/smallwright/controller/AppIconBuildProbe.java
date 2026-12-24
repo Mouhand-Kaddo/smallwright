@@ -44,14 +44,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * A run on a disposable project in an isolated registry, built with the real worker. In case {@code
- * app}, scripted OpenRouter replies over a fake connection call make_app_icon and make_image, whose
- * image replies are a fixed PNG file, show the picture in a layout and rename the app; nothing
- * leaves the phone. In cases {@code named} and {@code unnamed}, DeepSeek V4.1 Flash runs with the
- * saved key and without app icons, so no image request can be made, and the builder names the app
- * from the request or picks a name.
- */
 final class AppIconBuildProbe {
     static final String LABEL = "Leaf Notes";
     static final String PICTURE = "leaf_banner";
@@ -354,7 +346,6 @@ final class AppIconBuildProbe {
         return streamed(reply(ModelChoice.DEFAULT.id, "stop", message, "0.0001"));
     }
 
-    /** The reply as OpenRouter streams it: one chunk, the usage chunk, then [DONE]. */
     private static String streamed(String reply) {
         JsonObject root = com.google.gson.JsonParser.parseString(reply).getAsJsonObject();
         JsonObject choice = root.getAsJsonArray("choices").get(0).getAsJsonObject();
@@ -371,7 +362,6 @@ final class AppIconBuildProbe {
         return "data: " + words + "\n\ndata: " + root + "\n\ndata: [DONE]\n\n";
     }
 
-    /** Android's decoder, as the builder uses it, refuses what the image model must not send. */
     private static String decodeChecks() throws Exception {
         StringBuilder seen = new StringBuilder();
         byte[] jpeg = encoded(256, Bitmap.CompressFormat.JPEG);
@@ -513,7 +503,6 @@ final class AppIconBuildProbe {
         return root.toString();
     }
 
-    /** Answers each request with the next scripted reply; nothing is sent anywhere. */
     private static final class Scripted extends HttpURLConnection {
         private final Deque<String> replies;
         private final ByteArrayOutputStream body = new ByteArrayOutputStream();

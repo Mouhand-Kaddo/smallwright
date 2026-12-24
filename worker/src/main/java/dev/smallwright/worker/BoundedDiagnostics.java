@@ -4,12 +4,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
-/** Keeps compiler diagnostics and Binder error responses within one fixed byte budget. */
 final class BoundedDiagnostics extends OutputStream {
     static final int MAX_BYTES = 16_384;
     private static final String TRUNCATED = "\n[diagnostics truncated]";
     private static final byte[] MARKER = TRUNCATED.getBytes(StandardCharsets.UTF_8);
-    // Leave room if the last captured byte cuts through one UTF-8 code point.
     private static final int CAPTURE_BYTES = MAX_BYTES - MARKER.length - 4;
 
     private final ByteArrayOutputStream captured = new ByteArrayOutputStream();

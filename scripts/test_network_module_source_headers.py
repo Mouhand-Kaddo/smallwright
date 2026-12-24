@@ -1,11 +1,4 @@
 #!/usr/bin/env python3
-"""Opt-in source-only regression for module-classpath hidden override extraction.
-
-This preserves diagnostic archives/logs under ignored toolchains. It is not an
-SDK compatibility or redistribution pass and never changes worker inputs.
-Pinned annotation support includes existing upstream r4 module-utils sources;
-this focused extraction is not a canonical complete r2 Soong build.
-"""
 
 import hashlib
 import json
@@ -51,7 +44,6 @@ def digest(path):
 
 
 def tool_identity(jdk, metalava):
-    """Fingerprint installed host tools without executing them or reading environment."""
     installation = metalava.parent.parent
     jars = sorted((installation / "lib").glob("*.jar"))
     if not jars:
@@ -101,7 +93,7 @@ class NetworkModuleHeadersIntegrationTest(unittest.TestCase):
         def save():
             (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
-        save()  # Preserve source/tool identity before the first tool launch.
+        save()
 
         def run(name, command, expected=0):
             started = time.monotonic()
@@ -166,10 +158,6 @@ public class SixCalls {
                  if name.startswith("framework-flags-r2-public-modules/java/")]
         policy = PROBE / "framework-flags-r2-public-modules/exportable-flags-config.xml"
         history = PROBE / "api35-release-20261002/ap3a-filtered/filtered-api.txt"
-        # Actual module extraction classpaths are scope-specific. This proves the
-        # base module_current seam only, retaining bounded source graph limits.
-        # Wi-Fi receives no module flag filter: these two selected raw files have
-        # no FlaggedApi declarations. This is not full Wi-Fi release selection.
         modules = [
             ("connectivity-t", "android.net", [],
              [raw / "framework-t/src/android/net/EthernetNetworkSpecifier.java"]),

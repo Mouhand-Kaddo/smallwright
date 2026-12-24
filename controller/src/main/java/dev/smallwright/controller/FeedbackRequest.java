@@ -2,7 +2,6 @@ package dev.smallwright.controller;
 
 import java.nio.charset.StandardCharsets;
 
-/** User-entered observations only; no implicit install, crash, or device evidence. */
 final class FeedbackRequest {
     private static final int MAX_FEEDBACK_BYTES = 4096;
     private static final String PREFIX =

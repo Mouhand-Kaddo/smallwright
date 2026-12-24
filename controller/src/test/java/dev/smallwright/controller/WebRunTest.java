@@ -22,7 +22,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** fetch_web and web searches in a run: a scripted model, scripted pages, a real project store. */
 public final class WebRunTest {
     private static final String GUIDE =
             "https://developer.android.com/guide/topics/ui/declaring-layout";

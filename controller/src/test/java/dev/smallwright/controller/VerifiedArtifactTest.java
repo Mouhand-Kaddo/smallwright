@@ -61,8 +61,6 @@ public final class VerifiedArtifactTest {
                     @Override
                     public void write(byte[] bytes, int offset, int length) throws IOException {
                         if (!changed) {
-                            // Change bytes not yet read after the first chunk has reached the
-                            // destination.
                             try (RandomAccessFile replacement = new RandomAccessFile(apk, "rw")) {
                                 replacement.seek(19_999);
                                 replacement.write(1);

@@ -13,11 +13,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * What a backup keeps of one project: its name, saved source, brief, last app version and the key
- * that signs its updates. The encoded form holds the private key, so it only ever goes into a
- * {@link BackupArchive}.
- */
 final class ProjectBackup {
     private static final int FORMAT = 1;
     private static final int MAX_NAME_BYTES = 1024;
@@ -28,7 +23,6 @@ final class ProjectBackup {
     final String projectId;
     final String title;
 
-    /** The highest version the project's app was built with, at least 1. */
     final int versionCode;
 
     final Map<String, byte[]> files;
@@ -75,7 +69,6 @@ final class ProjectBackup {
         this.lineage = lineage.clone();
     }
 
-    /** Holds the private key: erase it after use. */
     byte[] encode() throws GeneralSecurityException {
         WipingOutput bytes = new WipingOutput();
         byte[] key = signer.exportPkcs8();

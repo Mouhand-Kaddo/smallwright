@@ -9,7 +9,6 @@ import com.google.gson.JsonParser;
 import java.util.List;
 import org.junit.Test;
 
-/** The ask tool's round: its schema, strict argument checks, saved form and answer message. */
 public final class QuestionRoundTest {
     private static JsonObject question(String text, String recommended, String... others) {
         JsonObject question = new JsonObject();

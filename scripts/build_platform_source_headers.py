@@ -156,8 +156,6 @@ def _validated_libcore_warning_policy(manifest: Path,
     if not eligible:
         raise BuildError("Libcore warning policy selects no contributed packages")
     path, source_digest = contributions[index]
-    # Exact selectors scope the upstream pattern to this contribution. Applying
-    # its broad positive wildcard to aggregated stubs would affect other modules.
     return {"path": str(policy), "sha256": expected,
             "upstream_pattern": LIBCORE_WARNING_PATTERN,
             "contribution": {"path": str(path), "sha256": source_digest,
@@ -167,7 +165,6 @@ def _validated_libcore_warning_policy(manifest: Path,
 
 
 def _quote_argfile(value: str) -> str:
-    """Quote one javac argument using the JDK argument-file grammar."""
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
@@ -278,7 +275,6 @@ def build(args: BuildArguments) -> Path:
     if not javac.is_file() or not annotation_sources.is_dir():
         raise BuildError("Expected JDK bin/javac and annotation source directory")
 
-    # Hash validation is complete before this first output creation.
     output.mkdir(parents=True)
     (output / "logs").mkdir()
     for directory in ("stubs", "classes-public", "classes-private"):
@@ -358,8 +354,6 @@ def build(args: BuildArguments) -> Path:
         private = output / "classes-private"
         compile_stubs(output / "stubs", public, private)
         if release_filter is not None:
-            # Signature-text codebases are prefiltered in Metalava. Load the actual
-            # source-built JAR model so stock flag reversion applies to declarations.
             unfiltered = output / "unfiltered-headers.jar"
             _write_archive(public, private, unfiltered)
             receipt["unfiltered_archive"] = {"path": str(unfiltered), "sha256": _digest(unfiltered)}
@@ -370,8 +364,6 @@ def build(args: BuildArguments) -> Path:
             filtered_stubs = output / "filtered-stubs"
             filtered_stubs.mkdir()
             filtered_api = output / "filtered-api.txt"
-            # Source-current history is an experiment, not a released-ABI assertion.
-            # The separate strict archive comparison remains required for release.
             stage("filter-release-api", [str(metalava), "main", "--include-annotations",
                   *warning_arguments,
                   "--exclude-documentation-from-stubs", "--config-file",

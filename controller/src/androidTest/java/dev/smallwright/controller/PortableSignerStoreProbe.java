@@ -12,7 +12,6 @@ import java.util.Arrays;
 import java.util.UUID;
 import javax.crypto.KeyGenerator;
 
-/** Exercises disposable storage and Keystore state on a real Android runtime. */
 final class PortableSignerStoreProbe {
     private PortableSignerStoreProbe() {}
 
@@ -91,12 +90,11 @@ final class PortableSignerStoreProbe {
                             .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                             .setKeySize(256)
                             .build());
-            generator.generateKey(); // Simulate interruption before identity.bin was written.
+            generator.generateKey();
             try {
                 orphanStore.load();
                 throw new AssertionError("Orphaned key was accepted as an empty store");
             } catch (PortableSignerStore.OrphanedWrappingKeyException expected) {
-                // Recovery adoption can identify this exact interruption window.
             }
             expectFailure(() -> orphanStore.saveNew(PortableSigningIdentity.create(), null));
             PortableSigningIdentity recovered = PortableSigningIdentity.create();

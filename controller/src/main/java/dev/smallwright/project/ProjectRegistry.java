@@ -21,7 +21,6 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
-/** Bounded project catalog in the controller's private projects directory. */
 public final class ProjectRegistry {
     public static final int MAX_PROJECTS = 32;
     private static final int MAGIC = 0x504c5052;
@@ -38,7 +37,6 @@ public final class ProjectRegistry {
         this(projectsDirectory, null);
     }
 
-    /** Android supplies its app-private directory to bound symlink checks below system paths. */
     public ProjectRegistry(File projectsDirectory, File trustedBase) {
         if (projectsDirectory == null)
             throw new IllegalArgumentException("Missing projects directory");
@@ -52,7 +50,6 @@ public final class ProjectRegistry {
         }
     }
 
-    /** Registers the existing fixed project without moving its source or signer. */
     public ProjectIdentity ensureLegacyProject() throws IOException {
         synchronized (LOCK) {
             ensureRoot();
@@ -99,15 +96,10 @@ public final class ProjectRegistry {
         }
     }
 
-    /** Whether this is the first project, which every installation has. */
     public static boolean isOriginal(String id) {
         return LEGACY_ID.equals(id);
     }
 
-    /**
-     * Makes the directory of a project that comes back from a backup under its old id. It is not in
-     * the catalog until {@link #publish}; until then it counts as an interrupted creation.
-     */
     public ProjectIdentity reserve(String id, String title) throws IOException {
         requireDeletable(id);
         String checked = new String(checkedTitle(title), StandardCharsets.UTF_8);
@@ -124,7 +116,6 @@ public final class ProjectRegistry {
         }
     }
 
-    /** Adds a reserved project to the catalog. */
     public void publish(ProjectIdentity reserved) throws IOException {
         requireDeletable(reserved.id());
         synchronized (LOCK) {
@@ -139,10 +130,6 @@ public final class ProjectRegistry {
         }
     }
 
-    /**
-     * Removes the project from the catalog. Its directory stays as the marker for unfinished
-     * deletion until {@link #purge} removes it.
-     */
     public void unpublish(String id) throws IOException {
         requireDeletable(id);
         synchronized (LOCK) {
@@ -160,7 +147,6 @@ public final class ProjectRegistry {
         }
     }
 
-    /** Deletes an unpublished project's directory; does nothing when it is already gone. */
     public void purge(String id) throws IOException {
         requireDeletable(id);
         synchronized (LOCK) {
@@ -179,7 +165,6 @@ public final class ProjectRegistry {
         }
     }
 
-    /** Ids of interrupted creations or deletions, other than the recreated original project. */
     public List<String> unpublished() throws IOException {
         synchronized (LOCK) {
             ensureRoot();
@@ -243,7 +228,6 @@ public final class ProjectRegistry {
                 requireDirectory(entry);
                 Path metadata = entry.resolve(METADATA);
                 rejectSymlink(metadata);
-                // An interrupted creation has no published metadata and is not a project.
                 if (!Files.exists(metadata, LinkOption.NOFOLLOW_LINKS)) continue;
                 projects.add(readProject(entry, name));
                 if (projects.size() > MAX_PROJECTS) throw new IOException("Project limit exceeded");

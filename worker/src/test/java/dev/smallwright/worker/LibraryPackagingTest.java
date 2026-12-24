@@ -18,9 +18,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/**
- * Libraries too large for one dex file are packaged as every classesN.dex, with their resources.
- */
 public final class LibraryPackagingTest {
     private static final String PACKAGE = "dev.smallwright.generated.counter";
 
@@ -42,7 +39,6 @@ public final class LibraryPackagingTest {
         return file;
     }
 
-    /** A library whose two classes hold more fields than one dex file can name. */
     private File largeLibrary() throws Exception {
         File directory = temporary.newFolder("large-src", "org", "example", "large");
         List<File> sources = new ArrayList<>();
@@ -150,7 +146,6 @@ public final class LibraryPackagingTest {
         assertFalse(names.toString(), names.contains("res/raw/x"));
     }
 
-    /** Each entry's name and the offset of its data, read as zipalign does from the headers. */
     static Map<String, Long> dataOffsets(File apk) throws IOException {
         Map<String, Long> offsets = new LinkedHashMap<>();
         try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(apk, "r")) {

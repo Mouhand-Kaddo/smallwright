@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Validation and opt-in real source-only libcore header-builder regressions."""
 
 import json
 import os
@@ -84,7 +83,6 @@ class LibcorePolicyValidationTest(unittest.TestCase):
              "dalvik", "dalvik.deep", "java.io")))
         self.document["contributions"][0]["sha256"] = digest(self.api)
         self.manifest.write_text(json.dumps(self.document))
-        # Observe the public failure receipt after validation; no tool is executed.
         with patch.object(builder.subprocess, "Popen", side_effect=OSError("intentional launch failure")):
             with self.assertRaisesRegex(builder.BuildError, "intentional launch failure"):
                 builder.build(self.arguments)
@@ -156,7 +154,6 @@ class LibcoreHeaderBuilderIntegrationTest(unittest.TestCase):
         bp = api.parent.parent / "JavaLibrary.bp"
         packages = sorted(set(re.findall(r"^package ([\w.]+) \{", api.read_text(), re.M)))
         self.assertEqual(79, len(packages))
-        # Upstream PackageFilter foo.* includes foo itself, not just descendants.
         eligible = {p for p in packages
                     if not (p == "android" or p.startswith("android.") or
                             p == "dalvik" or p.startswith("dalvik."))
@@ -180,7 +177,7 @@ class LibcoreHeaderBuilderIntegrationTest(unittest.TestCase):
         def save():
             (output / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
 
-        save()  # All source, policy, history, helper and actual tool pins precede tools.
+        save()
         history = ROOT / "toolchain/platform-api35-filtered-source-history.json"
         flags = PROBE / "framework-flags-r2-public-modules/exportable-flags-config.xml"
         selection = output / "release-filter.json"
@@ -248,7 +245,6 @@ class LibcoreHeaderBuilderIntegrationTest(unittest.TestCase):
                                          "removed_classes": sorted(set(before) - set(after))}
         save()
         self.assertFalse(changes, "Final metadata, including history replacements, differs; see receipt")
-        # Literal upstream flagged declarations absent from the proven released profile.
         self.assertNotIn("android/crypto/hpke/Hpke.class", after)
         os_class = ClassFile(after["android/system/Os.class"], "android/system/Os.class")
         self.assertNotIn(("madvise", "(JJI)V"), os_class.methods)

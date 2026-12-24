@@ -38,7 +38,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Opt-in fresh authored project; normal visible phone Build; never touches frozen suite source. */
 final class DialogResourceProbe {
     private static final String PREFS = "dialog-resource-api28-20261012";
     private static final String TRACE_PREFS = "dialog-resource-trace28-20261012";
@@ -54,7 +53,6 @@ final class DialogResourceProbe {
         return stage;
     }
 
-    /** New physical GREEN case anchored to the preserved independent host compiler RED. */
     static String runFresh(
             Instrumentation in,
             String phase,
@@ -228,7 +226,6 @@ final class DialogResourceProbe {
                     target.getPackageManager().getPackageInfo(project.packageName(), 0);
                     throw new AssertionError("Fresh generated package already installed");
                 } catch (PackageManager.NameNotFoundException absent) {
-                    /* No prior app data. */
                 }
                 Map<String, byte[]> files = fixture(in, project);
                 int staged = source.stageRecoverySources(0, files);
@@ -242,7 +239,6 @@ final class DialogResourceProbe {
                                 .putString("chat", chat.id)
                                 .putInt("revision", 1)
                                 .putString("snapshotSha256", snapshotHash(files)));
-                // Finish this stale editor without selection restoration. Next process binds R1.
                 return "Dialog native2 prepare " + describeFresh(project, source, pins) + "\n";
             }
             stage = "FRESH_OWN_PROJECT";
@@ -429,7 +425,6 @@ final class DialogResourceProbe {
                     target.getPackageManager().getPackageInfo(project.packageName(), 0);
                     throw new AssertionError("Fresh package already installed");
                 } catch (PackageManager.NameNotFoundException absent) {
-                    /* No existing app data. */
                 }
                 Map<String, byte[]> files = fixture(in, project);
                 int staged = source.stageRecoverySources(0, files);
@@ -567,9 +562,6 @@ final class DialogResourceProbe {
         }
     }
 
-    /**
-     * Independent once-only Binder observation; no UI, source promotion or artifact publication.
-     */
     private static String trace(
             Instrumentation in,
             Context target,
@@ -825,7 +817,6 @@ final class DialogResourceProbe {
                     try {
                         traceMarker(in, "PENDING_NO_STOP_OR_RETRY");
                     } catch (RuntimeException unavailable) {
-                        // A status transport failure must not abandon the actual Binder call.
                     }
                 } catch (InterruptedException pending) {
                     interrupted = true;
@@ -842,7 +833,6 @@ final class DialogResourceProbe {
         in.sendStatus(0, status);
     }
 
-    /** Reads only the reserved title's existing catalog entry and committed snapshot metadata. */
     private static String diagnose(Context target, String observation) throws Exception {
         stage = "DIAGNOSE_REGISTRY";
         File root = new File(target.getFilesDir(), "projects");

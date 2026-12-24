@@ -25,8 +25,6 @@ static void *thread_body(void *ignored) {
 int main(int argc, char **argv) {
     owner = getpid();
     if (argc == 4 && strcmp(argv[1], "refuse-policy") == 0) {
-        /* Real kernel denial of a later filter install in this test child only.
-         * The production guard must refuse to exec its actual AAPT2 sibling. */
         struct sock_filter refuse[] = {
             BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, arch)),
             BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, POLICY_ARCH, 1, 0),
@@ -76,7 +74,6 @@ int main(int argc, char **argv) {
                 result > 0, observed_errno, owner);
         return 0;
     }
-    /* A process clone using CLONE_VM (vfork-style) still must not be allowed. */
     errno = 0;
     _Alignas(16) char child_stack[16384];
     long clone_result = clone(child_exit, child_stack + sizeof(child_stack), CLONE_VM | SIGCHLD, NULL);

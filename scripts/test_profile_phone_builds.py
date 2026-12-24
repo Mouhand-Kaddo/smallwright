@@ -1,4 +1,3 @@
-"""Synthetic host orchestration tests. No ADB, APK, compiler or physical evidence."""
 import contextlib
 import io
 import json

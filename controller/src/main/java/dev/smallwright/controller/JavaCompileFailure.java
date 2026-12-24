@@ -3,7 +3,6 @@ package dev.smallwright.controller;
 import dev.smallwright.protocol.CompilerDiagnostics;
 import java.io.IOException;
 
-/** Fixed classification for an ECJ Java source compilation failure from the worker. */
 final class JavaCompileFailure extends IOException {
     final CompilerDiagnostics.Report diagnostics;
 

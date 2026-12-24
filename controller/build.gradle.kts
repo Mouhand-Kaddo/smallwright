@@ -75,7 +75,6 @@ android {
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
-/** Copies the worker APK of the same build type into this app's assets as worker.apk. */
 abstract class BundleWorkerApk : DefaultTask() {
     @get:InputDirectory abstract val workerApks: DirectoryProperty
 
@@ -117,7 +116,6 @@ dependencies {
     implementation("org.bouncycastle:bcprov-jdk18on:1.86")
     implementation("org.bouncycastle:bcutil-jdk18on:1.86")
     implementation("com.google.code.gson:gson:2.11.0") {
-        // Compile-time annotations only; the runtime parser is already cached.
         exclude(group = "com.google.errorprone", module = "error_prone_annotations")
     }
     testImplementation(libs.junit)

@@ -22,12 +22,6 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Google's Maven repository and Maven Central, and nothing else. Every file is checked against the
- * strongest checksum the repository publishes for it (SHA-512, then SHA-256, then SHA-1) and kept
- * in a controller-private cache keyed by repository and coordinates, so later builds work offline.
- * Redirects are never followed.
- */
 public final class MavenRepositories {
     public static final String GOOGLE = "Google's Maven repository";
     public static final String CENTRAL = "Maven Central";
@@ -41,7 +35,6 @@ public final class MavenRepositories {
     private static final Pattern ARTIFACT_ELEMENT =
             Pattern.compile("<([A-Za-z0-9_.-]+)\\s+versions=\"([^\"]*)\"\\s*/>");
 
-    /** Where the two repositories and their search services live. */
     public static final class Endpoints {
         final String googleBase, centralBase, centralSearch;
 
@@ -58,7 +51,6 @@ public final class MavenRepositories {
                     "https://repo1.maven.org/maven2/",
                     "https://search.maven.org/solrsearch/select");
 
-    /** A checked file in the cache. */
     static final class Fetched {
         final File file;
         final String sha256;
@@ -79,10 +71,6 @@ public final class MavenRepositories {
         this.endpoints = endpoints;
     }
 
-    /**
-     * One file of a library version, from {@code repository} or, when that is null, from Google's
-     * repository if it has the file and otherwise Maven Central.
-     */
     Fetched file(Library library, String name, long maxBytes, String repository)
             throws IOException {
         String[] order =
@@ -100,7 +88,6 @@ public final class MavenRepositories {
         throw new IOException(name + " is not on " + repository);
     }
 
-    /** The highest stable version either repository lists for {@code group:artifact}. */
     public String newestStableVersion(String group, String artifact) throws IOException {
         String path = group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml";
         for (String from : new String[] {GOOGLE, CENTRAL}) {
@@ -123,11 +110,6 @@ public final class MavenRepositories {
         throw new IOException(group + ":" + artifact + " is not on " + GOOGLE + " or " + CENTRAL);
     }
 
-    /**
-     * Libraries matching {@code query}, as {@code group:artifact (newest version)} lines: Maven
-     * Central's search, then Google's group index. Search answers carry no checksum; only names
-     * that are valid coordinates are kept.
-     */
     public List<String> search(String query, int limit) throws IOException {
         List<String> found = new ArrayList<>();
         IOException failure = null;

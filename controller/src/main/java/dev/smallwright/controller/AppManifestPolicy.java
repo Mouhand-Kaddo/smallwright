@@ -14,11 +14,6 @@ import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
 import org.xml.sax.InputSource;
 
-/**
- * The rules the controller applies to the manifest the model writes, before every build. It forces
- * what the harness owns (package, version, SDK levels, backup), refuses what would weaken
- * installation, and leaves everything else, permissions and components included, to the model.
- */
 final class AppManifestPolicy {
     static final String PATH = "AndroidManifest.xml";
     static final int MAX_BYTES = 64 * 1024;
@@ -33,7 +28,6 @@ final class AppManifestPolicy {
     private static final List<String> FLAGS = List.of("debuggable", "testOnly", "persistent");
     private static final List<String> TASKS = List.of("application", "activity", "activity-alias");
 
-    /** The manifest breaks a rule; the message tells the model how to fix it. */
     static final class Refused extends IOException {
         Refused(String message) {
             super(message);
@@ -47,11 +41,6 @@ final class AppManifestPolicy {
         return normalize(parse(manifest), packageName, versionCode);
     }
 
-    /**
-     * Normalizes the app's manifest with the project's Android library manifests (library name to
-     * manifest text) merged in. The app's own manifest must pass alone, and the rules then apply to
-     * the merged result, so a library cannot bring in what the app may not declare.
-     */
     static String normalize(
             String manifest, String packageName, int versionCode, Map<String, String> libraries)
             throws IOException {
@@ -102,10 +91,6 @@ final class AppManifestPolicy {
         return Serializer.write(root);
     }
 
-    /**
-     * The manifest with the app's icon and round icon set to {@code icon}, and a launcher activity
-     * that declares its own icon pointed at it too.
-     */
     static String withIcon(String manifest, String icon) throws Refused {
         Element root = parse(manifest).getDocumentElement();
         String prefix = androidPrefix(root);
@@ -120,7 +105,6 @@ final class AppManifestPolicy {
         return Serializer.write(root);
     }
 
-    /** The full class name of the launcher activity, or null when the manifest names none. */
     static String launcherClass(String manifest, String packageName) {
         try {
             Document document = parse(manifest);
@@ -132,7 +116,6 @@ final class AppManifestPolicy {
         }
     }
 
-    /** The application and component classes the manifest names inside the project's package. */
     static List<String> projectClasses(String manifest, String packageName) throws IOException {
         Element application = application(parse(manifest).getDocumentElement());
         List<String> names = new ArrayList<>();

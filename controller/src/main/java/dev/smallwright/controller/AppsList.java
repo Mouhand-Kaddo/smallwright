@@ -15,16 +15,11 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * What the list of apps says about each project. It only describes: it trusts the receipt and the
- * installed version number, and nothing is installed or accepted on its word.
- */
 final class AppsList {
     private static final int ICON_DP = 36;
 
     private AppsList() {}
 
-    /** One row per project, in the same order; reads files, so not on the main thread. */
     static List<AppRow> read(
             Context context, List<ProjectIdentity> projects, ChatStore chats, String runningId) {
         List<AppRow> rows = new ArrayList<>();
@@ -52,7 +47,6 @@ final class AppsList {
         return rows;
     }
 
-    /** The title of the chat the project opens on: the one last picked, else the newest. */
     private static String openChat(Context context, ProjectIdentity project, ChatStore store)
             throws IOException {
         List<ChatStore.Chat> chats = store.listChats(project.id());
@@ -76,7 +70,6 @@ final class AppsList {
         }
     }
 
-    /** Where a project at {@code revision} stands, given its last build and installed version. */
     static AppRowState state(int revision, SignedArtifactReceipt.Claim built, Long installed) {
         if (built.revision() != revision) return AppRowState.IDLE;
         return installed != null && installed == built.versionCode()
@@ -92,7 +85,6 @@ final class AppsList {
         }
     }
 
-    /** The app's own icon, or null when it has none and Android would show a stand-in. */
     private static Bitmap icon(Context context, PackageInfo installed) {
         if (installed == null
                 || installed.applicationInfo == null

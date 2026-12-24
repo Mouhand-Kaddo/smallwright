@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Profile the one-shot physical A33 larger-build fixture from the repository root.
-
-Requires verified installed harness APKs. Raw results remain in ignored toolchains.
-No credentials, generated install/export, data clearing, retry or timeout kill.
-On any observation failure inspect the original recorded host handles; only an
-original terminal controller permits release of the worker observer. Memory is
-sampled, includes instrumentation overhead, and is not an exact pipeline peak.
-"""
 import argparse, datetime, json, pathlib, re, subprocess, time, uuid
 p = pathlib.Path('toolchains/alpha-build-resources-20261011')
 parser = argparse.ArgumentParser()

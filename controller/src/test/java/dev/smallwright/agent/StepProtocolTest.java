@@ -10,7 +10,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.Test;
 
-/** One request of a run over a fake connection: tool calls parsed, bad replies refused. */
 public final class StepProtocolTest {
     private static final byte[] KEY = "dummy-key".getBytes(StandardCharsets.US_ASCII);
     private static final String CONTEXT = "secret-context-marker";
@@ -344,7 +343,6 @@ public final class StepProtocolTest {
         assertFalse(problem, problem.contains("argument-marker"));
     }
 
-    /** What the model is told about its first call, which must not be able to run. */
     private static String problem(JsonObject reply) throws Exception {
         RunTools.Call call = send(reply).calls.get(0);
         assertNotNull(call.problem);

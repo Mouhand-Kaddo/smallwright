@@ -8,7 +8,6 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
-/** Offline simulated OpenRouter responses for a model the person picked. */
 public class ModelChoiceTest {
     private static final ModelChoice SONNET =
             new ModelChoice(

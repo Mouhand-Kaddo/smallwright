@@ -25,7 +25,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Builds only its own disposable UI-created project; never invokes a provider or installer. */
 final class PhoneOfflineBuildProbe {
     private static final String PREFS = "phone-offline-build-probe";
     private static final String ORIGINAL = "\"Increment\"";
@@ -42,7 +41,6 @@ final class PhoneOfflineBuildProbe {
         Context target = instrumentation.getTargetContext();
         if (!"prepare".equals(phase) && !"build".equals(phase) && !"restore".equals(phase))
             throw new AssertionError("Unknown offline probe phase");
-        // Refuse before starting an Activity, touching prefs, or changing source/UI.
         if (!"prepare".equals(phase)) requireOffline(target, confirmed);
         SharedPreferences pins = target.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         if ("prepare".equals(phase) && pins.contains("project"))

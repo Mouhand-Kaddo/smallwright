@@ -1,12 +1,4 @@
 #!/usr/bin/env python3
-"""Profile a guarded owned A33 workspace from the host; no worker instrumentation.
-
-Run from the repository root after verifying installed harness APKs. No model,
-credentials, generated installation/export, resets, retries or timeout kills.
-Numeric process observations and scoped scratch metadata remain ignored. A
-sampled maximum is not an exact simultaneous pipeline peak. On any failure
-inspect the recorded original controller handle before taking another action.
-"""
 import argparse
 import datetime
 import json
@@ -37,7 +29,6 @@ def parse_children(text, worker_pid, worker_uid):
 
 def parse_selection(returncode, stdout, stderr, worker_pid, worker_uid):
     children = parse_children(stdout, worker_pid, worker_uid)
-    # Android toybox ps reports no matching rows with exit 1 and only its header.
     assert not stderr.strip() and (returncode == 0 or returncode == 1 and not children), 'Numeric direct-child selector unavailable'
     return children
 
@@ -67,7 +58,6 @@ def main():
         return subprocess.run(adb + list(arguments), capture_output=True, text=True, timeout=12)
 
     def shell(*arguments):
-        # ADB joins remote arguments: quote each literal, including sed programs.
         return call('shell', shlex.join(arguments))
 
     def run(*arguments):

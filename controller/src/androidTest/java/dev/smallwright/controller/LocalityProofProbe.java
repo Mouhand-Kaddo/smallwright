@@ -17,7 +17,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipFile;
 
-/** Builds a changed native APK under the installed worker's network-denied UID. */
 final class LocalityProofProbe {
     private static final String WORKER_PACKAGE = "dev.smallwright.worker";
     private static final String INTERNET = "android.permission.INTERNET";

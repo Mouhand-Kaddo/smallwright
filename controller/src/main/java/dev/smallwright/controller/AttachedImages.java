@@ -12,20 +12,11 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
-/**
- * The pictures the person attached to one message, already shrunk on this phone to JPEG. They go
- * with that message only, after its text, as chat completions image parts.
- */
 final class AttachedImages {
     static final int MAX_COUNT = ChatStore.MAX_MESSAGE_IMAGES;
 
-    /** The longest side, in pixels, a picture is shrunk to before it is attached. */
     static final int MAX_SIDE = 1568;
 
-    /**
-     * Tokens one picture is assumed to take until the model reports its count: a 1568 by 1568
-     * picture at 750 pixels a token, rounded up.
-     */
     static final int ESTIMATED_TOKENS = 4000;
 
     static final AttachedImages NONE = new AttachedImages(List.of());
@@ -52,14 +43,12 @@ final class AttachedImages {
         return jpegs.size();
     }
 
-    /** Copies of the JPEG bytes, in the order picked. */
     List<byte[]> bytes() {
         List<byte[]> copies = new ArrayList<>();
         for (byte[] jpeg : jpegs) copies.add(jpeg.clone());
         return copies;
     }
 
-    /** The message content: the text alone, or the text followed by one image part a picture. */
     JsonElement userContent(String text) {
         if (jpegs.isEmpty()) return new JsonPrimitive(text);
         JsonArray parts = new JsonArray();
@@ -78,14 +67,12 @@ final class AttachedImages {
         return parts;
     }
 
-    /** The bytes the data URLs take in a request. */
     int dataUrlBytes() {
         int bytes = 0;
         for (byte[] jpeg : jpegs) bytes += dataUrl(jpeg).length();
         return bytes;
     }
 
-    /** How many image parts {@code messages} hold, and the bytes their data URLs take. */
     static int[] pictures(JsonArray messages) {
         int count = 0;
         int bytes = 0;
@@ -102,7 +89,6 @@ final class AttachedImages {
         return new int[] {count, bytes};
     }
 
-    /** SHA-256 over every picture's length and bytes, in order. */
     String digest() {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -123,7 +109,6 @@ final class AttachedImages {
         }
     }
 
-    /** Why Send is refused with these pictures and this model, or null when it is not. */
     String refusal(ModelChoice model) {
         if (jpegs.isEmpty() || model.readsImages) return null;
         if (!model.provider.isOpenRouter())
@@ -134,7 +119,6 @@ final class AttachedImages {
                 + " Nothing was sent.";
     }
 
-    /** The size a picture is shrunk to: its longest side at most {@link #MAX_SIDE}. */
     static int[] fitWithin(int width, int height) {
         if (width < 1 || height < 1) throw new IllegalArgumentException("Invalid picture size");
         int longest = Math.max(width, height);

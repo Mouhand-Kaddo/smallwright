@@ -69,7 +69,6 @@ final class PatchApplier {
                 && !isBuilderPath(name, packageName);
     }
 
-    /** A path in the sub-package whose code the builder adds to every build. */
     static boolean isBuilderPath(String name, String packageName) {
         return name.startsWith(
                 "java/"

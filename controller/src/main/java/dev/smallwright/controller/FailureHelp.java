@@ -8,21 +8,17 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Why a build or an installation failed, in a few plain words, and the one tap that fixes it. */
 final class FailureHelp {
     static final String CANCELLED = "Installation cancelled.";
     private static final int MAX_DETAIL_CHARS = 200;
 
-    /** An AAPT2 error in one of the project's own files. */
     private static final Pattern PROJECT_FILE_ERROR =
             Pattern.compile("(?:.*/)?(res/[^\\s:]+|AndroidManifest\\.xml):(\\d+):.*?error: (.+)");
 
     private static final Pattern PRIVATE_DIRECTORY = Pattern.compile("/(?:data|storage)/\\S*/");
 
-    /** What went wrong, for the person. */
     final String reason;
 
-    /** What the button under the reason does, or null when there is nothing to offer. */
     final Fix fix;
 
     private FailureHelp(String reason, Fix fix) {
@@ -30,7 +26,6 @@ final class FailureHelp {
         this.fix = fix;
     }
 
-    /** The build worker died, stalled or lost its connection; the project is not at fault. */
     static boolean workerStumbled(Throwable failure) {
         if (failure instanceof android.os.DeadObjectException) return true;
         String message = failure.getMessage() == null ? "" : failure.getMessage();
@@ -99,11 +94,6 @@ final class FailureHelp {
                 Fix.BUILD_AGAIN);
     }
 
-    /**
-     * What an unsuccessful {@link PackageInstaller} status means. Android's own text is read first:
-     * one public status covers several causes, and a blocked app arrives as an aborted install. No
-     * button is offered where the Install button already on screen is the way to try again.
-     */
     static FailureHelp install(int status, String message, boolean worker) {
         String detail = message == null ? "" : message;
         if (detail.contains("VERIFICATION"))
@@ -139,7 +129,6 @@ final class FailureHelp {
                 "Installation failed." + (detail.isEmpty() ? "" : " " + sentence(detail)), null);
     }
 
-    /** Why an installation could not even be handed to Android. */
     static FailureHelp installStart(Throwable failure) {
         if (StepRun.StorageFull.causedBy(failure))
             return install(PackageInstaller.STATUS_FAILURE_STORAGE, null, false);
@@ -154,7 +143,6 @@ final class FailureHelp {
                 null);
     }
 
-    /** The build worker on the phone is signed with another key, so it is never used. */
     static FailureHelp otherWorker() {
         return new FailureHelp(
                 "The build worker on this phone belongs to another copy of Smallwright.",
@@ -183,7 +171,6 @@ final class FailureHelp {
                 + (more > 0 ? ", and " + more + " more." : ".");
     }
 
-    /** "UndefinedMethod" as "undefined method". */
     private static String words(String name) {
         return name.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(Locale.ROOT);
     }
@@ -205,7 +192,6 @@ final class FailureHelp {
         return other == null ? "." : ": " + sentence(other);
     }
 
-    /** Text from a tool or Android, without private folders, cut to a length for the screen. */
     private static String sentence(String text) {
         String clean = PRIVATE_DIRECTORY.matcher(ContextFilter.redact(text)).replaceAll("").trim();
         if (clean.length() > MAX_DETAIL_CHARS) return clean.substring(0, MAX_DETAIL_CHARS) + "…";

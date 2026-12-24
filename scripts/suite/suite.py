@@ -1,19 +1,4 @@
 #!/usr/bin/env python3
-"""Drive the A33 fixed suite through A33SuiteProbe on a USB phone.
-
-Needs PHONE_SERIAL. APPROVED_MODEL is passed to every probe phase; paid models are refused
-without it. Raw phase output goes to toolchains/alpha-goal-20261017/<log run>/NN-<phase>.txt.
-
-  suite.py run <runId> <promptId> [--continue RUN [--restore]] [--fixture checklist|records]
-              [--resume]
-  suite.py feedback <runId> <promptId> <logRunId> <observation file>
-  suite.py answers <runId> <promptId>
-  suite.py recover <runId> <promptId> <productionRun> <approved context sha256>
-  suite.py accept <runId> <promptId> <checklist record path>
-  suite.py row <runId> <promptId> <install_result> <functional_result> <notes>
-  suite.py ui <texts|click|steps|longClick|setText> [target] [value]
-  suite.py ui steps "longClick:Tea|click:Rename|setText:Tea=Green tea|click:Save"
-"""
 import argparse
 import base64
 import glob

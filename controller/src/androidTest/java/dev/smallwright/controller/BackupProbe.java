@@ -13,10 +13,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Backs up a disposable project on Android with its real Keystore-wrapped signer, deletes it and
- * its keys, and restores it from the encrypted file.
- */
 final class BackupProbe {
     private BackupProbe() {}
 

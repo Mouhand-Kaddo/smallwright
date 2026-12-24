@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** The model list in sections: in use, suggested, free, then all models cheapest per app first. */
 public final class ModelSections {
-    /** One titled run of models; empty sections are left out. */
     public static final class Section {
         public final String title;
         public final List<ModelChoice> models;
@@ -22,10 +20,6 @@ public final class ModelSections {
 
     private ModelSections() {}
 
-    /**
-     * Each model appears once, in the first section it belongs to; the model in use leads only when
-     * it is an OpenRouter model.
-     */
     public static List<Section> of(List<ModelChoice> models, ModelChoice current) {
         Set<String> placed = new HashSet<>();
         List<Section> sections = new ArrayList<>();

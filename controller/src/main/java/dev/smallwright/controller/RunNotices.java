@@ -1,13 +1,9 @@
 package dev.smallwright.controller;
 
-/** Decides which run notification shows as a run works and ends. Called on the main thread. */
 final class RunNotices {
-    /** Where notices appear on the phone. */
     interface Shade {
-        /** Shows this notice in place of any other. */
         void show(RunNotice notice);
 
-        /** Removes every run notice. */
         void clear();
     }
 
@@ -34,7 +30,6 @@ final class RunNotices {
         shade.show(current);
     }
 
-    /** The run waits for an answer; the notice says so unless that chat is on screen. */
     void asking(String text) {
         if (current == null || !current.going()) return;
         question = text;
@@ -62,12 +57,10 @@ final class RunNotices {
         end(null);
     }
 
-    /** Whether Stop on a notice for this run reaches the run working now. */
     boolean stops(String runId) {
         return current != null && current.going() && current.runId.equals(runId);
     }
 
-    /** The chat on screen now; nulls when the screen is not visible. */
     void viewing(String projectId, String chatId) {
         viewedProject = projectId;
         viewedChat = chatId;

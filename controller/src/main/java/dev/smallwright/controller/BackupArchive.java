@@ -17,23 +17,15 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/**
- * The encrypted backup file: a header with a random salt, then records that are each sealed with
- * AES-GCM under a key made from the person's phrase. Each record is bound to the header, its
- * position and whether it is the last, so records cannot be changed, reordered, dropped or added
- * without the phrase. Only one record is in memory at a time.
- */
 final class BackupArchive {
     static final int MIN_PHRASE = 12;
     static final int MAX_PHRASE = 1024;
 
-    /** The most bytes one record may hold: a full project, its brief and its signing identity. */
     static final int MAX_RECORD_BYTES = 18 * 1024 * 1024;
 
     static final int MAX_RECORDS = 64;
 
     private static final byte[] MAGIC = {'S', 'W', 'B', 'K'};
-    // Changing the key derivation or the record format needs a new version.
     private static final byte VERSION = 1;
     private static final int PBKDF2_ITERATIONS = 600_000;
     private static final int SALT_BYTES = 16;
@@ -46,7 +38,6 @@ final class BackupArchive {
         return phrase != null && phrase.length >= MIN_PHRASE && phrase.length <= MAX_PHRASE;
     }
 
-    /** One file's key and the header it belongs to. */
     static final class Key {
         private final byte[] header;
         private final byte[] secret;
@@ -75,7 +66,6 @@ final class BackupArchive {
             Arrays.fill(secret, (byte) 0);
         }
 
-        /** The key is unique to this file, so a record's position is a nonce that never repeats. */
         private Cipher cipher(int mode, int position, boolean last)
                 throws GeneralSecurityException {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -91,7 +81,6 @@ final class BackupArchive {
         }
     }
 
-    /** A new key for a file that is about to be written. */
     static Key newKey(char[] phrase) throws GeneralSecurityException {
         byte[] salt = new byte[SALT_BYTES];
         new SecureRandom().nextBytes(salt);
@@ -100,7 +89,6 @@ final class BackupArchive {
                 phrase);
     }
 
-    /** The key for an existing file; a wrong phrase is only noticed when a record is read. */
     static Key unlock(InputStream input, char[] phrase)
             throws IOException, GeneralSecurityException {
         return new Key(readHeader(new DataInputStream(input)), phrase);
@@ -121,7 +109,6 @@ final class BackupArchive {
         return header;
     }
 
-    /** Writes records in order; without {@link #finish} the file cannot be read to its end. */
     static final class Writer {
         private final DataOutputStream output;
         private final Key key;
@@ -157,7 +144,6 @@ final class BackupArchive {
         }
     }
 
-    /** Reads records in order and refuses a file that was changed or cut short. */
     static final class Reader implements Closeable {
         private final DataInputStream input;
         private final Key key;
@@ -171,7 +157,6 @@ final class BackupArchive {
                 throw new GeneralSecurityException("Backup changed after it was unlocked");
         }
 
-        /** The next record, or null after the last one. */
         byte[] next() throws IOException, GeneralSecurityException {
             if (finished) return null;
             byte[] sealed;

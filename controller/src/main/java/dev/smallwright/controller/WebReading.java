@@ -8,10 +8,6 @@ import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.function.BooleanSupplier;
 
-/**
- * Runs {@code fetch_web}: reads the page, redacts known secrets and returns one part of its text,
- * marked as untrusted data between two lines the page cannot know in advance.
- */
 final class WebReading {
     static final int PART_CHARS = 16_000;
     private static final int SHOWN_CHARS = 60;
@@ -77,7 +73,6 @@ final class WebReading {
                 + ">";
     }
 
-    /** Shows the web searches OpenRouter ran for one reply. */
     static void searched(int searches, RunSteps steps) {
         steps.show(StepKind.DONE, "Searched the web", searches == 1 ? "" : searches + " searches");
     }

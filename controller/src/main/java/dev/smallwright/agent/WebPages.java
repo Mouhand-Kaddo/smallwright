@@ -19,24 +19,16 @@ import java.util.Locale;
 import java.util.Set;
 import javax.net.ssl.HttpsURLConnection;
 
-/**
- * Reads one public web page for the builder: an HTTPS GET with no cookies or credentials, to hosts
- * whose every address is public, checked again on the socket each connection really made, through
- * at most {@link #MAX_REDIRECTS} redirects. Stop ends it; a page that stays silent for {@link
- * #STALL_MILLIS} counts as gone.
- */
 public final class WebPages {
     public static final int MAX_BYTES = 2 * 1024 * 1024;
     public static final int MAX_REDIRECTS = 5;
     static final int STALL_MILLIS = 30_000;
     private static final Set<Integer> REDIRECTS = Set.of(301, 302, 303, 307, 308);
 
-    /** Opens a connection to one address. */
     public interface Opener {
         HttpURLConnection open(URL url) throws IOException;
     }
 
-    /** The page's final address, after redirects, and its readable text. */
     public static final class Page {
         public final String url;
         public final String text;
@@ -58,14 +50,12 @@ public final class WebPages {
         this.opener = opener;
     }
 
-    /** A direct connection, never through a proxy, whose TLS opens only to a public address. */
     static HttpURLConnection guarded(URL url) throws IOException {
         HttpsURLConnection connection = (HttpsURLConnection) url.openConnection(Proxy.NO_PROXY);
         connection.setSSLSocketFactory(PublicAddress.SOCKETS);
         return connection;
     }
 
-    /** The page at {@code address}; the message of a refusal is plain and safe to show. */
     public Page read(String address, ModelClient.Cancellation cancellation) throws IOException {
         URL url = checked(address);
         for (int redirects = 0; ; redirects++) {
@@ -175,7 +165,6 @@ public final class WebPages {
         }
     }
 
-    /** {@code address} as an https URL without a fragment, or a refusal saying why not. */
     private static URL checked(String address) throws IOException {
         URI uri;
         try {

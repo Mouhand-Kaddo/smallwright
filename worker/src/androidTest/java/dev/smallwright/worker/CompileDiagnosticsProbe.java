@@ -11,7 +11,6 @@ import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.List;
 
-/** Queued ART test: real ECJ capture and unchanged production snapshot failure status. */
 final class CompileDiagnosticsProbe {
     static String run(Context worker) throws Exception {
         if (Process.myUid() != worker.getApplicationInfo().uid) {

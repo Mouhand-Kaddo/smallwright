@@ -14,7 +14,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** A run's failed model request is sent again when another try can help, and only then. */
 public final class RequestRetryTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 

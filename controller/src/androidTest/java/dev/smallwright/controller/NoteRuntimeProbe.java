@@ -13,7 +13,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Builds a disposable note fixture through the real Binder worker and signer. */
 final class NoteRuntimeProbe {
     private static final String SOURCE =
             """

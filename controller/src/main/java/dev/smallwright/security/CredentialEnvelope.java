@@ -7,7 +7,6 @@ import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 
-/** Versioned AES-GCM envelope. The key is never serialized with the ciphertext. */
 final class CredentialEnvelope {
     private static final byte[] MAGIC = {'P', 'L', 'C', 1};
     private static final int NONCE_BYTES = 12;

@@ -3,7 +3,6 @@ package dev.smallwright.controller;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-/** Stages a validated APK before any document provider receives bytes. */
 final class ArtifactExport {
     private ArtifactExport() {}
 

@@ -21,7 +21,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** The library tools in a run, against a local fixture of the two Maven repositories. */
 public final class LibraryRunTest {
     private static final String GSON = "com.google.code.gson:gson";
 

@@ -9,7 +9,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/** What the builder is doing in one run. Changed on the run's thread; observers get copies. */
 final class RunSteps {
     private static final long SHOW_THINKING_NANOS = 150_000_000L;
     private static final int MAX_LIVE_THINKING_CHARS = ModelClient.MAX_REASONING_BYTES / 4;
@@ -25,7 +24,6 @@ final class RunSteps {
         this(chatId, request, thinking, publish, publish);
     }
 
-    /** As above; the model's live thinking goes only to {@code preview}, which keeps nothing. */
     RunSteps(
             String chatId,
             String request,
@@ -48,11 +46,6 @@ final class RunSteps {
         publish.accept(new LiveRun(chatId, request, List.copyOf(steps)));
     }
 
-    /**
-     * Shows the model's thinking so far on the thinking step, at most every 150 ms and only its
-     * newest part when long. Not saved: the finished step carries the thinking that is kept. The
-     * first piece of a reply clears why the run was waiting to try again, at once.
-     */
     void thought(CharSequence soFar) {
         if (!lastIs(StepKind.THINKING)) return;
         Step thinking = steps.get(steps.size() - 1);
@@ -79,10 +72,6 @@ final class RunSteps {
         return "…" + text.subSequence(start, text.length());
     }
 
-    /**
-     * The thinking step says why the run waits to send its request again, on screen only; thinking
-     * starts over.
-     */
     void retrying(String detail) {
         if (lastIs(StepKind.THINKING)) showThinking(detail, "");
     }
@@ -91,16 +80,11 @@ final class RunSteps {
         finishLast(kind, text, detail, "");
     }
 
-    /** Replaces the last step with one that carries the model's thinking as its trace. */
     void finishLast(StepKind kind, String text, String detail, String trace) {
         if (!steps.isEmpty()) steps.remove(steps.size() - 1);
         add(kind, text, detail, trace);
     }
 
-    /**
-     * Finishes the look step with the picture sent to the model; an earlier look's picture is
-     * dropped, as the model keeps only the newest.
-     */
     void looked(String text, byte[] jpeg) {
         steps.replaceAll(
                 step ->
@@ -121,13 +105,11 @@ final class RunSteps {
         add(StepKind.SAID, "You added a message", "", words);
     }
 
-    /** Shows a step in place of the thinking line, or after the steps so far. */
     void show(StepKind kind, String text, String detail) {
         if (lastIs(StepKind.THINKING)) finishLast(kind, text, detail);
         else add(kind, text, detail);
     }
 
-    /** Shows the run's plan in place of the one shown before, as one plan step. */
     void plan(RunPlan plan) {
         steps.removeIf(step -> step.getKind() == StepKind.PLAN);
         if (lastIs(StepKind.THINKING)) steps.remove(steps.size() - 1);
@@ -143,7 +125,6 @@ final class RunSteps {
             finishLast(StepKind.FAILED, text, "");
     }
 
-    /** The steps as the chat saves them: the newest that fit in one chat message. */
     String saved() {
         return InterruptedRuns.steps(steps);
     }

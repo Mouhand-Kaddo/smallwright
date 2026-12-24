@@ -116,7 +116,6 @@ public final class BoundedProcessTest {
         caller.start();
         try {
             assertTrue("Output reader did not start", reading.await(5, TimeUnit.SECONDS));
-            // Release stdout only once the exited process's caller waits for its reader.
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
             while (caller.isAlive()
                     && caller.getState() != Thread.State.TIMED_WAITING

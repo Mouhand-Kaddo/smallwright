@@ -22,7 +22,6 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/** Native build plus real filesystem receipt failure; bounded obstruction, never disk filling. */
 final class ReceiptWriteRecoveryProbe {
     private static final String PREFS = "native-receipt-failure-fixture-v2";
     private static String stage = "GUARD";
@@ -139,7 +138,6 @@ final class ReceiptWriteRecoveryProbe {
                     throw new AssertionError(
                             "Bounded obstruction did not reject actual receipt IO");
                 } catch (IOException expected) {
-                    /* Real move/write failure, not an injected exception. */
                 }
                 requireNoReadiness(inst, ui, project, 1);
                 if (!marker.isFile() || !obstruction.isDirectory())
@@ -269,7 +267,6 @@ final class ReceiptWriteRecoveryProbe {
                         + android.os.Process.myPid()
                         + "\n");
         inst.sendStatus(0, marker);
-        // Test-only hold: no build, model request or source mutation occurs while armed.
         new java.util.concurrent.CountDownLatch(1).await(15, TimeUnit.SECONDS);
         throw new AssertionError("Expected external controller force-stop did not occur");
     }
@@ -372,7 +369,6 @@ final class ReceiptWriteRecoveryProbe {
                     project.directory(), project.id(), project.packageName(), revision);
             throw new AssertionError("Failed publication authorized an artifact");
         } catch (IOException expected) {
-            /* No usable receipt. */
         }
         showTools(inst, ui);
         if (!PhoneAlphaCounterProbe.mainValue(

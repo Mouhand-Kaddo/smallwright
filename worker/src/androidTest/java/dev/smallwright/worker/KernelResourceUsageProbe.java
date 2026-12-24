@@ -12,7 +12,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONObject;
 
-/** Real kernel readings in this worker UID; no compiler hooks or credential access. */
 final class KernelResourceUsageProbe {
     private static String stage = "GUARD";
     private static boolean loaded;

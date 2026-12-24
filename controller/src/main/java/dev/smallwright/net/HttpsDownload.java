@@ -7,15 +7,9 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 
-/**
- * One bounded GET, as the controller makes every download: no redirects, short timeouts, a size cap
- * enforced while reading, and plain messages that name the source and the file.
- */
 public final class HttpsDownload {
-    /** The source answered 404 or 410. */
     public static final class NotFound extends IOException {}
 
-    /** The source answered with a status other than 200, a redirect or not found. */
     public static final class Refused extends IOException {
         public final int code;
 
@@ -27,7 +21,6 @@ public final class HttpsDownload {
 
     private HttpsDownload() {}
 
-    /** The whole body of {@code url}, at most {@code maxBytes}. */
     public static byte[] bytes(
             String source, String url, String name, long maxBytes, String... headers)
             throws IOException {
@@ -36,7 +29,6 @@ public final class HttpsDownload {
         return bytes.toByteArray();
     }
 
-    /** Writes the body of {@code url} to {@code output}. Headers come as name, value pairs. */
     public static void fetch(
             String source,
             String url,

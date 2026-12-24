@@ -12,15 +12,6 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NamedNodeMap;
 
-/**
- * Merges the manifests of a project's Android libraries into the app's, as Android's build tools do
- * for the common cases. Each library's permissions, features, queries and components join the
- * app's, with relative class names made full and {@code ${applicationId}} filled in; the same entry
- * from several libraries becomes one. The app's own values win, and an app entry marked {@code
- * tools:node="remove"} keeps the libraries' entry out. Library {@code <application>} attributes and
- * {@code <uses-sdk>} are not merged, and every {@code tools:} attribute is removed. The manifest
- * policy then checks the merged result.
- */
 final class ManifestMerge {
     private static final String ANDROID = "http://schemas.android.com/apk/res/android";
     private static final String TOOLS = "http://schemas.android.com/tools";
@@ -46,7 +37,6 @@ final class ManifestMerge {
         this.prefix = prefix;
     }
 
-    /** Merges {@code libraries} (name to manifest text, in order) into {@code app} in place. */
     static void merge(
             Document app, String packageName, String prefix, Map<String, String> libraries)
             throws AppManifestPolicy.Refused {

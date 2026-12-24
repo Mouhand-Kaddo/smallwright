@@ -7,11 +7,6 @@ import dev.smallwright.agent.ModelProvider;
 import dev.smallwright.agent.ReasoningLevel;
 import java.math.BigDecimal;
 
-/**
- * The model the person picked and how much it thinks, and the model server's address, kept on this
- * phone. The OpenRouter model stays saved while a server model is in use. A missing or damaged
- * entry reads as the default.
- */
 final class ModelChoiceStore {
     private static final String IN_USE = "provider";
     private static final String SERVER_IN_USE = "server";
@@ -25,7 +20,6 @@ final class ModelChoiceStore {
         preferences = context.getSharedPreferences("model-choice", Context.MODE_PRIVATE);
     }
 
-    /** True when a saved choice existed but could not be read, so the default was used. */
     boolean damaged;
 
     ModelChoice load() {
@@ -62,10 +56,6 @@ final class ModelChoiceStore {
         }
     }
 
-    /**
-     * True when the saved model was saved before the phone kept whether it thinks, reads pictures
-     * and how long a reply may be, so the model list should fill those in.
-     */
     boolean needsRefresh() {
         String id = preferences.getString("id", null);
         return id != null
@@ -100,7 +90,6 @@ final class ModelChoiceStore {
                 .commit();
     }
 
-    /** The saved model server, or null when none is saved or it can't be read. */
     ModelProvider server() {
         try {
             return ModelProvider.openAiCompatible(preferences.getString(SERVER_BASE, null));

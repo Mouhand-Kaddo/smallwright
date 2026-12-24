@@ -21,11 +21,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
-/**
- * The skills on this phone, shared by every project, in the controller's private files. Each added
- * skill gets its own new folder, so a replaced or removed skill's text is gone rather than changed
- * under a run that listed it. {@code skills.json} lists them and whether each is on.
- */
 public final class SkillStore {
     private static final Object LOCK = new Object();
     private static final String INDEX = "skills.json";
@@ -34,7 +29,6 @@ public final class SkillStore {
     private static final String STAGING = ".tmp";
     private static final Pattern ID = Pattern.compile("[0-9a-f]{32}");
 
-    /** One added skill. */
     public static final class Installed {
         public final String name;
         public final String description;
@@ -42,12 +36,10 @@ public final class SkillStore {
         public final boolean on;
         public final String source;
 
-        /** The one project it is for and that project's name, or null for every project. */
         public final String project, projectTitle;
 
         final String id;
 
-        /** Its files and their sizes in bytes, {@code SKILL.md} first. */
         public final Map<String, Integer> files;
 
         Installed(
@@ -84,7 +76,6 @@ public final class SkillStore {
                     files);
         }
 
-        /** Whether the builder may use it in this project. */
         public boolean isFor(String projectId) {
             return project == null || project.equals(projectId);
         }
@@ -96,23 +87,16 @@ public final class SkillStore {
         this.directory = directory;
     }
 
-    /** Every added skill, by name. */
     public List<Installed> list() throws IOException {
         synchronized (LOCK) {
             return new ArrayList<>(load().values());
         }
     }
 
-    /**
-     * Adds skills turned on; one with the name of a skill already here replaces it and keeps its
-     * project. Files are written and synced before the lock is taken, so the list stays readable
-     * meanwhile.
-     */
     public void add(String source, List<GitHubSkills.Found> found) throws IOException {
         add(source, found, null, null);
     }
 
-    /** Adds skills for one project only, or for every project when {@code project} is null. */
     public void add(
             String source, List<GitHubSkills.Found> found, String project, String projectTitle)
             throws IOException {
@@ -179,7 +163,6 @@ public final class SkillStore {
         }
     }
 
-    /** Turns a skill on when it is off, and off when it is on. */
     public void toggle(String name) throws IOException {
         synchronized (LOCK) {
             Map<String, Installed> skills = load();
@@ -190,7 +173,6 @@ public final class SkillStore {
         }
     }
 
-    /** Deletes every skill and the list, even when the list is damaged. */
     public void removeAll() {
         synchronized (LOCK) {
             delete(directory);
@@ -216,10 +198,6 @@ public final class SkillStore {
         }
     }
 
-    /**
-     * One file of a skill as it was listed, or null when the skill holds no such file or was
-     * removed or replaced since.
-     */
     public byte[] read(Installed skill, String path) throws IOException {
         if (path == null || !skill.files.containsKey(path)) return null;
         synchronized (LOCK) {
@@ -276,7 +254,6 @@ public final class SkillStore {
         return skills;
     }
 
-    /** Writes the list in one step, then deletes every folder it no longer names. */
     private void save(Map<String, Installed> skills) throws IOException {
         JsonArray list = new JsonArray();
         Set<String> kept = new HashSet<>();

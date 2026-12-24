@@ -21,13 +21,6 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
-/**
- * Keeps a run's conversation inside the picked model's context. When the next request would pass
- * three quarters of the limit, the model summarizes the earlier steps, and the run goes on with the
- * first message approved at the tap, that summary, the project's files as they are now and the
- * latest steps, all verbatim. Tokens are counted cautiously as three bytes each, or as the model's
- * own count for the last request plus what was added since, whichever is more.
- */
 final class Compaction {
     static final String INSTRUCTION =
             "This run's conversation is getting too long for the model, so its earlier steps are"
@@ -64,15 +57,10 @@ final class Compaction {
     private int bytesAtReply;
     private int[] picturesAtReply = {0, 0};
 
-    /** {@code baseFiles} are the project's files when the run started. */
     Compaction(int contextTokens, SortedMap<String, byte[]> baseFiles) {
         this(contextTokens, baseFiles, AttachedImages.NONE);
     }
 
-    /**
-     * {@code images} go with the first message in every request: their bytes leave less room for
-     * the rest, and each counts as {@link AttachedImages#ESTIMATED_TOKENS} rather than its bytes.
-     */
     Compaction(int contextTokens, SortedMap<String, byte[]> baseFiles, AttachedImages images) {
         limit =
                 Math.min(
@@ -84,10 +72,6 @@ final class Compaction {
         base = new TreeMap<>(baseFiles);
     }
 
-    /**
-     * The most tokens one request may hold: the model's context less room for its reply, within the
-     * reported-usage and request-size bounds every request is checked against.
-     */
     static int limit(int contextTokens) {
         int reply = Math.min(UsageBudget.REPLY_ROOM_TOKENS, contextTokens / 4);
         return Math.min(
@@ -95,16 +79,12 @@ final class Compaction {
                 (ModelClient.MAX_STEP_REQUEST_BYTES - REQUEST_OVERHEAD_BYTES) / 3);
     }
 
-    /**
-     * Records the model's count for the request just answered, whose reply ends {@code messages}.
-     */
     void replied(int totalTokens, JsonArray messages) {
         reportedTokens = totalTokens;
         bytesAtReply = utf8(messages.toString());
         picturesAtReply = AttachedImages.pictures(messages);
     }
 
-    /** True when the next request would hold too much and there are steps to summarize. */
     boolean due(JsonArray messages) {
         return messages.size() > 1
                 && (tokens(messages) > threshold()
@@ -151,12 +131,10 @@ final class Compaction {
         return cleared;
     }
 
-    /** A cautious count of the tokens a summary request holds; it has only text and no tools. */
     static int summaryTokens(JsonArray request) {
         return (utf8(request.toString()) + 2) / 3;
     }
 
-    /** The request, offering no tools, that asks the model to summarize the earlier steps. */
     JsonArray summaryRequest(JsonArray messages) {
         int end = recentStart(messages);
         Deque<String> entries = new ArrayDeque<>();
@@ -183,11 +161,6 @@ final class Compaction {
         return request;
     }
 
-    /**
-     * The conversation that continues the run: the approved first message, the summary with the
-     * project's files as they are now, the brief and plan written in this run when there are, and
-     * the latest steps. Throws when even that does not fit.
-     */
     JsonArray compacted(
             JsonArray messages,
             String summary,
@@ -242,7 +215,6 @@ final class Compaction {
         return limit / 8 * 3;
     }
 
-    /** A cautious count of the tokens the run's next request holds, tools and pictures included. */
     int tokens(JsonArray messages) {
         int bytes = utf8(messages.toString());
         int[] pictures = AttachedImages.pictures(messages);
@@ -255,10 +227,6 @@ final class Compaction {
                         + (pictures[0] - picturesAtReply[0]) * AttachedImages.ESTIMATED_TOKENS);
     }
 
-    /**
-     * Where the latest steps start: at most {@link #RECENT_STEPS} model replies with their results,
-     * within one part of the limit. With nothing older than them, every step is summarized.
-     */
     private int recentStart(JsonArray messages) {
         int start = messages.size();
         int bytes = 0;

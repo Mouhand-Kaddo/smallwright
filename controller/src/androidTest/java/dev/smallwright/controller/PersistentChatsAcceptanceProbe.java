@@ -20,7 +20,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Normal controller UI and real phone builds; only newly created projects are changed. */
 final class PersistentChatsAcceptanceProbe {
     private static final String PREFS = "persistent-chats-acceptance-v1";
     private static String stage = "GUARD";
@@ -127,7 +126,6 @@ final class PersistentChatsAcceptanceProbe {
                     throw new AssertionError(
                             "Older chat source approval survived a newer revision");
                 } catch (IllegalStateException expected) {
-                    /* exact source approval refused */
                 }
                 try {
                     ProjectSourceStore stale = new ProjectSourceStore(project);
@@ -140,7 +138,6 @@ final class PersistentChatsAcceptanceProbe {
                             java.util.Set.of());
                     throw new AssertionError("Older chat proposal overwrote newer source");
                 } catch (IllegalStateException expected) {
-                    /* real immutable store refused */
                 }
                 assertSource(state);
                 assertReceipt(instrumentation, activity, state, state.revision, state.second);
@@ -230,11 +227,8 @@ final class PersistentChatsAcceptanceProbe {
             originalFailure = failure;
             throw failure;
         } finally {
-            // Existing source/history/keys never enter this probe. Preserve all owned test data
-            // too.
             if (!activity.isDestroyed()) {
                 try {
-                    // Do not Stop, retry, or change project binding while an owned build runs.
                     while (!PhoneAlphaCounterProbe.awaitIdle(instrumentation, activity, 30)) {
                         instrumentation.waitForIdleSync();
                     }

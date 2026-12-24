@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
-/** A bounded pointer to a signed APK; every read verifies the APK independently. */
 final class SignedArtifactReceipt {
     private static final String NAME = "verified-artifact.properties";
     private static final int MAX_RECEIPT_BYTES = 2048;
@@ -108,10 +107,8 @@ final class SignedArtifactReceipt {
         return record;
     }
 
-    /** What a receipt says was built last. It was not checked against the APK. */
     record Claim(int revision, int versionCode) {}
 
-    /** Reads a receipt without reading its APK: enough to describe a project, not to install it. */
     static Claim claim(ProjectIdentity identity) throws IOException {
         Properties properties = load(identity.directory(), identity.id(), identity.packageName());
         try {
@@ -148,7 +145,6 @@ final class SignedArtifactReceipt {
         return properties;
     }
 
-    /** The project's one receipt, for whichever revision was built last. */
     static Record read(File project, String projectId, String packageName) throws IOException {
         Properties properties = load(project, projectId, packageName);
         int revision;

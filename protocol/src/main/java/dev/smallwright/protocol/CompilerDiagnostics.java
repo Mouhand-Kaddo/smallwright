@@ -16,10 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 
-/**
- * Bounded ECJ records for a build's Java sources: numbers and the compiler's one-line message. A
- * problem names its file by index into the sources sorted by path.
- */
 public final class CompilerDiagnostics {
     private static final int MAGIC = 0x504c4447;
     private static final int VERSION = 3;
@@ -71,7 +67,6 @@ public final class CompilerDiagnostics {
         public final List<Problem> problems;
         public final boolean truncated;
 
-        /** The checked sources' paths, sorted, when decoded against them; otherwise empty. */
         public final List<String> paths;
 
         private final byte[] sourceDigest;
@@ -121,10 +116,6 @@ public final class CompilerDiagnostics {
         }
     }
 
-    /**
-     * The digest that binds a report to these exact sources: SHA-256 over each path in order, a
-     * zero byte, and the SHA-256 of its bytes.
-     */
     public static String sourceSetSha256(SortedMap<String, byte[]> sources) {
         if (sources == null || sources.isEmpty() || sources.size() > MAX_SOURCES)
             throw new IllegalArgumentException("Invalid compiler sources");
@@ -152,7 +143,6 @@ public final class CompilerDiagnostics {
         return new Report(digest, problems, truncated, List.of());
     }
 
-    /** Caller must supply the actual admitted sources from its still-held build lease. */
     public static Report decode(byte[] wire, SortedMap<String, byte[]> admittedSources)
             throws IOException {
         if (wire == null || wire.length < 57 || wire.length > MAX_BYTES)

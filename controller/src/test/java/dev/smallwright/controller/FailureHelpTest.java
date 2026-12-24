@@ -20,7 +20,6 @@ public final class FailureHelpTest {
     private static final String WORKER_CACHE =
             "/data/user/0/dev.smallwright.worker/cache/active-build/";
 
-    /** What the person sees for this answer from the worker. */
     private static FailureHelp worker(String answer) {
         try {
             LocalBuildCoordinator.requireWorkerSuccess(answer);

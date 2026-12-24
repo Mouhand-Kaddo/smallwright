@@ -25,7 +25,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.Test;
 
-/** One web page read over a fake web: no real site is ever asked. */
 public final class WebPagesTest {
     private static final String PUBLIC = "93.184.216.34";
 

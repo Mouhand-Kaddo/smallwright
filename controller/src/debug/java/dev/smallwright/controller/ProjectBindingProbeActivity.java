@@ -10,7 +10,6 @@ import java.io.File;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
-/** Debug-only real controller screen with disposable project and journal directories. */
 public final class ProjectBindingProbeActivity extends MainActivity {
     static volatile CountDownLatch recoveryBlocked;
     static volatile CountDownLatch heartbeat;

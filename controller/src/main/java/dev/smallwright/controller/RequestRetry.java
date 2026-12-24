@@ -4,13 +4,6 @@ import dev.smallwright.agent.ModelClient;
 import dev.smallwright.agent.ModelProvider;
 import java.util.function.BooleanSupplier;
 
-/**
- * Sends a run's model request again when it failed in a way another try can get past: up to three
- * more tries, after 2, 5 and 15 seconds, or after the wait the provider asked for, at most a
- * minute. The same messages go again; nothing from a failed try was used. No try is sent again once
- * the run is past the limits the person set. The thinking step says why while it waits, and Stop
- * ends the wait at once.
- */
 final class RequestRetry {
     private static final long[] WAITS_MILLIS = {2_000, 5_000, 15_000};
     private static final long MAX_WAIT_MILLIS = 60_000;

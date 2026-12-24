@@ -13,15 +13,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.concurrent.CountDownLatch;
 
-/** Intentional worker-process death; the subsequent instrumentation verifies its receipt. */
 final class RequestDeadlineProbe {
     private static final long BUDGET_MILLIS = 500;
 
     static void kill(Context worker, String id) throws Exception {
         requireWorkerUid(worker);
         File root = root(worker, id);
-        Files.createDirectory(root.toPath()); // Never replace an existing probe directory.
-        // Fixed test command only. exec preserves the printed PID for the sleeping child.
+        Files.createDirectory(root.toPath());
         java.lang.Process child =
                 WorkerProcesses.start(
                         new ProcessBuilder(
@@ -89,8 +87,6 @@ final class RequestDeadlineProbe {
                             try {
                                 stalledCompiler.await();
                             } catch (InterruptedException ignored) {
-                                // Models an in-process compiler that cannot be stopped by
-                                // interruption.
                             }
                         }
                     },

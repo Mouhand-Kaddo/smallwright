@@ -10,17 +10,12 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/**
- * The latest crash report a project's app sent with "Tell the builder" (ADR 0008). Every report
- * passes {@link CrashReportImport#read} before it is saved and again when it is read.
- */
 final class AppCrashReports {
     static final String FILE = "builder-crash-report.txt";
     static final String NONE = "No crash report has been sent from this app.";
     private static final int MAX_REPORT_BYTES = 16 * 1024;
     private static final int MAX_FILE_BYTES = MAX_REPORT_BYTES + 64;
 
-    /** A saved report and the version of the app that sent it. */
     static final class Report {
         final String text;
         final long versionCode;
@@ -37,7 +32,6 @@ final class AppCrashReports {
         this.projectDirectory = projectDirectory;
     }
 
-    /** Checks the bytes an app sent and saves them as the latest report. */
     void receive(byte[] sent, long versionCode) throws IOException {
         if (sent == null || sent.length == 0 || sent.length > MAX_REPORT_BYTES)
             throw new IOException("Crash report missing or too large");
@@ -57,7 +51,6 @@ final class AppCrashReports {
                 StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** The latest report, or null when none was sent or the saved one no longer passes. */
     Report latest() throws IOException {
         Path saved = new File(projectDirectory, FILE).toPath();
         byte[] bytes;
@@ -82,7 +75,6 @@ final class AppCrashReports {
         }
     }
 
-    /** What read_crash_report gives the model. */
     String forModel() throws IOException {
         Report report = latest();
         if (report == null) return NONE;

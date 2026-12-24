@@ -9,7 +9,6 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 
-/** Project-private self-report; it never establishes installation or functional correctness. */
 final class AppTestStatus {
     enum State {
         READY_TO_INSTALL,

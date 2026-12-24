@@ -9,11 +9,6 @@ import java.util.Map;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
-/**
- * The builder's own code in every generated app (ADR 0008): one Java file in the reserved
- * sub-package, added to each build, and the manifest entries that start it. The model can neither
- * write the file nor declare, replace or remove the entries.
- */
 final class AppLinkSources {
     static final String CONTROLLER_PACKAGE = "dev.smallwright.controller";
     static final String EXTRA_REPORT = "dev.smallwright.controller.extra.CRASH_REPORT";
@@ -31,7 +26,6 @@ final class AppLinkSources {
 
     private AppLinkSources() {}
 
-    /** Legacy counter projects stay as they were, like the discovery action. */
     static boolean applies(String packageName) {
         return !ProjectSourceStore.PACKAGE_NAME.equals(packageName);
     }
@@ -40,11 +34,6 @@ final class AppLinkSources {
         return packageName + "." + ProjectStore.BUILDER_SUBPACKAGE + ".BuilderLink$" + nested;
     }
 
-    /**
-     * Whether an activity of a built app may have {@code affinity} as its task affinity: the app's
-     * own package, or for the builder's crash dialog alone, the builder's separate task, so that
-     * the dialog opened after a crash does not clear the app's own task.
-     */
     static boolean allowsTaskAffinity(String packageName, String activity, String affinity) {
         return packageName.equals(affinity)
                 || applies(packageName)
@@ -52,11 +41,6 @@ final class AppLinkSources {
                         && reserved(packageName).equals(affinity);
     }
 
-    /**
-     * Whether a component of a built app keeps the exposure and process the builder gave it: the
-     * look is exported in the app's process, the crash dialog private in its own process, the
-     * starter private. Components that are not the builder's are left to the other rules.
-     */
     static boolean allowsLinkComponent(
             String packageName, String component, boolean exported, String process) {
         boolean ours = applies(packageName);
@@ -71,10 +55,6 @@ final class AppLinkSources {
         return true;
     }
 
-    /**
-     * The file to add to a build, by project path, with the controller's signing certificate
-     * (SHA-256) written in; empty for legacy projects.
-     */
     static Map<String, byte[]> files(String packageName, byte[] controllerCertificateSha256)
             throws IOException {
         if (!applies(packageName)) return Map.of();
@@ -110,7 +90,6 @@ final class AppLinkSources {
                 source.getBytes(StandardCharsets.UTF_8));
     }
 
-    /** Refuses components the model or a library named in the builder's sub-package. */
     static void refuseReserved(Element application, String packageName)
             throws AppManifestPolicy.Refused {
         if (!applies(packageName)) return;
@@ -135,10 +114,6 @@ final class AppLinkSources {
                     }
     }
 
-    /**
-     * The checked manifest a build uses, with the entries that start the builder's code added;
-     * unchanged for legacy projects. Goes with {@link #files} in the same build.
-     */
     static String withEntries(String manifest, String packageName)
             throws AppManifestPolicy.Refused {
         if (!applies(packageName)) return manifest;

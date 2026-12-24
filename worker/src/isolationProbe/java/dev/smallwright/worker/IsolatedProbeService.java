@@ -21,7 +21,6 @@ import java.nio.file.Files;
 import java.util.concurrent.Callable;
 import java.util.concurrent.TimeUnit;
 
-/** Debug-only experiment: reports what an isolated worker process may do on this phone. */
 public final class IsolatedProbeService extends Service {
     static final int REPORT = IBinder.FIRST_CALL_TRANSACTION;
 

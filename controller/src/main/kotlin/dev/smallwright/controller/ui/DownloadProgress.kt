@@ -2,7 +2,6 @@ package dev.smallwright.controller.ui
 
 import java.util.Locale
 
-/** How a download is drawn in the terminal: a bar with a percent, and sizes in megabytes. */
 object DownloadProgress {
     private const val WIDTH = 20
 

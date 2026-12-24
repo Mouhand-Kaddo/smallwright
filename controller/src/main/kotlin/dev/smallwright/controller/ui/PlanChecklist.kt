@@ -25,13 +25,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.smallwright.agent.RunPlan
 
-/** The steps without the run's plan, which [PlanChecklist] shows on its own. */
 internal fun withoutPlan(steps: List<Step>): List<Step> = steps.filter { it.kind != StepKind.PLAN }
 
-/**
- * The newest plan among [steps] as one line, a block per step and how many are done; tapping it
- * lists the steps with their marks. Shows nothing when the run made no plan.
- */
 @Composable
 internal fun PlanChecklist(steps: List<Step>) {
     val trace = steps.lastOrNull { it.kind == StepKind.PLAN }?.trace ?: return
@@ -105,10 +100,8 @@ private fun tone(status: RunPlan.Status): Color =
         RunPlan.Status.TODO -> Ink.dim
     }
 
-/** What a screen reader says for the plan's line. */
 fun planDescription(plan: RunPlan): String = "Plan, " + plan.progress()
 
-/** What a screen reader says for one step of the plan. */
 fun stepDescription(item: RunPlan.Item): String =
     when (item.status) {
         RunPlan.Status.DONE -> "Done: "

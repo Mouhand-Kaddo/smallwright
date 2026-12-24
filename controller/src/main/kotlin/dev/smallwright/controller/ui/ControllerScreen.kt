@@ -84,10 +84,6 @@ fun ControllerScreen(ui: UiState) {
     }
 }
 
-/**
- * The list of apps, or the chat of the open one. The chat comes in from the end edge over a few
- * points and leaves the same way, unless the phone has animations turned off.
- */
 @Composable
 private fun AppsOrChat(ui: UiState, transcriptScroll: ScrollState) {
     if (!animationsOn()) {
@@ -111,11 +107,6 @@ private fun AppsOrChat(ui: UiState, transcriptScroll: ScrollState) {
     }
 }
 
-/**
- * One app's chat. It is not composed while a page is open; its scroll position is kept outside so
- * coming back lands where the person left. While the list of chats covers it, it stays in sight but
- * is not read out.
- */
 @Composable
 private fun ChatPage(ui: UiState, transcriptScroll: ScrollState) {
     BackHandler { ui.appsOpen = true }
@@ -146,11 +137,9 @@ private fun ChatPage(ui: UiState, transcriptScroll: ScrollState) {
     }
 }
 
-/** True in a chat with no messages yet and no run going on. */
 internal fun nothingSaid(ui: UiState): Boolean =
     ui.transcript.isEmpty() && ui.live == null && !ui.openingProject
 
-/** The one line of an empty chat, in the middle of it. */
 @Composable
 private fun FirstQuestion(ui: UiState, modifier: Modifier) {
     Box(modifier.fillMaxWidth().padding(horizontal = 24.dp), Alignment.CenterStart) {
@@ -163,7 +152,6 @@ private fun FirstQuestion(ui: UiState, modifier: Modifier) {
     }
 }
 
-/** Back to the apps, the app's name over its chat's, which lists its chats, and its tools. */
 @Composable
 private fun ChatHeader(ui: UiState) {
     val picker = ui.projectPicker
@@ -209,7 +197,6 @@ private fun ChatHeader(ui: UiState) {
     }
 }
 
-/** The harness message, word for word, or nothing while it only says that all is well. */
 @Composable
 internal fun StatusLine(ui: UiState) {
     val message = ui.status.getText().substringAfter('\n', "")
@@ -221,17 +208,12 @@ internal fun StatusLine(ui: UiState) {
     )
 }
 
-/**
- * Whether a harness message only reports a project opening or open and ready. The project tools
- * show it with the rest; over the chat it would say nothing the person needs.
- */
 fun isRoutine(message: String): Boolean =
     message == "Opening saved project and checking recovery..." ||
         message == "Connecting to isolated compiler worker..." ||
         message.startsWith("Project: ") &&
             (message.endsWith(" ready.") || message.endsWith("; connecting to compiler."))
 
-/** Offers the build worker this app carries while it is missing or older than this app. */
 @Composable
 internal fun WorkerNeeded(ui: UiState) {
     val label =
@@ -244,13 +226,11 @@ internal fun WorkerNeeded(ui: UiState) {
     Needed(label) { ui.onInstallWorker.run() }
 }
 
-/** Offers the Android platform files, without which nothing can be built. */
 @Composable
 internal fun GetPlatform(ui: UiState) {
     Needed(Labels.GET_PLATFORM) { ui.onboarding = OnboardingStep.PLATFORM }
 }
 
-/** Something the person has to do before an app can be built. */
 @Composable
 private fun Needed(label: String, onClick: () -> Unit) {
     Row(
@@ -267,16 +247,11 @@ private fun Needed(label: String, onClick: () -> Unit) {
     }
 }
 
-/** The mark of a folded row, pointing the way the screen reads, or of an open one. */
 @Composable
 internal fun FoldMark(open: Boolean, modifier: Modifier = Modifier) {
     Mark(if (open) Icon.OPEN else Icon.FOLDED, 14.dp, Ink.dim, modifier)
 }
 
-/**
- * The prompt, one line until the words need more: the pictures attached so far, a blue `>`, the
- * person's words, a key that adds pictures, and Send or Stop.
- */
 @Composable
 private fun PromptLine(ui: UiState) {
     val hint = if (nothingSaid(ui)) FIRST_HINT else HINT
@@ -332,11 +307,6 @@ private fun PromptLine(ui: UiState) {
 private const val HINT = "Message"
 private const val FIRST_HINT = "Describe your app"
 
-/**
- * The model that will answer and how much it thinks, which open the model page. A long name is cut
- * short, but never the mark that says it is free, which tells it from a paid model of the same
- * name. The name and its mark keep their English order when the screen reads right to left.
- */
 @Composable
 internal fun ModelLine(ui: UiState, modifier: Modifier = Modifier) {
     val style = Type.code.copy(color = Ink.dim)
@@ -366,7 +336,6 @@ internal fun ModelLine(ui: UiState, modifier: Modifier = Modifier) {
     }
 }
 
-/** Labels in a row, one of them picked; read out as radio buttons. */
 @Composable
 internal fun ChoiceRow(labels: List<String>, picked: Int, onPick: (Int) -> Unit) {
     Row(
@@ -403,7 +372,6 @@ internal fun ChoiceRow(labels: List<String>, picked: Int, onPick: (Int) -> Unit)
     }
 }
 
-/** The pictures picked for the next message, each with a cross that takes it off. */
 @Composable
 private fun Attachments(ui: UiState) {
     if (ui.attachments.isEmpty()) return
@@ -436,11 +404,6 @@ private fun Attachments(ui: UiState) {
     }
 }
 
-/**
- * A button. In the prompt's hue it is the next step, filled; in any other it is quieter, its words
- * in that hue. [Ink.bright] stands out from the fields of a form. Without an outline it is words
- * alone.
- */
 @Composable
 fun TerminalButton(
     control: Control,
@@ -532,7 +495,6 @@ fun TerminalField(
     }
 }
 
-/** The idle prompt's block cursor. It blinks unless the phone has animations turned off. */
 @Composable
 private fun BlockCursor(blink: Boolean) {
     val alpha =
@@ -600,7 +562,6 @@ internal fun PageHeader(title: String, onClose: () -> Unit) {
     }
 }
 
-/** The model, the rarely needed actions and the source editor, out of the way of the chat. */
 @Composable
 private fun ToolsPage(ui: UiState) {
     BackHandler { ui.toolsOpen = false }
@@ -641,10 +602,6 @@ private fun ToolsPage(ui: UiState) {
     }
 }
 
-/**
- * The project tools over the source editor. Install is here, not only beside Send, because once the
- * app is installed and untested, It works, keep it takes that place.
- */
 internal fun projectTools(ui: UiState): List<Control> =
     listOf(
         ui.install,
@@ -672,11 +629,6 @@ internal fun ToolRow(control: Control, tone: Color = Ink.text) {
     }
 }
 
-/**
- * Settings: the OpenRouter key, the model server's address and key, the optional limits for each
- * run, whether run notifications can show, and skills. Leaving the page empties the key fields and
- * keeps the limits that are valid.
- */
 @Composable
 private fun SettingsPage(ui: UiState) {
     val close = {
@@ -816,7 +768,6 @@ private fun SettingsPage(ui: UiState) {
     }
 }
 
-/** The OpenAI-compatible server: its address and key, saved together. */
 @Composable
 private fun ServerSection(ui: UiState) {
     Heading("OpenAI-compatible server")
@@ -853,7 +804,6 @@ internal fun Heading(name: String) {
     )
 }
 
-/** A box that is filled when on, read out as a switch. */
 @Composable
 private fun SwitchRow(label: String, on: Boolean, onToggle: () -> Unit) {
     Row(

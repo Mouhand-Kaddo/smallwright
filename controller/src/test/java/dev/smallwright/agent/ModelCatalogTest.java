@@ -6,7 +6,6 @@ import java.math.BigDecimal;
 import java.util.List;
 import org.junit.Test;
 
-/** Offline OpenRouter model-list samples shaped like the public /api/v1/models reply. */
 public class ModelCatalogTest {
     private static String model(String id, String params, String pricing) {
         return "{\"id\":\""

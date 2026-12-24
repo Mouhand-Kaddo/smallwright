@@ -10,7 +10,6 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.*;
 
-/** Reports selected modifier accessors from the actual isolated raw-source model. */
 public final class RawSourceModifierExtractor {
     private static final String LOG = "android/util/Log.java";
     private static final String SERVICE = "android/app/ServiceStartNotAllowedException.java";

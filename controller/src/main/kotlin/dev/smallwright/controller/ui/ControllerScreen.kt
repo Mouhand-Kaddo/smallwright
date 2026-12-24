@@ -294,8 +294,11 @@ private fun PromptLine(ui: UiState) {
                 ui.attachImages.onClick.run()
             }
             Box(Modifier.padding(bottom = 4.dp)) {
-                if (ui.stop.isEnabled) StopKey(ui.stop)
-                else SendKey(ui.generate, ready = typing(ui))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (ui.stop.isEnabled) StopKey(ui.stop)
+                    if (!ui.stop.isEnabled || ui.generate.isEnabled && typing(ui))
+                        SendKey(ui.generate, ready = typing(ui))
+                }
             }
         }
     }

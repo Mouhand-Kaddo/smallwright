@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
+
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.util.Map;
@@ -29,7 +30,7 @@ public final class ContextFilterTest {
         assertEquals(
                 JsonParser.parseString(
                         "[{\"path\":\"java/dev/smallwright/generated/counter/MainActivity.java\","
-                            + "\"bytes\":120},{\"path\":\"res/layout/empty.xml\",\"bytes\":7}]"),
+                                + "\"bytes\":120},{\"path\":\"res/layout/empty.xml\",\"bytes\":7}]"),
                 parsed.get("files"));
         String userRequest = parsed.get("user_request").getAsString();
         assertTrue(userRequest.startsWith("Add a counter."));
@@ -134,7 +135,11 @@ public final class ContextFilterTest {
     public void refusesAnOversizedRequestAndAnotherPackage() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> ContextFilter.firstRequest("x".repeat(8 * 1024 + 1), Map.of(), PACKAGE));
+                () ->
+                        ContextFilter.firstRequest(
+                                "x".repeat(ContextFilter.MAX_REQUEST_BYTES + 1),
+                                Map.of(),
+                                PACKAGE));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> ContextFilter.firstRequest("Hi", Map.of(), "com.example.other"));

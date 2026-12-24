@@ -50,18 +50,25 @@ final class InterruptedRuns {
 
     private static String work(List<Step> steps) {
         List<Step> rows = new ArrayList<>();
+        List<Step> said = new ArrayList<>();
         for (Step step : steps)
             rows.add(new Step(step.getKind(), step.getText(), step.getDetail()));
         int first = rows(rows);
-        if (first == steps.size())
-            return StepLog.encode(List.of(new Step(StepKind.FAILED, "Did not finish", "")));
+        for (Step step : steps.subList(0, first))
+            if (step.getKind() == StepKind.SAID) said.add(step);
+        if (first == steps.size()) {
+            said.add(new Step(StepKind.FAILED, "Did not finish", ""));
+            return StepLog.encode(said);
+        }
         List<Step> kept = new ArrayList<>(steps.subList(first, steps.size()));
         int traces = 0;
         for (int index = kept.size() - 1; index >= 0; index--) {
+            if (kept.get(index).getKind() == StepKind.SAID) continue;
             traces += kept.get(index).getTrace().getBytes(StandardCharsets.UTF_8).length;
             if (traces > MAX_TRACE_BYTES) kept.set(index, rows.get(first + index));
         }
-        return StepLog.encode(kept);
+        said.addAll(kept);
+        return StepLog.encode(said);
     }
 
     private static int rows(List<Step> steps) {

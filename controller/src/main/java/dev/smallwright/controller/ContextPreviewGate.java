@@ -1,7 +1,11 @@
 package dev.smallwright.controller;
 
+import dev.smallwright.agent.ModelChoice;
 import dev.smallwright.agent.ModelClient;
 import dev.smallwright.agent.QuestionRound;
+import dev.smallwright.controller.ui.Step;
+import dev.smallwright.controller.ui.StepKind;
+import dev.smallwright.controller.ui.StepLog;
 import dev.smallwright.project.ChatStore;
 import dev.smallwright.security.ContextFilter;
 import dev.smallwright.skills.SkillStore;
@@ -51,8 +55,39 @@ final class ContextPreviewGate {
         return preview(request, expectedRevision, chatId, images);
     }
 
+    Preview previewChat(
+            String chatId,
+            String request,
+            int expectedRevision,
+            AttachedImages images,
+            int contextTokens)
+            throws IOException {
+        return preview(request, expectedRevision, chatId, images, historyBytes(contextTokens));
+    }
+
+    static int historyBytes(int contextTokens) {
+        return Math.max(
+                MIN_HISTORY_BYTES,
+                (int) Math.min(ContextFilter.MAX_REQUEST_BYTES, contextTokens * 3L / 8));
+    }
+
     private Preview preview(
             String request, int expectedRevision, String chatId, AttachedImages images)
+            throws IOException {
+        return preview(
+                request,
+                expectedRevision,
+                chatId,
+                images,
+                historyBytes(ModelChoice.UNKNOWN_CONTEXT_TOKENS));
+    }
+
+    private Preview preview(
+            String request,
+            int expectedRevision,
+            String chatId,
+            AttachedImages images,
+            int historyBytes)
             throws IOException {
         String exactRequest = request == null ? "" : request;
         RunSkills atSend =
@@ -60,10 +95,11 @@ final class ContextPreviewGate {
         return new Preview(
                 exactRequest,
                 expectedRevision,
-                payload(exactRequest, expectedRevision, chatId, atSend),
+                payload(exactRequest, expectedRevision, chatId, atSend, historyBytes),
                 chatId,
                 atSend,
-                images);
+                images,
+                historyBytes);
     }
 
     String approve(Preview preview, String currentRequest, int expectedRevision)
@@ -90,20 +126,22 @@ final class ContextPreviewGate {
                                 skills,
                                 source.projectId(),
                                 currentRequest,
-                                personMessages(preview.chatId)));
+                                personMessages(preview.chatId)),
+                        preview.historyBytes);
         if (!preview.payload.equals(currentPayload)) {
             throw new IllegalStateException("Context preview changed; review it again");
         }
         return currentPayload;
     }
 
-    private String payload(String request, int revision, String chatId, RunSkills atSend)
+    private String payload(
+            String request, int revision, String chatId, RunSkills atSend, int historyBytes)
             throws IOException {
         Map<String, Integer> sizes = new TreeMap<>();
         for (Map.Entry<String, byte[]> file : source.readRecoverySources(revision).entrySet())
             sizes.put(file.getKey(), file.getValue().length);
         return ContextFilter.firstRequest(
-                requestWithHistory(chatId, request),
+                requestWithHistory(chatId, request, historyBytes),
                 sizes,
                 source.packageName(),
                 source.projectTitle(),
@@ -114,10 +152,10 @@ final class ContextPreviewGate {
                 atSend.wanted);
     }
 
-    private static final int MAX_HISTORY_MESSAGE_BYTES = 4096;
-    private static final int MAX_REQUEST_WITH_HISTORY_BYTES = 8 * 1024;
+    private static final int MIN_HISTORY_BYTES = 8 * 1024;
 
-    private String requestWithHistory(String chatId, String request) throws IOException {
+    private String requestWithHistory(String chatId, String request, int historyBytes)
+            throws IOException {
         if (chatId == null) return request;
         if (chats == null || projectId == null) throw new IllegalStateException("No chat store");
         List<ChatStore.Message> messages = chats.listMessages(projectId, chatId);
@@ -127,6 +165,13 @@ final class ContextPreviewGate {
         List<String> prior = new ArrayList<>();
         for (int index = messages.size() - 1; index >= 0; index--) {
             ChatStore.Message message = messages.get(index);
+            if ("tool".equals(message.role)) {
+                String line = addedWhileWorking(message.text, historyBytes / 4);
+                if (used + utf8Length(line) > historyBytes) break;
+                used += utf8Length(line);
+                if (!line.isEmpty()) prior.add(line);
+                continue;
+            }
             boolean asked = ChatStore.QUESTION.equals(message.role);
             String speaker =
                     "user".equals(message.role) || ChatStore.UNDO.equals(message.role)
@@ -135,9 +180,8 @@ final class ContextPreviewGate {
             if (speaker == null) continue;
             String said =
                     asked ? QuestionRound.fromSaved(message.text).historyText() : message.text;
-            String line =
-                    speaker + ": " + ModelClient.shortened(said, MAX_HISTORY_MESSAGE_BYTES) + "\n";
-            if (used + utf8Length(line) > MAX_REQUEST_WITH_HISTORY_BYTES) break;
+            String line = speaker + ": " + ModelClient.shortened(said, historyBytes / 4) + "\n";
+            if (used + utf8Length(line) > historyBytes) break;
             used += utf8Length(line);
             prior.add(line);
         }
@@ -146,6 +190,16 @@ final class ContextPreviewGate {
         StringBuilder context = new StringBuilder(head);
         for (String line : prior) context.append(line);
         return context.append(tail).toString();
+    }
+
+    private static String addedWhileWorking(String steps, int maxBytes) {
+        StringBuilder added = new StringBuilder();
+        for (Step step : StepLog.decode(steps))
+            if (step.getKind() == StepKind.SAID)
+                added.append("Person: ")
+                        .append(ModelClient.shortened(step.getTrace(), maxBytes))
+                        .append('\n');
+        return added.toString();
     }
 
     private List<String> personMessages(String chatId) throws IOException {
@@ -167,6 +221,7 @@ final class ContextPreviewGate {
         private final String chatId;
         private final RunSkills skills;
         private final AttachedImages images;
+        private final int historyBytes;
 
         private Preview(
                 String request,
@@ -174,7 +229,8 @@ final class ContextPreviewGate {
                 String payload,
                 String chatId,
                 RunSkills skills,
-                AttachedImages images) {
+                AttachedImages images,
+                int historyBytes) {
             if (images == null) throw new IllegalArgumentException("No pictures given");
             this.request = request;
             this.revision = revision;
@@ -182,6 +238,7 @@ final class ContextPreviewGate {
             this.chatId = chatId;
             this.skills = skills;
             this.images = images;
+            this.historyBytes = historyBytes;
         }
 
         AttachedImages images() {

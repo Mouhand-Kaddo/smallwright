@@ -108,7 +108,7 @@ public final class BuildService extends Service {
                 public String handshake(int protocolVersion) {
                     enforceAuthorizedCaller();
                     if (protocolVersion == 2) {
-                        return "worker-ready:" + CONTROLLER_PACKAGE + ":numeric-diagnostics-v2";
+                        return "worker-ready:" + CONTROLLER_PACKAGE + ":diagnostics-v3";
                     }
                     if (protocolVersion != SUPPORTED_PROTOCOL) {
                         throw new IllegalArgumentException(
@@ -432,7 +432,8 @@ public final class BuildService extends Service {
                                                     problem.file,
                                                     problem.id,
                                                     problem.category,
-                                                    problem.line));
+                                                    problem.line,
+                                                    problem.message));
                                 }
                                 byte[] wire =
                                         CompilerDiagnostics.create(

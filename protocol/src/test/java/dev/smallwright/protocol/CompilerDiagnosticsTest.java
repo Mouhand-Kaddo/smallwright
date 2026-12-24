@@ -36,13 +36,16 @@ public final class CompilerDiagnosticsTest {
                 CompilerDiagnostics.create(
                         DIGEST,
                         List.of(
-                                new CompilerDiagnostics.Problem(0, 16777218, 40, 1),
-                                new CompilerDiagnostics.Problem(1, 67108964, 50, 4)),
+                                new CompilerDiagnostics.Problem(
+                                        0, 16777218, 40, 1, "Foo cannot be resolved to a type"),
+                                new CompilerDiagnostics.Problem(1, 67108964, 50, 4, "")),
                         false);
         byte[] wire = report.toBytes();
-        assertEquals(39 + 32, wire.length);
+        assertEquals(39 + 2 * 18 + 32, wire.length);
         CompilerDiagnostics.Report decoded = CompilerDiagnostics.decode(wire, sources());
         assertEquals(List.of("java/p/Main.java", "java/p/ui/List.java"), decoded.paths);
+        assertEquals("Foo cannot be resolved to a type", decoded.problems.get(0).message);
+        assertEquals("", decoded.problems.get(1).message);
         assertEquals(1, decoded.problems.get(1).file);
         assertEquals(67108964, decoded.problems.get(1).id);
         assertEquals(4, decoded.problems.get(1).line);
@@ -51,14 +54,15 @@ public final class CompilerDiagnosticsTest {
     }
 
     @Test
-    public void exactWireRecordWithoutProse() throws Exception {
+    public void exactWireRecordWithItsMessage() throws Exception {
         byte[] wire =
                 HexFormat.of()
                         .parseHex(
-                                "504c444702"
+                                "504c444703"
                                         + DIGEST
                                         + "0001"
-                                        + "00000001010000020000002800000003");
+                                        + "00000001010000020000002800000003"
+                                        + "0003616263");
         CompilerDiagnostics.Report report = CompilerDiagnostics.decode(wire, sources());
         assertEquals(DIGEST, report.sourceSha256);
         assertFalse(report.truncated);
@@ -66,6 +70,7 @@ public final class CompilerDiagnosticsTest {
         assertEquals(16777218, report.problems.get(0).id);
         assertEquals(40, report.problems.get(0).category);
         assertEquals(3, report.problems.get(0).line);
+        assertEquals("abc", report.problems.get(0).message);
     }
 
     @Test
@@ -73,14 +78,15 @@ public final class CompilerDiagnosticsTest {
         byte[] original =
                 HexFormat.of()
                         .parseHex(
-                                "504c444702"
+                                "504c444703"
                                         + DIGEST
                                         + "0001"
-                                        + "00000001010000020000002800000003");
+                                        + "00000001010000020000002800000003"
+                                        + "0003616263");
         for (int[] mutation :
                 new int[][] {
                     {0, 0}, {4, 1}, {5, -1}, {37, 2}, {38, 0}, {38, 9}, {42, 2}, {50, 171},
-                    {50, 41}, {54, 9}, {54, 0}
+                    {50, 41}, {54, 9}, {54, 0}, {56, 2}, {56, 4}, {57, 10}, {57, 255}, {57, 32}
                 }) {
             byte[] wire = original.clone();
             wire[mutation[0]] = mutation[1] < 0 ? (byte) ~wire[mutation[0]] : (byte) mutation[1];
@@ -91,7 +97,7 @@ public final class CompilerDiagnosticsTest {
         java.util.Arrays.fill(zeroId, 43, 47, (byte) 0);
         assertThrows(
                 java.io.IOException.class, () -> CompilerDiagnostics.decode(zeroId, sources()));
-        for (int size : new int[] {0, 54, 56, CompilerDiagnostics.MAX_BYTES + 1}) {
+        for (int size : new int[] {0, 54, 56, 59, 61, CompilerDiagnostics.MAX_BYTES + 1}) {
             byte[] wire = java.util.Arrays.copyOf(original, size);
             assertThrows(
                     java.io.IOException.class, () -> CompilerDiagnostics.decode(wire, sources()));
@@ -112,7 +118,12 @@ public final class CompilerDiagnosticsTest {
     @Test
     public void realSignedEcjProblemIdsAndFullTruncationRemainRepresentable() throws Exception {
         CompilerDiagnostics.Problem problem =
-                new CompilerDiagnostics.Problem(0, -1610612274, 70, 1);
+                new CompilerDiagnostics.Problem(
+                        0,
+                        -1610612274,
+                        70,
+                        1,
+                        "\u20ac".repeat(CompilerDiagnostics.MAX_MESSAGE_CHARS));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         DIGEST,
@@ -124,5 +135,19 @@ public final class CompilerDiagnosticsTest {
         assertTrue(decoded.truncated);
         assertEquals(CompilerDiagnostics.MAX_PROBLEMS, decoded.problems.size());
         assertEquals(-1610612274, decoded.problems.get(0).id);
+    }
+
+    @Test
+    public void messagesAreKeptToOneBoundedLine() {
+        assertEquals("", CompilerDiagnostics.oneLine(null));
+        assertEquals("a b c", CompilerDiagnostics.oneLine(" a\r\n\tb\u2028c\u0000"));
+        String cut = CompilerDiagnostics.oneLine("x".repeat(500));
+        assertEquals(CompilerDiagnostics.MAX_MESSAGE_CHARS, cut.length());
+        assertTrue(cut.endsWith("\u2026"));
+        String pairs = CompilerDiagnostics.oneLine("\uD83D\uDE00".repeat(300));
+        assertEquals(pairs, CompilerDiagnostics.oneLine(pairs));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new CompilerDiagnostics.Problem(0, 1, 40, 1, "two\nlines"));
     }
 }

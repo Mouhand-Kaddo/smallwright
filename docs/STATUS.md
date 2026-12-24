@@ -19,6 +19,8 @@ Tested on the A33:
 - One encrypted backup of every project, and restoring it.
 - A short reason and one button when a build or install fails.
 - The model opening Android's install prompt during a run.
+- Adding a message while the builder works.
+- The compiler's full error messages, the model's own reasoning and more of the chat going back to the model, and old results cleared before a long run is summarized.
 
 These pass the tests on a computer only. Check them on the A33 before the next release, and take new README pictures and a new GIF, which still show the old look.
 

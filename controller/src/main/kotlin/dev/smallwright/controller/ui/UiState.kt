@@ -104,6 +104,7 @@ enum class StepKind {
     RUNNING,
     ASKING,
     CALLED,
+    SAID,
     DONE,
     FAILED,
     PLAN,
@@ -278,6 +279,7 @@ class UiState {
     var selectedChatId by mutableStateOf<String?>(null)
     var undoUnder by mutableIntStateOf(-1)
     var live by mutableStateOf<LiveRun?>(null)
+    var waitingNotes by mutableStateOf(listOf<String>())
     var screenshot by mutableStateOf<Bitmap?>(null)
     var attachments by mutableStateOf(listOf<Bitmap>())
     var sending by mutableStateOf(listOf<Bitmap>())

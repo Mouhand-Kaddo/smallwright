@@ -11,9 +11,13 @@ import dev.smallwright.security.ContextFilter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
@@ -26,7 +30,20 @@ final class Compaction {
                     + " fixed. Leave out file contents; the files as they are now are kept"
                     + " separately. Answer with the summary only, in at most 500 words.";
 
+    static final String CLEARED =
+            "(This older result was cleared to make room. Call the tool again if you need it.)";
+    static final String ADDED = "The person added this while you were working:\n";
+
+    private static final Set<String> REPEATABLE =
+            Set.of(
+                    RunTools.LIST_FILES,
+                    RunTools.READ_FILE,
+                    RunTools.SEARCH_TEXT,
+                    RunTools.LOOKUP_CODE,
+                    RunTools.SEARCH_LIBRARIES,
+                    RunTools.FETCH_WEB);
     private static final int REQUEST_OVERHEAD_BYTES = 64 * 1024;
+    private static final int MAX_CLEARED_BYTES = ModelClient.MAX_STEP_REQUEST_BYTES / 2;
     private static final int RECENT_STEPS = 2;
     private static final int MAX_CALL_CHARS = 1000;
     private static final int MAX_RESULT_CHARS = 2000;
@@ -35,6 +52,7 @@ final class Compaction {
     private final int limit;
     private final SortedMap<String, byte[]> base;
     private final int toolBytes = utf8(RunTools.schemas().toString());
+    private final List<String> added = new ArrayList<>();
     private int reportedTokens;
     private int bytesAtReply;
     private int[] picturesAtReply = {0, 0};
@@ -72,6 +90,45 @@ final class Compaction {
                 && (tokens(messages) > threshold()
                         || utf8(messages.toString()) + toolBytes + REQUEST_OVERHEAD_BYTES
                                 > ModelClient.MAX_STEP_REQUEST_BYTES);
+    }
+
+    JsonObject added(String text) {
+        String said = ContextFilter.redact(text);
+        added.add(said);
+        return message("user", ADDED + said);
+    }
+
+    JsonArray withOldResultsCleared(JsonArray messages) {
+        int end = recentStart(messages);
+        Map<String, String> tools = new HashMap<>();
+        JsonArray cleared = new JsonArray();
+        for (int index = 0; index < messages.size(); index++) {
+            JsonObject message = messages.get(index).getAsJsonObject();
+            JsonElement calls = message.get("tool_calls");
+            if (calls != null && calls.isJsonArray())
+                for (JsonElement element : calls.getAsJsonArray()) {
+                    JsonObject call = element.getAsJsonObject();
+                    tools.put(
+                            call.get("id").getAsString(),
+                            call.getAsJsonObject("function").get("name").getAsString());
+                }
+            if (index < end
+                    && role(message).equals("tool")
+                    && REPEATABLE.contains(tools.get(message.get("tool_call_id").getAsString()))
+                    && text(message).length() > CLEARED.length()) {
+                message = message.deepCopy();
+                message.addProperty("content", CLEARED);
+            }
+            cleared.add(message);
+        }
+        int bytes = utf8(cleared.toString());
+        int left = tokens(messages) - (utf8(messages.toString()) - bytes) / 3;
+        if (left > limit / 2 || bytes + toolBytes + REQUEST_OVERHEAD_BYTES > MAX_CLEARED_BYTES)
+            return null;
+        reportedTokens = left;
+        bytesAtReply = bytes;
+        picturesAtReply = AttachedImages.pictures(cleared);
+        return cleared;
     }
 
     static int summaryTokens(JsonArray request) {
@@ -123,6 +180,12 @@ final class Compaction {
                                 + " earlier steps:\n"
                                 + cut(summary, part())
                                 + "\n\n"
+                                + (added.isEmpty()
+                                        ? ""
+                                        : "What the person added while you were working, in their"
+                                                + " words, oldest first:\n"
+                                                + String.join("\n---\n", added)
+                                                + "\n\n")
                                 + fileStates(files)
                                 + (brief == null
                                         ? ""
@@ -220,6 +283,9 @@ final class Compaction {
     private static String entry(JsonObject message) {
         String role = role(message);
         if (role.equals("tool")) return "Result: " + cut(text(message), MAX_RESULT_CHARS);
+        if (role.equals("user") && text(message).startsWith(ADDED))
+            return "Person: "
+                    + cut(text(message).substring(ADDED.length()), MAX_EARLIER_SUMMARY_CHARS);
         if (role.equals("user"))
             return "Earlier summary: " + cut(text(message), MAX_EARLIER_SUMMARY_CHARS);
         StringBuilder entry = new StringBuilder();

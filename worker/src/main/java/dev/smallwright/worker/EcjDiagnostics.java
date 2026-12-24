@@ -25,12 +25,14 @@ final class EcjDiagnostics {
         final int id;
         final int category;
         final int line;
+        final String message;
 
-        private Problem(int file, int id, int category, int line) {
+        private Problem(int file, int id, int category, int line, String message) {
             this.file = file;
             this.id = id;
             this.category = category;
             this.line = line;
+            this.message = message;
         }
     }
 
@@ -127,7 +129,14 @@ final class EcjDiagnostics {
                                     || line < 1
                                     || line > lineCounts.get(file)) continue;
                             if (problems.size() == MAX_PROBLEMS) truncated = true;
-                            else problems.add(new Problem(file, problem.getID(), category, line));
+                            else
+                                problems.add(
+                                        new Problem(
+                                                file,
+                                                problem.getID(),
+                                                category,
+                                                line,
+                                                CompilerDiagnostics.oneLine(problem.getMessage())));
                         }
                 }
                 delegate.acceptResult(result);

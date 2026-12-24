@@ -1,0 +1,182 @@
+package @PACKAGE@.builderlink;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.channels.FileLock;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+final class SavedData {
+  static final long MAX_BYTES = 256L * 1024 * 1024;
+  static final long SPARE_BYTES = 64L * 1024 * 1024;
+  private static final String KEPT = "builderlink-kept";
+  private static final String LOCK = "builderlink.lock";
+  private static final String READY = "ready";
+  private static final Set<String> LEFT_ALONE = new HashSet<>(Arrays.asList(
+      KEPT, LOCK, "cache", "code_cache", "lib", "files/builderlink-crash-report.txt",
+      "files/builderlink-crash-report.txt.partial", "files/builderlink-crash-pending"));
+
+  private static final Set<String> NOTHING = new HashSet<>();
+
+  static final class TooLarge extends IOException {}
+
+  private final List<File> roots;
+  private final File kept;
+  private final File ready;
+  private final File lockFile;
+  private RandomAccessFile lockHandle;
+  private FileLock lock;
+
+  SavedData(File home, List<File> roots) {
+    this.roots = roots;
+    kept = new File(home, KEPT);
+    ready = new File(kept, READY);
+    lockFile = new File(home, LOCK);
+  }
+
+  boolean lock() throws IOException {
+    if (lock != null) return true;
+    RandomAccessFile handle = new RandomAccessFile(lockFile, "rw");
+    try {
+      lock = handle.getChannel().tryLock();
+    } finally {
+      if (lock == null) handle.close();
+    }
+    if (lock != null) lockHandle = handle;
+    return lock != null;
+  }
+
+  void unlock() throws IOException {
+    if (lock == null) return;
+    lock = null;
+    lockHandle.close();
+    lockHandle = null;
+  }
+
+  boolean isKept() {
+    return ready.isFile();
+  }
+
+  void keep() throws IOException {
+    if (isKept()) throw new IOException("Earlier data was not put back");
+    delete(kept.toPath());
+    long bytes = 0;
+    for (int i = 0; i < roots.size(); i++) bytes += size(spared(i), roots.get(i));
+    if (bytes > MAX_BYTES || kept.getParentFile().getUsableSpace() < 2 * bytes + SPARE_BYTES)
+      throw new TooLarge();
+    try {
+      for (int i = 0; i < roots.size(); i++) copyAll(spared(i), roots.get(i), keptRoot(i));
+      try (FileOutputStream out = new FileOutputStream(ready)) {
+        out.getFD().sync();
+      }
+    } catch (IOException failed) {
+      delete(kept.toPath());
+      throw failed;
+    }
+  }
+
+  void putBack() throws IOException {
+    if (!isKept()) return;
+    for (int i = 0; i < roots.size(); i++) {
+      File root = roots.get(i);
+      clear(spared(i), root, root);
+      copyAll(NOTHING, keptRoot(i), root);
+    }
+    if (!ready.delete()) throw new IOException("Not put back");
+    delete(kept.toPath());
+  }
+
+  private File keptRoot(int index) throws IOException {
+    File root = new File(kept, Integer.toString(index));
+    if (!root.isDirectory() && !root.mkdirs()) throw new IOException("No room to keep the data");
+    return root;
+  }
+
+  private static Set<String> spared(int root) {
+    return root == 0 ? LEFT_ALONE : NOTHING;
+  }
+
+  private static boolean isSpared(Set<String> spared, File root, Path path) {
+    return spared.contains(root.toPath().relativize(path).toString());
+  }
+
+  private static long size(final Set<String> spared, final File root) throws IOException {
+    final long[] bytes = new long[1];
+    if (root.isDirectory())
+      Files.walkFileTree(root.toPath(), new SimpleFileVisitor<Path>() {
+        @Override public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes made) {
+          return isSpared(spared, root, path) ? FileVisitResult.SKIP_SUBTREE : FileVisitResult.CONTINUE;
+        }
+
+        @Override public FileVisitResult visitFile(Path path, BasicFileAttributes made) {
+          bytes[0] += made.size();
+          return FileVisitResult.CONTINUE;
+        }
+      });
+    return bytes[0];
+  }
+
+  private static void copyAll(final Set<String> spared, final File from, final File to)
+      throws IOException {
+    if (!from.isDirectory()) return;
+    Files.walkFileTree(from.toPath(), new SimpleFileVisitor<Path>() {
+      @Override public FileVisitResult preVisitDirectory(Path path, BasicFileAttributes made)
+          throws IOException {
+        if (isSpared(spared, from, path)) return FileVisitResult.SKIP_SUBTREE;
+        Path target = to.toPath().resolve(from.toPath().relativize(path).toString());
+        if (!Files.isDirectory(target, LinkOption.NOFOLLOW_LINKS))
+          Files.copy(path, target, StandardCopyOption.COPY_ATTRIBUTES);
+        return FileVisitResult.CONTINUE;
+      }
+
+      @Override public FileVisitResult visitFile(Path path, BasicFileAttributes made)
+          throws IOException {
+        if (!isSpared(spared, from, path) && (made.isRegularFile() || made.isSymbolicLink()))
+          Files.copy(path, to.toPath().resolve(from.toPath().relativize(path).toString()),
+              StandardCopyOption.COPY_ATTRIBUTES, StandardCopyOption.REPLACE_EXISTING,
+              LinkOption.NOFOLLOW_LINKS);
+        return FileVisitResult.CONTINUE;
+      }
+    });
+  }
+
+  private static void clear(Set<String> spared, File root, File directory) throws IOException {
+    File[] children = directory.listFiles();
+    if (children == null) return;
+    for (File child : children) {
+      if (isSpared(spared, root, child.toPath())) continue;
+      if (child.isDirectory() && !Files.isSymbolicLink(child.toPath())) clear(spared, root, child);
+      String[] left = Files.isSymbolicLink(child.toPath()) ? null : child.list();
+      if (left == null || left.length == 0) Files.deleteIfExists(child.toPath());
+    }
+  }
+
+  private static void delete(Path path) throws IOException {
+    if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) return;
+    Files.walkFileTree(path, new SimpleFileVisitor<Path>() {
+      @Override public FileVisitResult visitFile(Path file, BasicFileAttributes made)
+          throws IOException {
+        Files.delete(file);
+        return FileVisitResult.CONTINUE;
+      }
+
+      @Override public FileVisitResult postVisitDirectory(Path directory, IOException failure)
+          throws IOException {
+        if (failure != null) throw failure;
+        Files.delete(directory);
+        return FileVisitResult.CONTINUE;
+      }
+    });
+  }
+}

@@ -7,6 +7,7 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import dev.smallwright.agent.LookStep;
 import dev.smallwright.project.ProjectIdentity;
 import dev.smallwright.project.ProjectRegistry;
 import java.io.File;
@@ -147,8 +148,11 @@ final class AppLinkAndroid implements AppLink.Phone {
     }
 
     @Override
-    public AppLink.Reply look(String activity, BooleanSupplier active) throws Exception {
-        return LookActivity.look(context, project.packageName(), activity, active);
+    public AppLink.Reply look(
+            String activity, List<LookStep> steps, String theme, BooleanSupplier active)
+            throws Exception {
+        return LookActivity.look(
+                context, project.packageName(), activity, steps, theme, active);
     }
 
     @Override

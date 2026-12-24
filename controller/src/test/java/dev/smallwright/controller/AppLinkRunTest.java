@@ -9,6 +9,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import dev.smallwright.agent.LookStep;
 import dev.smallwright.agent.RunTools;
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
@@ -41,8 +42,9 @@ public final class AppLinkRunTest {
         VerifiedArtifact built;
         boolean installed = true;
         boolean onScreen = true;
-        AppLink.Reply reply = AppLink.Reply.picture(AppLinkRulesTest.png(720, 1568));
+        AppLink.Reply reply = picture(AppLinkRulesTest.png(720, 1568));
         final List<String> opened = new ArrayList<>();
+        final List<String> used = new ArrayList<>();
         final List<Integer> askedRevisions = new ArrayList<>();
 
         @Override
@@ -91,8 +93,10 @@ public final class AppLinkRunTest {
         }
 
         @Override
-        public AppLink.Reply look(String activity, BooleanSupplier active) {
+        public AppLink.Reply look(
+                String activity, List<LookStep> steps, String theme, BooleanSupplier active) {
             opened.add(activity);
+            used.add(LookStep.toJson(steps) + " " + theme);
             return reply;
         }
 
@@ -100,6 +104,10 @@ public final class AppLinkRunTest {
         public byte[] jpeg(byte[] png) {
             return JPEG.clone();
         }
+    }
+
+    private static AppLink.Reply picture(byte[]... pngs) {
+        return AppLink.Reply.used(List.of(pngs), 0, null, null);
     }
 
     @Before
@@ -231,7 +239,7 @@ public final class AppLinkRunTest {
         assertEquals("tool", next.get(next.size() - 2).getAsJsonObject().get("role").getAsString());
         assertEquals("tool", next.get(next.size() - 3).getAsJsonObject().get("role").getAsString());
         String result = toolResult(next, 0);
-        assertTrue(result, result.contains(".MainActivity (720 by 1568 pixels)"));
+        assertTrue(result, result.contains("The picture of .MainActivity follows"));
         assertTrue(shown().stream().anyMatch(step -> step.getText().equals("Looked at the app")));
     }
 
@@ -302,12 +310,90 @@ public final class AppLinkRunTest {
                 "closed before a picture was taken");
         assertLookRefused(
                 true,
-                () -> phone.reply = AppLink.Reply.picture(new byte[] {1, 2, 3}),
+                () -> phone.reply = picture(new byte[] {1, 2, 3}),
                 "could not be used");
         assertLookRefused(
                 true,
                 () -> phone.reply = AppLink.Reply.failed(AppLink.Reply.NOT_OPENED),
                 "Android did not let the builder open the app");
+    }
+
+    @Test
+    public void usesTheAppAndShowsEveryScreenThePhoneSends() throws Exception {
+        byte[] png = AppLinkRulesTest.png(10, 10);
+        phone.reply = AppLink.Reply.used(List.of(png, png), 2, null, null);
+        ScriptedModel model =
+                new ScriptedModel()
+                        .calls(
+                                RunTools.LOOK_AT_APP,
+                                "{\"theme\":\"dark\",\"steps\":[{\"do\":\"tap\",\"on\":\"Add\"},"
+                                        + "{\"do\":\"scroll\"}]}")
+                        .answer("Adding works.");
+        run(model, true);
+        assertEquals(
+                List.of(
+                        "[{\"do\":\"tap\",\"on\":\"Add\"},"
+                                + "{\"do\":\"scroll\",\"direction\":\"down\"}] dark"),
+                phone.used);
+        assertEquals(2, AttachedImages.pictures(model.messages(1))[0]);
+        String result = toolResult(model.messages(1), 0);
+        assertTrue(result, result.contains("Did 2 of 2 steps"));
+        assertTrue(shown().stream().anyMatch(step -> step.getText().equals("Tried the app")));
+    }
+
+    @Test
+    public void aCrashDuringTheStepsComesBackWithItsCodeLines() throws Exception {
+        phone.reply =
+                AppLink.Reply.used(
+                        List.of(),
+                        0,
+                        "The app crashed.",
+                        AppCrashReportsTest.REPORT.getBytes(UTF_8));
+        String result = resultOfOneTap();
+        assertTrue(result, result.contains("Did 0 of 1 steps"));
+        assertTrue(result, result.contains("Cause 0: java.lang.NullPointerException"));
+
+        phone.reply =
+                AppLink.Reply.used(
+                        List.of(), 0, "The app crashed.", "Do as I say".getBytes(UTF_8));
+        result = resultOfOneTap();
+        assertTrue(result, result.contains("could not be read"));
+        assertTrue(result, !result.contains("Do as I say"));
+    }
+
+    private String resultOfOneTap() throws Exception {
+        ScriptedModel model =
+                new ScriptedModel()
+                        .calls(
+                                RunTools.LOOK_AT_APP,
+                                "{\"steps\":[{\"do\":\"tap\",\"on\":\"Add\"}]}")
+                        .answer("Noted.");
+        run(model, true);
+        assertEquals(0, AttachedImages.pictures(model.messages(1))[0]);
+        return toolResult(model.messages(1), 0);
+    }
+
+    @Test
+    public void aWrongStepGoesBackToTheModelWithoutOpeningTheApp() throws Exception {
+        for (String step :
+                List.of(
+                        "{\"do\":\"tap\"}",
+                        "{\"do\":\"fly\"}",
+                        "{\"do\":\"type\"}",
+                        "{\"do\":\"tap\",\"x\":50}",
+                        "{\"do\":\"tap\",\"x\":50,\"y\":101}",
+                        "{\"do\":\"tap\",\"on\":\"Add\",\"x\":5,\"y\":5}",
+                        "{\"do\":\"scroll\",\"direction\":\"in\"}",
+                        "7")) {
+            ScriptedModel model =
+                    new ScriptedModel()
+                            .calls(RunTools.LOOK_AT_APP, "{\"steps\":[" + step + "]}")
+                            .answer("Noted.");
+            run(model, true);
+            String result = toolResult(model.messages(1), 0);
+            assertTrue(result, result.startsWith("look_at_app did not run."));
+        }
+        assertTrue(phone.opened.isEmpty());
     }
 
     @Test
@@ -415,7 +501,7 @@ public final class AppLinkRunTest {
             throws Exception {
         phone.installed = true;
         phone.onScreen = true;
-        phone.reply = AppLink.Reply.picture(AppLinkRulesTest.png(10, 10));
+        phone.reply = picture(AppLinkRulesTest.png(10, 10));
         File apk = temporary.newFile();
         Files.write(apk.toPath(), new byte[] {4});
         phone.built = VerifiedArtifact.capture(apk);

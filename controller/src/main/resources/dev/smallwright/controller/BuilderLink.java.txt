@@ -1,26 +1,34 @@
 package @PACKAGE@.builderlink;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.AlertDialog;
 import android.app.Application;
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.ContentProvider;
+import android.content.ContentProviderClient;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.net.Uri;
+import android.os.Binder;
 import android.os.Bundle;
+import android.os.DeadObjectException;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
+import android.os.RemoteException;
+import android.os.SystemClock;
 import android.util.Log;
-import android.view.PixelCopy;
-import android.view.View;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
@@ -28,7 +36,17 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 public final class BuilderLink {
   static final String CONTROLLER = "@CONTROLLER@";
@@ -36,19 +54,25 @@ public final class BuilderLink {
   static final String REPORT_ACTIVITY = "@REPORT_ACTIVITY@";
   static final String EXTRA_REPORT = "@EXTRA_REPORT@";
   static final String EXTRA_ACTIVITY = "@EXTRA_ACTIVITY@";
+  static final String EXTRA_STEPS = "@EXTRA_STEPS@";
+  static final String EXTRA_THEME = "@EXTRA_THEME@";
+  static final String EXTRA_DONE = "@EXTRA_DONE@";
+  static final String EXTRA_PROBLEM = "@EXTRA_PROBLEM@";
+  static final String OWN_AUTHORITY = "@PACKAGE@.builderlink";
   static final String OWN_PACKAGE = "@PACKAGE@.builderlink.";
   static final int RESULT_NO_ACTIVITY = Activity.RESULT_FIRST_USER;
   static final int RESULT_CLOSED = Activity.RESULT_FIRST_USER + 1;
   static final int RESULT_NOT_COPIED = Activity.RESULT_FIRST_USER + 2;
   private static final String REPORT = "builderlink-crash-report.txt";
   private static final String PENDING = "builderlink-crash-pending";
-  private static final String LOOK = "builderlink/look.png";
+  private static final Pattern PICTURE = Pattern.compile("/look-[0-3]\\.png");
+  private static final int MAX_PICTURES = 4;
   private static final int MAX_REPORT_BYTES = @MAX_REPORT_BYTES@;
-  private static final int MAX_SIDE = 1568;
   private static final long SETTLE_MILLIS = 800;
+  private static final long OPEN_MILLIS = 15000;
   private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}_$<>.-]+");
-  private static Look looking;
-  private static Activity resumed;
+  private static Trial trial;
+  private static volatile Activity resumed;
   private static boolean crashOffered;
 
   private BuilderLink() {}
@@ -69,6 +93,7 @@ public final class BuilderLink {
   public static final class Starter extends ContentProvider {
     @Override public boolean onCreate() {
       Context app = getContext().getApplicationContext();
+      putBackLeftOverData(app);
       installHandler(app);
       if (app instanceof Application)
         ((Application) app).registerActivityLifecycleCallbacks(new Tracker());
@@ -77,15 +102,104 @@ public final class BuilderLink {
 
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode)
         throws FileNotFoundException {
-      File look = new File(getContext().getCacheDir(), LOOK);
-      if (!"r".equals(mode) || !"/look.png".equals(uri.getPath()) || uri.getQuery() != null
-          || !look.isFile())
+      if (!"r".equals(mode) || uri.getQuery() != null || uri.getPath() == null
+          || !PICTURE.matcher(uri.getPath()).matches())
         throw new FileNotFoundException();
-      return ParcelFileDescriptor.open(look, ParcelFileDescriptor.MODE_READ_ONLY);
+      File picture = new File(pictures(), uri.getPath().substring(1));
+      if (!picture.isFile()) throw new FileNotFoundException();
+      return ParcelFileDescriptor.open(picture, ParcelFileDescriptor.MODE_READ_ONLY);
     }
 
     @Override public String getType(Uri uri) {
-      return "/look.png".equals(uri.getPath()) ? "image/png" : null;
+      return uri.getPath() != null && PICTURE.matcher(uri.getPath()).matches()
+          ? "image/png" : null;
+    }
+
+    @Override public Bundle call(String method, String argument, Bundle extras) {
+      if (Binder.getCallingUid() != android.os.Process.myUid()) throw new SecurityException();
+      Bundle answer = new Bundle();
+      try {
+        if (method.equals("begin")) begin(extras);
+        else if (method.equals("settle")) settle();
+        else if (method.equals("step")) Hands.perform(front(), new JSONObject(argument));
+        else if (method.equals("picture"))
+          answer.putBoolean("drawn", draw(extras.getInt("index")));
+        else if (method.equals("end")) end();
+      } catch (Hands.Problem said) {
+        answer.putString("problem", said.words);
+      } catch (Exception failed) {
+        Log.e("BuilderLink", "The step failed", failed);
+        answer.putString("problem", "The step could not be done.");
+      }
+      return answer;
+    }
+
+    private void begin(final Bundle extras) throws Exception {
+      extras.getBinder("alive").linkToDeath(new IBinder.DeathRecipient() {
+        @Override public void binderDied() {
+          android.os.Process.killProcess(android.os.Process.myPid());
+        }
+      }, 0);
+      Hands.onMain(new Callable<Void>() {
+        @Override public Void call() {
+          trial = new Trial(extras.getString("theme"));
+          trial.wear(getContext().getApplicationContext().getResources());
+          return null;
+        }
+      });
+    }
+
+    private void settle() throws Exception {
+      long deadline = SystemClock.uptimeMillis() + OPEN_MILLIS;
+      Activity shown = null;
+      long since = 0;
+      while (SystemClock.uptimeMillis() < deadline) {
+        Activity now = resumed;
+        if (now == null || now != shown || now.isFinishing()) {
+          shown = now;
+          since = SystemClock.uptimeMillis();
+        } else if (SystemClock.uptimeMillis() - since >= SETTLE_MILLIS) {
+          return;
+        }
+        Thread.sleep(50);
+      }
+      front();
+    }
+
+    private Activity front() throws Hands.Problem {
+      Activity shown = resumed;
+      if (shown == null)
+        throw new Hands.Problem("The app is not on the screen: it closed, or it opened something"
+            + " outside itself, such as a permission question or another app.");
+      return shown;
+    }
+
+    private boolean draw(int index) throws Exception {
+      Bitmap picture = Hands.picture(front());
+      if (picture == null) return false;
+      try {
+        File directory = pictures();
+        if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("No cache");
+        try (FileOutputStream out =
+            new FileOutputStream(new File(directory, "look-" + index + ".png"))) {
+          return picture.compress(Bitmap.CompressFormat.PNG, 100, out);
+        }
+      } finally {
+        picture.recycle();
+      }
+    }
+
+    private void end() throws Exception {
+      Hands.onMain(new Callable<Void>() {
+        @Override public Void call() {
+          for (Activity activity : new ArrayList<>(trial.opened)) activity.finish();
+          return null;
+        }
+      });
+    }
+
+    private File pictures() {
+      return new File(getContext().getCacheDir(), "builderlink");
     }
 
     @Override public Cursor query(Uri uri, String[] projection, String selection,
@@ -107,6 +221,36 @@ public final class BuilderLink {
     }
   }
 
+  static SavedData savedData(Context context) {
+    List<File> roots = new ArrayList<>();
+    roots.add(context.getDataDir());
+    roots.add(context.createDeviceProtectedStorageContext().getDataDir());
+    File shared = context.getExternalFilesDir(null);
+    if (shared != null) roots.add(shared);
+    return new SavedData(context.getDataDir(), roots);
+  }
+
+  private static void putBackLeftOverData(Context app) {
+    SavedData data = savedData(app);
+    try {
+      if (!data.isKept() || !data.lock()) return;
+      try {
+        data.putBack();
+      } finally {
+        data.unlock();
+      }
+    } catch (IOException failed) {
+      Log.e("BuilderLink", "The app's data was not put back", failed);
+    }
+  }
+
+  private static String takeReport(Context context) {
+    byte[] report = savedReport(context);
+    if (report == null || !new File(context.getFilesDir(), PENDING).delete()) return null;
+    new File(context.getFilesDir(), REPORT).delete();
+    return new String(report, StandardCharsets.UTF_8);
+  }
+
   private static void installHandler(final Context app) {
     final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
     Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
@@ -119,6 +263,10 @@ public final class BuilderLink {
           try {
             Log.e("BuilderLink", "The app crashed", failure);
             save(app, report(failure));
+            if (trial != null) {
+              android.os.Process.killProcess(android.os.Process.myPid());
+              return;
+            }
             app.startActivity(new Intent(app, Crash.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             offered = true;
@@ -196,14 +344,20 @@ public final class BuilderLink {
   }
 
   static final class Tracker implements Application.ActivityLifecycleCallbacks {
+    @Override public void onActivityPreCreated(Activity activity, Bundle state) {
+      if (trial == null || ours(activity)) return;
+      trial.wear(activity.getResources());
+      activity.getTheme().rebase();
+    }
+
+    @Override public void onActivityCreated(Activity activity, Bundle state) {
+      if (trial != null && !ours(activity)) trial.opened.add(activity);
+    }
+
     @Override public void onActivityResumed(Activity activity) {
-      if (activity instanceof Look || activity instanceof Crash) return;
+      if (ours(activity)) return;
       resumed = activity;
-      if (looking != null) {
-        looking.copySoon();
-        return;
-      }
-      if (!crashOffered && new File(activity.getFilesDir(), PENDING).exists()) {
+      if (trial == null && !crashOffered && new File(activity.getFilesDir(), PENDING).exists()) {
         crashOffered = true;
         try {
           activity.startActivity(new Intent(activity, Crash.class));
@@ -212,23 +366,42 @@ public final class BuilderLink {
       }
     }
 
-    @Override public void onActivityCreated(Activity activity, Bundle state) {
-      if (looking != null && looking.shownByLook == null && !(activity instanceof Look)
-          && !(activity instanceof Crash))
-        looking.shownByLook = activity;
-    }
-
-    @Override public void onActivityStarted(Activity activity) {}
-
     @Override public void onActivityPaused(Activity activity) {
       if (resumed == activity) resumed = null;
     }
+
+    @Override public void onActivityDestroyed(Activity activity) {
+      if (trial != null) trial.opened.remove(activity);
+    }
+
+    @Override public void onActivityStarted(Activity activity) {}
 
     @Override public void onActivityStopped(Activity activity) {}
 
     @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) {}
 
-    @Override public void onActivityDestroyed(Activity activity) {}
+    private static boolean ours(Activity activity) {
+      return activity instanceof Look || activity instanceof Crash;
+    }
+  }
+
+  private static final class Trial {
+    final Set<Activity> opened = new LinkedHashSet<>();
+    final String night;
+
+    Trial(String night) {
+      this.night = night;
+    }
+
+    void wear(Resources resources) {
+      if (night == null) return;
+      Configuration look = new Configuration(resources.getConfiguration());
+      look.uiMode = look.uiMode & ~Configuration.UI_MODE_NIGHT_MASK
+          | (night.equals("dark")
+              ? Configuration.UI_MODE_NIGHT_YES
+              : Configuration.UI_MODE_NIGHT_NO);
+      resources.updateConfiguration(look, resources.getDisplayMetrics());
+    }
   }
 
   public static final class Crash extends Activity {
@@ -307,10 +480,18 @@ public final class BuilderLink {
 
   public static final class Look extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final Binder alive = new Binder();
+    private final List<Integer> pictures = new ArrayList<>();
+    private volatile boolean closed;
+    private volatile CountDownLatch onTop;
     private String target;
-    private boolean opened;
-    private boolean copying;
-    private Activity shownByLook;
+    private String night;
+    private JSONArray steps;
+    private ContentProviderClient app;
+    private int done;
+    private String problem;
+    private String crash;
+    private int outcome = RESULT_OK;
 
     @Override protected void onCreate(Bundle state) {
       super.onCreate(state);
@@ -320,34 +501,193 @@ public final class BuilderLink {
         return;
       }
       target = declared(getIntent().getStringExtra(EXTRA_ACTIVITY));
+      night = getIntent().getStringExtra(EXTRA_THEME);
+      try {
+        String asked = getIntent().getStringExtra(EXTRA_STEPS);
+        steps = asked == null ? new JSONArray() : new JSONArray(asked);
+      } catch (JSONException unreadable) {
+        target = null;
+      }
       if (target == null) {
         setResult(RESULT_NO_ACTIVITY);
         finish();
-      }
-    }
-
-    @Override protected void onResume() {
-      super.onResume();
-      if (target == null || isFinishing()) return;
-      if (!opened) {
-        opened = true;
-        looking = this;
-        try {
-          startActivity(new Intent().setClassName(this, target));
-        } catch (RuntimeException unavailable) {
-          done(RESULT_CLOSED, null);
-        }
         return;
       }
-      if (!copying) done(RESULT_CLOSED, null);
+      new Thread("builderlink-look") {
+        @Override public void run() {
+          look();
+        }
+      }.start();
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+      super.onNewIntent(intent);
+      if (onTop != null) onTop.countDown();
     }
 
     @Override protected void onDestroy() {
-      if (looking == this) {
-        looking = null;
-        if (shownByLook != null && !shownByLook.isFinishing()) shownByLook.finish();
-      }
+      closed = true;
       super.onDestroy();
+    }
+
+    private void look() {
+      SavedData data = savedData(this);
+      try {
+        if (!data.lock()) throw new IOException("Another look is open");
+        stopApp();
+        data.putBack();
+        try {
+          data.keep();
+        } catch (SavedData.TooLarge tooLarge) {
+          if (steps.length() > 0)
+            throw new Hands.Problem("The app holds too much saved data to put back afterwards, so"
+                + " no step was done. It can still be looked at without steps.");
+        }
+        try {
+          use();
+        } finally {
+          leave();
+          data.putBack();
+        }
+      } catch (Hands.Problem said) {
+        problem = said.words;
+      } catch (Exception failed) {
+        Log.e("BuilderLink", "The look failed", failed);
+        if (pictures.isEmpty()) outcome = RESULT_NOT_COPIED;
+        else problem = "The app could not go on.";
+      } finally {
+        try {
+          data.unlock();
+        } catch (IOException ignored) {
+        }
+      }
+      main.post(new Runnable() {
+        @Override public void run() {
+          answer();
+        }
+      });
+    }
+
+    private void use() throws Exception {
+      app = getContentResolver().acquireUnstableContentProviderClient(OWN_AUTHORITY);
+      if (app == null) throw new IOException("The app did not start");
+      Bundle start = new Bundle();
+      start.putBinder("alive", alive);
+      start.putString("theme", night);
+      try {
+        ask("begin", null, start);
+        main.post(new Runnable() {
+          @Override public void run() {
+            try {
+              if (!closed) startActivity(new Intent().setClassName(Look.this, target));
+            } catch (RuntimeException unavailable) {
+              Log.e("BuilderLink", "The activity did not open", unavailable);
+            }
+          }
+        });
+        ask("settle", null, null);
+        if (steps.length() == 0) picture(0);
+        for (int i = 0; i < steps.length() && !closed; i++) {
+          ask("step", steps.getJSONObject(i).toString(), null);
+          done = i + 1;
+          ask("settle", null, null);
+          picture(i);
+        }
+      } catch (DeadObjectException stopped) {
+        crash = takeReport(this);
+        problem = "The app crashed.";
+        if (crash == null) outcome = pictures.isEmpty() ? RESULT_CLOSED : RESULT_OK;
+      } catch (Hands.Problem said) {
+        problem = said.words;
+        if (pictures.isEmpty()) try {
+          picture(0);
+        } catch (Exception notDrawn) {
+        }
+      }
+    }
+
+    private void picture(int index) throws Exception {
+      if (closed) return;
+      Bundle asked = new Bundle();
+      asked.putInt("index", index % MAX_PICTURES);
+      if (!ask("picture", null, asked).getBoolean("drawn")) {
+        if (pictures.isEmpty()) outcome = RESULT_NOT_COPIED;
+        throw new Hands.Problem("The screen could not be copied.");
+      }
+      pictures.add(index % MAX_PICTURES);
+      if (pictures.size() > MAX_PICTURES) pictures.remove(0);
+    }
+
+    private Bundle ask(String what, String argument, Bundle extras) throws Exception {
+      if (closed) throw new Hands.Problem("The look was closed.");
+      Bundle answer = app.call(what, argument, extras);
+      if (answer == null) throw new IOException("The app did not answer");
+      if (answer.containsKey("problem")) throw new Hands.Problem(answer.getString("problem"));
+      return answer;
+    }
+
+    private void leave() throws Exception {
+      if (app != null) {
+        try {
+          app.call("end", null, null);
+        } catch (RemoteException | RuntimeException gone) {
+        }
+        app.close();
+      }
+      if (!closed) {
+        onTop = new CountDownLatch(1);
+        main.post(new Runnable() {
+          @Override public void run() {
+            try {
+              startActivity(new Intent(Look.this, Look.class)
+                  .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+            } catch (RuntimeException unavailable) {
+              onTop.countDown();
+            }
+          }
+        });
+        onTop.await(3, TimeUnit.SECONDS);
+      }
+      stopApp();
+    }
+
+    private void stopApp() throws Exception {
+      long deadline = SystemClock.uptimeMillis() + 5000;
+      while (true) {
+        boolean running = false;
+        List<ActivityManager.RunningAppProcessInfo> processes =
+            getSystemService(ActivityManager.class).getRunningAppProcesses();
+        if (processes != null)
+          for (ActivityManager.RunningAppProcessInfo process : processes)
+            if (process.uid == android.os.Process.myUid()
+                && process.pid != android.os.Process.myPid()) {
+              android.os.Process.killProcess(process.pid);
+              running = true;
+            }
+        if (!running) return;
+        if (SystemClock.uptimeMillis() > deadline) throw new IOException("The app did not stop");
+        Thread.sleep(50);
+      }
+    }
+
+    private void answer() {
+      if (closed) return;
+      Intent reply = new Intent().putExtra(EXTRA_DONE, done);
+      if (problem != null) reply.putExtra(EXTRA_PROBLEM, problem);
+      if (crash != null) reply.putExtra(EXTRA_REPORT, crash.getBytes(StandardCharsets.UTF_8));
+      if (!pictures.isEmpty()) {
+        ClipData shown = null;
+        for (int index : pictures) {
+          ClipData.Item item = new ClipData.Item(
+              Uri.parse("content://" + OWN_AUTHORITY + "/look-" + index + ".png"));
+          if (shown == null) shown = new ClipData("look", new String[] {"image/png"}, item);
+          else shown.addItem(item);
+        }
+        reply.setClipData(shown);
+        reply.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+      }
+      setResult(outcome, reply);
+      finish();
     }
 
     private String declared(String requested) {
@@ -364,82 +704,6 @@ public final class BuilderLink {
       } catch (PackageManager.NameNotFoundException | RuntimeException unknown) {
         return null;
       }
-    }
-
-    void copySoon() {
-      if (copying) return;
-      copying = true;
-      main.postDelayed(new Runnable() {
-        @Override public void run() {
-          copy();
-        }
-      }, SETTLE_MILLIS);
-    }
-
-    private void copy() {
-      if (looking != this) return;
-      final Activity shown = resumed;
-      if (shown == null) {
-        done(RESULT_NOT_COPIED, null);
-        return;
-      }
-      View decor = shown.getWindow().getDecorView();
-      int width = decor.getWidth();
-      int height = decor.getHeight();
-      if (shown.isFinishing() || width < 1 || height < 1) {
-        done(RESULT_NOT_COPIED, shown);
-        return;
-      }
-      float scale = Math.min(1f, (float) MAX_SIDE / Math.max(width, height));
-      final Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(width * scale)),
-          Math.max(1, Math.round(height * scale)), Bitmap.Config.ARGB_8888);
-      try {
-        PixelCopy.request(shown.getWindow(), bitmap,
-            new PixelCopy.OnPixelCopyFinishedListener() {
-              @Override public void onPixelCopyFinished(int result) {
-                int outcome = RESULT_NOT_COPIED;
-                try {
-                  if (result == PixelCopy.SUCCESS) {
-                    write(bitmap);
-                    outcome = RESULT_OK;
-                  }
-                } catch (IOException | RuntimeException unwritten) {
-                  outcome = RESULT_NOT_COPIED;
-                } finally {
-                  bitmap.recycle();
-                }
-                done(outcome, shown);
-              }
-            }, main);
-      } catch (RuntimeException unavailable) {
-        bitmap.recycle();
-        done(RESULT_NOT_COPIED, shown);
-      }
-    }
-
-    private void write(Bitmap bitmap) throws IOException {
-      File look = new File(getCacheDir(), LOOK);
-      File directory = look.getParentFile();
-      if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("No cache");
-      File partial = new File(directory, "look.png.partial");
-      try (FileOutputStream out = new FileOutputStream(partial)) {
-        if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, out))
-          throw new IOException("Not compressed");
-      }
-      if (!partial.renameTo(look)) throw new IOException("Not saved");
-    }
-
-    private void done(int result, Activity shown) {
-      if (looking == this) looking = null;
-      if (result == RESULT_OK) {
-        setResult(RESULT_OK, new Intent()
-            .setData(Uri.parse("content://" + getPackageName() + ".builderlink/look.png"))
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-      } else {
-        setResult(result);
-      }
-      finish();
-      if (shown != null && !shown.isFinishing()) shown.finish();
     }
   }
 }

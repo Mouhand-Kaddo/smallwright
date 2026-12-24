@@ -1,5 +1,6 @@
 package dev.smallwright.controller;
 
+import dev.smallwright.agent.RunTools;
 import dev.smallwright.project.ProjectStore;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -14,7 +15,8 @@ final class AppLinkRules {
     static final int MAX_PNG_BYTES = 6 * 1024 * 1024;
     static final int MAX_PNG_SIDE = 4096;
     static final int MAX_PNG_CHUNKS = 4096;
-    static final String LOOK_PATH = "/look.png";
+    static final int MAX_PICTURES = RunTools.MAX_LOOK_PICTURES;
+    private static final String LOOK_PATH = "/look-[0-" + (MAX_PICTURES - 1) + "]\\.png";
     private static final byte[] PNG_SIGNATURE = {
         (byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'
     };
@@ -54,7 +56,8 @@ final class AppLinkRules {
             String scheme, String authority, String path, String query, String packageName) {
         return "content".equals(scheme)
                 && lookAuthority(packageName).equals(authority)
-                && LOOK_PATH.equals(path)
+                && path != null
+                && path.matches(LOOK_PATH)
                 && query == null;
     }
 

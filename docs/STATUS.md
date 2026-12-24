@@ -21,6 +21,7 @@ Tested on the A33:
 - The model opening Android's install prompt during a run.
 - New projects starting from a themed app with light and dark colours, and the model being told that looks matter.
 - Adding a message while the builder works.
+- The model tapping, typing and scrolling in the installed app, in light or dark, with the app's saved data put back afterwards.
 - The compiler's full error messages, the model's own reasoning and more of the chat going back to the model, and old results cleared before a long run is summarized.
 
 These pass the tests on a computer only. Check them on the A33 before the next release, and take new README pictures and a new GIF, which still show the old look.

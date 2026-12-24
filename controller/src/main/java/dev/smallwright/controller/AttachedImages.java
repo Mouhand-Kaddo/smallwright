@@ -111,9 +111,6 @@ final class AttachedImages {
 
     String refusal(ModelChoice model) {
         if (jpegs.isEmpty() || model.readsImages) return null;
-        if (!model.provider.isOpenRouter())
-            return "Pictures go only to OpenRouter models listed as reading them. Remove the"
-                    + " pictures or pick one of those models. Nothing was sent.";
         return model.shortName()
                 + " can't look at pictures. Remove the pictures or pick a model that can."
                 + " Nothing was sent.";

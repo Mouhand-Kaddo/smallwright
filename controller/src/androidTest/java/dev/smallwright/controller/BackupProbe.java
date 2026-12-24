@@ -37,7 +37,7 @@ final class BackupProbe {
                         return root;
                     }
                 };
-        ProjectRegistry registry = new ProjectRegistry(new File(root, "projects"));
+        ProjectRegistry registry = new ProjectRegistry(new File(root, "projects"), root);
         ProjectIdentity project = registry.create("Backup probe");
         char[] phrase = "disposable backup phrase café".toCharArray();
         File file = new File(root, "probe.swbackup");

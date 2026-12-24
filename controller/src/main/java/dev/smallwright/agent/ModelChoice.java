@@ -100,7 +100,7 @@ public final class ModelChoice {
     public static ModelChoice atServer(ModelProvider server, String id, int contextTokens) {
         if (server == null || server.isOpenRouter())
             throw new IllegalArgumentException("Not a model server");
-        return new ModelChoice(server, id, id, id, null, null, contextTokens, false, false, 0);
+        return new ModelChoice(server, id, id, id, null, null, contextTokens, false, true, 0);
     }
 
     private ModelChoice(

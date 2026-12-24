@@ -212,6 +212,7 @@ final class StepRun {
     private final AppIcons icons;
     private final RequestRetry retry;
     private AppLink link = AppLink.NONE;
+    private PersonNotes notes = new PersonNotes(waiting -> {});
     private long tryStarted;
     private boolean iconAsked;
     private boolean imageFailed;
@@ -307,6 +308,18 @@ final class StepRun {
     StepRun appLink(AppLink link) {
         this.link = java.util.Objects.requireNonNull(link);
         return this;
+    }
+
+    StepRun notes(PersonNotes notes) {
+        this.notes = java.util.Objects.requireNonNull(notes);
+        return this;
+    }
+
+    private void addNotes(JsonArray messages, List<String> said) {
+        for (String text : said) {
+            steps.said(text);
+            messages.add(compaction.added(text));
+        }
     }
 
     int requests() {
@@ -460,6 +473,7 @@ final class StepRun {
                         break;
                     }
                     messages.add(message("user", CUT_OFF_NOTE));
+                    addNotes(messages, notes.take());
                     continue;
                 }
                 cutOffsInARow = 0;
@@ -471,8 +485,16 @@ final class StepRun {
                             reply.reasoning);
                 if (reply.webSearches > 0) WebReading.searched(reply.webSearches, steps);
                 if (reply.calls.isEmpty()) {
-                    answer = reply.text;
-                    break;
+                    List<String> late = notes.takeOrClose();
+                    if (late.isEmpty()) {
+                        answer = reply.text;
+                        break;
+                    }
+                    messages.add(reply.assistantMessage());
+                    compaction.replied(reply.totalTokens, messages);
+                    steps.add(StepKind.DONE, "Answered before your new message", "", reply.text);
+                    addNotes(messages, late);
+                    continue;
                 }
                 messages.add(reply.assistantMessage());
                 compaction.replied(reply.totalTokens, messages);
@@ -501,6 +523,7 @@ final class StepRun {
                     }
                 }
                 link.addPicture(messages);
+                if (answer == null) addNotes(messages, notes.take());
             }
             ensureActive(active);
             VerifiedArtifact artifact = null;
@@ -545,6 +568,8 @@ final class StepRun {
 
     private JsonArray compact(JsonArray messages, Model model, BooleanSupplier active)
             throws Exception {
+        JsonArray cleared = compaction.withOldResultsCleared(messages);
+        if (cleared != null) return cleared;
         steps.show(StepKind.THINKING, "Summarizing earlier steps to make room", "");
         ModelClient.StepReply reply;
         try {
@@ -875,25 +900,13 @@ final class StepRun {
         if (bytes == null) return refused(what, missing(call.path));
         String text = text(bytes);
         if (text == null) return refused(what, call.path + " is not a text file.");
-        if (call.oldText.isEmpty()) return refused(what, "old_text is empty.");
-        int first = text.indexOf(call.oldText);
-        if (first < 0)
-            return refused(
-                    what,
-                    "old_text does not occur in "
-                            + call.path
-                            + ". Read the file again and copy the exact text.");
-        if (text.indexOf(call.oldText, first + 1) >= 0)
-            return refused(
-                    what,
-                    "old_text occurs more than once in "
-                            + call.path
-                            + ". Include more of the surrounding lines so it occurs exactly once.");
-        String edited =
-                text.substring(0, first)
-                        + call.newText
-                        + text.substring(first + call.oldText.length());
-        byte[] content = edited.getBytes(StandardCharsets.UTF_8);
+        TextEdit edit;
+        try {
+            edit = TextEdit.apply(call.path, text, call.oldText, call.newText, call.replaceAll);
+        } catch (TextEdit.Refused refused) {
+            return refused(what, ContextFilter.redact(refused.getMessage()));
+        }
+        byte[] content = edit.text.getBytes(StandardCharsets.UTF_8);
         if (content.length > ProjectStore.MAX_FILE_BYTES)
             return refused(what, tooLarge(call.path, content));
         try {
@@ -902,7 +915,10 @@ final class StepRun {
             return refused(what, projectFull(full));
         }
         steps.show(StepKind.DONE, "Edited " + shown(call.path), "");
-        return "Edited " + call.path + ". It is saved when you build.";
+        return "Edited "
+                + call.path
+                + (edit.replaced > 1 ? " in " + edit.replaced + " places" : "")
+                + ". It is saved when you build.";
     }
 
     private String deleteFile(RunTools.Call call) {
@@ -1029,13 +1045,14 @@ final class StepRun {
         if (report == null)
             return "The build failed: the Java code did not compile, and the compiler gave no"
                     + " details.";
-        StringBuilder errors =
-                new StringBuilder("The build failed. Java compiler errors (ECJ problem names):\n");
+        StringBuilder errors = new StringBuilder("The build failed. Java compiler errors:\n");
         for (CompilerDiagnostics.Problem problem : report.problems) {
             String path = problem.file < report.paths.size() ? report.paths.get(problem.file) : "?";
             errors.append(path).append(':').append(problem.line).append(": ");
             String name = EcjProblemNames.name(problem.id);
             errors.append(name == null ? "problem " + problem.id : name);
+            if (!problem.message.isEmpty())
+                errors.append(": ").append(ContextFilter.redact(problem.message));
             String code = quotedLine(files.read(path), problem.line);
             if (code != null) errors.append(" in: ").append(code);
             errors.append('\n');

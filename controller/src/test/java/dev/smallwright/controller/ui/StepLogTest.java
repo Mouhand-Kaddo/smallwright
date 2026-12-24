@@ -70,4 +70,16 @@ public final class StepLogTest {
                 List.of(new Step(StepKind.DONE, "an older note", "")),
                 StepLog.decode("an older note\n\n"));
     }
+
+    @Test
+    public void whatThePersonAddedSplitsTheWorkAroundIt() {
+        Step read = new Step(StepKind.DONE, "Read 1 file", "");
+        Step said = new Step(StepKind.SAID, "You added a message", "", "Make it green");
+        Step built = new Step(StepKind.DONE, "Built", "");
+        assertEquals(
+                List.of(List.of(read, read), List.of(said), List.of(said), List.of(built)),
+                ChatKt.splitAtNotes(List.of(read, read, said, said, built)));
+        assertEquals(List.of(List.of(said)), ChatKt.splitAtNotes(List.of(said)));
+        assertEquals(List.of(), ChatKt.splitAtNotes(List.of()));
+    }
 }

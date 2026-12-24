@@ -4,17 +4,14 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 import android.content.pm.PackageInstaller;
-
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.protocol.CompilerDiagnostics;
-
-import org.junit.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
+import org.junit.Test;
 
 public final class FailureHelpTest {
     private static final String WORKER_CACHE =
@@ -63,7 +60,7 @@ public final class FailureHelpTest {
         sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
         for (int line = 1; line <= 3; line++)
-            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line));
+            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line, ""));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);

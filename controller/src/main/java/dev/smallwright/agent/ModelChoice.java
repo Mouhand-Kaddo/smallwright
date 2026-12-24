@@ -160,6 +160,10 @@ public final class ModelChoice {
         return id.equals(ModelClient.MODEL) ? ModelClient.PROVIDERS : List.of();
     }
 
+    boolean cachesOnRequest() {
+        return provider.isOpenRouter() && id.replaceFirst("^~", "").startsWith("anthropic/");
+    }
+
     public boolean isFree() {
         return provider.isOpenRouter()
                 && promptUsdPerMillion.signum() == 0

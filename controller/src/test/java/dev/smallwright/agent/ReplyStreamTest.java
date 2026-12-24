@@ -1,6 +1,7 @@
 package dev.smallwright.agent;
 
 import static org.junit.Assert.*;
+
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -118,8 +119,8 @@ public final class ReplyStreamTest {
                                 null)
                         + chunk(
                                 "{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":"
-                                    + "\"both.\",\"index\":0},{\"type\":\"reasoning.encrypted\","
-                                    + "\"data\":\"c2VjcmV0\",\"index\":1}]}",
+                                        + "\"both.\",\"index\":0},{\"type\":\"reasoning.encrypted\","
+                                        + "\"data\":\"c2VjcmV0\",\"index\":1}]}",
                                 null)
                         + chunk("{\"content\":\"Hel\"}", null)
                         + chunk("{\"content\":\"lo there\"}", null)
@@ -492,5 +493,51 @@ public final class ReplyStreamTest {
                         + chunk("{\"content\":\"Hi\"}", null)
                         + ending("stop");
         assertEquals("Hi", send(body).text);
+    }
+
+    @Test
+    public void reasoningDetailsGoBackToTheModelInWholeBlocks() throws Exception {
+        String body =
+                chunk(
+                                "{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":"
+                                        + "\"Weigh \",\"index\":0,\"format\":\"f1\"}]}",
+                                null)
+                        + chunk(
+                                "{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":"
+                                        + "\"both.\",\"index\":0}]}",
+                                null)
+                        + chunk(
+                                "{\"reasoning_details\":[{\"type\":\"reasoning.text\","
+                                        + "\"signature\":\"sig\",\"index\":0},{\"type\":"
+                                        + "\"reasoning.encrypted\",\"data\":\"c2VjcmV0\","
+                                        + "\"index\":1}]}",
+                                null)
+                        + chunk("{\"content\":\"Done.\"}", null)
+                        + ending("stop");
+        JsonObject message = send(body).assistantMessage();
+        assertEquals(
+                JsonParser.parseString(
+                        "[{\"type\":\"reasoning.text\",\"text\":\"Weigh both.\",\"index\":0,"
+                                + "\"format\":\"f1\",\"signature\":\"sig\"},{\"type\":"
+                                + "\"reasoning.encrypted\",\"data\":\"c2VjcmV0\",\"index\":1}]"),
+                message.get("reasoning_details"));
+        assertFalse(message.has("reasoning"));
+        assertFalse(message.has(ModelClient.REPLAYED_REASONING));
+    }
+
+    @Test
+    public void reasoningTooLongToSendBackIsLeftOutWhole() throws Exception {
+        String piece =
+                chunk(
+                        "{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\""
+                                + "r".repeat(16 * 1024)
+                                + "\",\"index\":0}]}",
+                        null);
+        int most = ModelClient.MAX_REPLAYED_REASONING_BYTES / (16 * 1024);
+        String end = chunk("{\"content\":\"Done.\"}", null) + ending("stop");
+        assertTrue(send(piece.repeat(most - 1) + end).assistantMessage().has("reasoning_details"));
+        ModelClient.StepReply tooLong = send(piece.repeat(most + 2) + end);
+        assertFalse(tooLong.assistantMessage().has("reasoning_details"));
+        assertEquals("Done.", tooLong.text);
     }
 }

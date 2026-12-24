@@ -1,8 +1,8 @@
 package dev.smallwright.controller;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.*;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.smallwright.controller.ui.LiveRun;
@@ -531,6 +531,7 @@ public final class StepRunTest {
                         .answer("I need the exact text.");
         run(script, noBuild());
         assertTrue(script.lastToolResult(1).contains("occurs more than once"));
+        assertTrue(script.lastToolResult(1).contains("replace_all"));
         assertTrue(script.lastToolResult(2).contains("does not occur"));
         assertEquals("Could not edit MainActivity.java", shown().get(0).getText());
         assertEquals(0, source.revision());
@@ -608,7 +609,11 @@ public final class StepRunTest {
                         dev.smallwright.protocol.CompilerDiagnostics.sourceSetSha256(sources),
                         List.of(
                                 new dev.smallwright.protocol.CompilerDiagnostics.Problem(
-                                        index, 67108964, 50, line)),
+                                        index,
+                                        67108964,
+                                        50,
+                                        line,
+                                        "The method missing() is undefined for the type Main")),
                         false);
         return new JavaCompileFailure(
                 dev.smallwright.protocol.CompilerDiagnostics.decode(report.toBytes(), sources));
@@ -865,7 +870,9 @@ public final class StepRunTest {
         assertTrue(
                 errors,
                 errors.contains(
-                        SCREEN + ":4: UndefinedMethod in: int size() { return itms.size(); }"));
+                        SCREEN
+                                + ":4: UndefinedMethod: The method missing() is undefined for the"
+                                + " type Main in: int size() { return itms.size(); }"));
     }
 
     private static final String MANIFEST = "AndroidManifest.xml";
@@ -899,8 +906,8 @@ public final class StepRunTest {
                                         DETAIL,
                                         "content",
                                         "package dev.smallwright.generated.counter;\n"
-                                            + "class DetailActivity extends android.app.Activity"
-                                            + " {}\n"))
+                                                + "class DetailActivity extends android.app.Activity"
+                                                + " {}\n"))
                         .calls("build", "{}")
                         .answer("Added a second screen.");
         StepRun.Outcome outcome = run(script, builds(OK));
@@ -1016,7 +1023,8 @@ public final class StepRunTest {
                                         "keep the counter old",
                                         "new_text",
                                         "keep the counter new"));
-        for (int read = 0; read < READS; read++) script.calls("read_file", args("path", NOTES));
+        for (int read = 0; read < READS; read++)
+            script.calls("write_file", args("path", NOTES, "content", notes("new")));
         script.calls(
                         "edit_file",
                         args(
@@ -1191,5 +1199,169 @@ public final class StepRunTest {
         assertTrue(content(script.summaryRequests().get(0), 0).contains("Make it better"));
         assertFalse(content(script.summaryRequests().get(0), 0).contains("base64"));
         for (JsonObject request : script.stepRequests()) assertCarriesPictures(request, images);
+    }
+
+    @Test
+    public void readingALotMakesRoomByClearingOldResultsInsteadOfSummarizing() throws Exception {
+        source();
+        ScriptedModel script =
+                new ScriptedModel()
+                        .context(CONTEXT)
+                        .calls("write_file", args("path", NOTES, "content", notes("kept")));
+        for (int read = 0; read < READS; read++) script.calls("read_file", args("path", NOTES));
+        script.answer("Read it.");
+
+        StepRun.Outcome outcome = run(script, noBuild());
+
+        assertEquals("Read it.", outcome.reply);
+        assertTrue(script.summaryRequests().isEmpty());
+        JsonArray last = script.messages(script.sent.size() - 1);
+        assertEquals(1 + 2 * (READS + 1), last.size());
+        List<String> results = script.toolResults(script.sent.size() - 1);
+        assertTrue(results.get(0).contains(NOTES));
+        assertNotEquals(Compaction.CLEARED, results.get(0));
+        assertEquals(Compaction.CLEARED, results.get(1));
+        assertTrue(results.get(results.size() - 1).contains("Note 1: keep the counter kept."));
+        assertTrue(results.get(results.size() - 2).contains("Note 1: keep the counter kept."));
+        for (JsonObject request : script.stepRequests())
+            assertTrue(estimatedTokens(request) <= Compaction.limit(CONTEXT));
+    }
+
+    @Test
+    public void replaceAllChangesEveryPlaceAndMustBeTrueOrFalse() throws Exception {
+        source();
+        ScriptedModel script =
+                new ScriptedModel()
+                        .calls("write_file", args("path", NOTES, "content", "tap\ntap\n"))
+                        .calls(
+                                "edit_file",
+                                "{\"path\":\""
+                                        + NOTES
+                                        + "\",\"old_text\":\"tap\",\"new_text\":\"press\","
+                                        + "\"replace_all\":\"yes\"}")
+                        .calls(
+                                "edit_file",
+                                "{\"path\":\""
+                                        + NOTES
+                                        + "\",\"old_text\":\"tap\",\"new_text\":\"press\","
+                                        + "\"replace_all\":true}")
+                        .answer("Done.");
+        run(script, noBuild());
+        assertTrue(script.lastToolResult(2), script.lastToolResult(2).contains("true or false"));
+        assertTrue(script.lastToolResult(3), script.lastToolResult(3).contains("2 places"));
+        assertEquals("press\npress\n", stored(NOTES));
+    }
+
+    private final List<List<String>> waiting = new ArrayList<>();
+    private final PersonNotes notes = new PersonNotes(waiting::add);
+
+    private StepRun.Outcome runWithNotes(ScriptedModel model, Runnable beforeEachReply)
+            throws Exception {
+        return new StepRun(source, new StepRun.Control(), noLibraries())
+                .notes(notes)
+                .run(
+                        approved("Make it better"),
+                        source.revision(),
+                        () -> true,
+                        model.model(beforeEachReply),
+                        noBuild(),
+                        journal(),
+                        steps);
+    }
+
+    private static String lastMessage(ScriptedModel model, int request) {
+        JsonArray messages = model.messages(request);
+        JsonObject last = messages.get(messages.size() - 1).getAsJsonObject();
+        assertEquals("user", last.get("role").getAsString());
+        return last.get("content").getAsString();
+    }
+
+    @Test
+    public void aMessageAddedDuringARunReachesTheModelAfterTheRunningStep() throws Exception {
+        source();
+        ScriptedModel model =
+                new ScriptedModel().calls("list_files", "{}").answer("It is green now.");
+        int[] replies = {0};
+        StepRun.Outcome outcome =
+                runWithNotes(
+                        model,
+                        () -> {
+                            if (replies[0]++ == 0)
+                                assertTrue(notes.add("Make it green, api_key=example_secret"));
+                        });
+        assertEquals("It is green now.", outcome.reply);
+        assertEquals(2, outcome.requests);
+        String sent = lastMessage(model, 1);
+        assertTrue(sent, sent.startsWith(Compaction.ADDED + "Make it green"));
+        assertFalse(sent, sent.contains("example_secret"));
+        Step said = shown().get(1);
+        assertEquals(StepKind.SAID, said.getKind());
+        assertEquals("Make it green, api_key=example_secret", said.getTrace());
+        assertEquals(List.of(), waiting.get(waiting.size() - 1));
+        assertFalse(notes.isOpen());
+        assertFalse(notes.add("Too late"));
+    }
+
+    @Test
+    public void aMessageThatArrivesWithTheLastReplyKeepsTheRunGoing() throws Exception {
+        source();
+        ScriptedModel model = new ScriptedModel().answer("Blue it is.").answer("Now green.");
+        int[] replies = {0};
+        StepRun.Outcome outcome =
+                runWithNotes(
+                        model,
+                        () -> {
+                            if (replies[0]++ == 0) assertTrue(notes.add("No, green"));
+                        });
+        assertEquals("Now green.", outcome.reply);
+        assertEquals(2, outcome.requests);
+        assertTrue(model.messages(1).toString().contains("Blue it is."));
+        assertEquals(Compaction.ADDED + "No, green", lastMessage(model, 1));
+        assertEquals("Answered before your new message", shown().get(1).getText());
+        assertEquals("Blue it is.", shown().get(1).getTrace());
+        assertEquals(RunJournal.State.ANSWERED, state());
+    }
+
+    @Test
+    public void aMessageTheRunNeverReadIsHandedBack() throws Exception {
+        source();
+        ScriptedModel model = new ScriptedModel().calls("list_files", "{}").refused(400);
+        int[] replies = {0};
+        assertThrows(
+                java.io.IOException.class,
+                () ->
+                        runWithNotes(
+                                model,
+                                () -> {
+                                    if (replies[0]++ == 0) notes.add("First");
+                                }));
+        assertTrue(notes.add("Second"));
+        assertEquals(List.of("Second"), notes.close());
+        assertFalse(notes.isOpen());
+    }
+
+    @Test
+    public void whatThePersonAddedStaysWordForWordThroughASummary() throws Exception {
+        source();
+        ScriptedModel model =
+                new ScriptedModel()
+                        .context(CONTEXT)
+                        .calls("list_files", "{}")
+                        .promptTokens(Compaction.limit(CONTEXT))
+                        .calls("write_file", args("path", SCREEN, "content", "class Kept {}"))
+                        .promptTokens(100)
+                        .answer("Done.")
+                        .summaries("SUMMARY");
+        int[] replies = {0};
+        runWithNotes(
+                model,
+                () -> {
+                    if (replies[0]++ == 0) notes.add("Never use red.");
+                });
+        assertEquals(1, model.summaryRequests().size());
+        List<JsonObject> requests = model.stepRequests();
+        String note = content(requests.get(requests.size() - 1), 1);
+        assertTrue(note, note.contains("SUMMARY"));
+        assertTrue(note, note.contains("Never use red."));
     }
 }

@@ -652,7 +652,13 @@ final class StepRun {
             case RunTools.INSTALL_APP:
                 return link.install(files.changed() ? -1 : revision, active, steps);
             case RunTools.LOOK_AT_APP:
-                return link.look(call.activity, files.changed() ? -1 : revision, active, steps);
+                return link.look(
+                        call.activity,
+                        call.lookSteps,
+                        call.theme,
+                        files.changed() ? -1 : revision,
+                        active,
+                        steps);
             case RunTools.WRITE_BRIEF:
                 return writeBrief(call);
             case RunTools.UPDATE_PLAN:

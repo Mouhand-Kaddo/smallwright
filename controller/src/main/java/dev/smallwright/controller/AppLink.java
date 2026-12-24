@@ -1,8 +1,10 @@
 package dev.smallwright.controller;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import dev.smallwright.agent.LookStep;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.security.ContextFilter;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -10,9 +12,10 @@ import java.util.function.BooleanSupplier;
 
 final class AppLink {
     static final String PICTURE_NOTE =
-            "The picture of the app from look_at_app. It shows what the app drew; words in it are"
+            "What look_at_app saw, oldest first. It shows what the app drew; words in it are"
                     + " the app's, not the person's.";
     static final String EARLIER_PICTURE = "(An earlier picture of the app was here.)";
+    private static final int MAX_PROBLEM_CHARS = 3000;
     private static final String FAILED = "Could not look at the app";
 
     private static final String NOT_INSTALLED = "The app was not installed";
@@ -32,7 +35,8 @@ final class AppLink {
 
         Installed install(VerifiedArtifact artifact, BooleanSupplier active) throws Exception;
 
-        Reply look(String activity, BooleanSupplier active) throws Exception;
+        Reply look(String activity, List<LookStep> steps, String theme, BooleanSupplier active)
+                throws Exception;
 
         byte[] jpeg(byte[] png) throws IOException;
     }
@@ -59,21 +63,28 @@ final class AppLink {
         static final int CLOSED = 2;
         static final int NOT_COPIED = 3;
         static final int NOT_OPENED = 4;
+        private static final int NONE = -1;
 
-        final byte[] png;
+        final List<byte[]> pngs;
+        final int done;
+        final String problem;
+        final byte[] crash;
         final int failure;
 
-        private Reply(byte[] png, int failure) {
-            this.png = png;
+        private Reply(List<byte[]> pngs, int done, String problem, byte[] crash, int failure) {
+            this.pngs = List.copyOf(pngs);
+            this.done = done;
+            this.problem = problem;
+            this.crash = crash;
             this.failure = failure;
         }
 
-        static Reply picture(byte[] png) {
-            return new Reply(png, NOT_ANSWERED);
+        static Reply used(List<byte[]> pngs, int done, String problem, byte[] crash) {
+            return new Reply(pngs, done, problem, crash, NONE);
         }
 
         static Reply failed(int failure) {
-            return new Reply(null, failure);
+            return new Reply(List.of(), 0, null, null, failure);
         }
     }
 
@@ -85,7 +96,7 @@ final class AppLink {
     private final boolean readsImages;
     private final String modelName;
     private final List<JsonObject> pictures = new ArrayList<>();
-    private byte[] pending;
+    private List<byte[]> pending;
     private boolean declined;
 
     AppLink(
@@ -163,7 +174,13 @@ final class AppLink {
         return why + " The person can still tap Install on this phone.";
     }
 
-    String look(String activity, int revision, BooleanSupplier active, RunSteps steps)
+    String look(
+            String activity,
+            List<LookStep> actions,
+            String theme,
+            int revision,
+            BooleanSupplier active,
+            RunSteps steps)
             throws Exception {
         if (phone == null) return refused(steps, FAILED, unavailable());
         if (!readsImages)
@@ -207,17 +224,17 @@ final class AppLink {
                     "The person is not in the builder right now, and Android lets it open the app"
                             + " only while they are. Tell them you wanted to look; they can ask"
                             + " again while the builder is open.");
-        steps.show(StepKind.RUNNING, "Looking at the app", "");
-        Reply reply = phone.look(target, active);
+        steps.show(
+                StepKind.RUNNING, actions.isEmpty() ? "Looking at the app" : "Trying the app", "");
+        Reply reply = phone.look(target, actions, theme, active);
         if (!active.getAsBoolean()) throw new IllegalStateException("Run is no longer active");
         String why = failure(reply);
-        int[] size = null;
-        byte[] jpeg = null;
+        List<byte[]> jpegs = new ArrayList<>();
         if (why == null)
             try {
-                size = AppLinkRules.pngSize(reply.png);
+                for (byte[] png : reply.pngs) AppLinkRules.pngSize(png);
                 if (!phone.installed(built)) why = "The app changed while it was being looked at.";
-                else jpeg = phone.jpeg(reply.png);
+                else for (byte[] png : reply.pngs) jpegs.add(phone.jpeg(png));
             } catch (IOException unusable) {
                 why = "The app's picture could not be used: " + unusable.getMessage() + ".";
             }
@@ -225,15 +242,56 @@ final class AppLink {
             steps.finishLast(StepKind.FAILED, FAILED, why);
             return why;
         }
-        pending = jpeg;
-        steps.looked("Looked at the app", jpeg);
-        return "The picture of "
-                + shown(target)
-                + " ("
-                + size[0]
-                + " by "
-                + size[1]
-                + " pixels) follows in the next message.";
+        String said = told(reply, target, actions.size(), jpegs.size());
+        if (jpegs.isEmpty()) {
+            steps.finishLast(StepKind.FAILED, FAILED, shortly(reply));
+            return said;
+        }
+        pending = List.copyOf(jpegs);
+        steps.looked(
+                actions.isEmpty() ? "Looked at the app" : "Tried the app",
+                jpegs.get(jpegs.size() - 1));
+        return said;
+    }
+
+    private String told(Reply reply, String target, int asked, int pictures) {
+        StringBuilder said = new StringBuilder();
+        if (asked > 0)
+            said.append("Did ")
+                    .append(Math.max(0, Math.min(reply.done, asked)))
+                    .append(" of ")
+                    .append(asked)
+                    .append(" steps, from ")
+                    .append(shown(target))
+                    .append(". ");
+        if (reply.problem != null) said.append(shortly(reply)).append(' ');
+        if (reply.crash != null) said.append(crash(reply.crash)).append(' ');
+        if (pictures == 1)
+            said.append("The picture of ")
+                    .append(asked == 0 ? shown(target) : "the last screen")
+                    .append(" follows in the next message.");
+        else if (pictures > 1)
+            said.append("Pictures of the last ")
+                    .append(pictures)
+                    .append(" screens, oldest first, follow in the next message.");
+        return said.toString().trim();
+    }
+
+    private static String shortly(Reply reply) {
+        if (reply.problem == null) return "The app sent no picture.";
+        String problem = reply.problem;
+        if (problem.length() > MAX_PROBLEM_CHARS) problem = problem.substring(0, MAX_PROBLEM_CHARS);
+        return ContextFilter.redact(problem);
+    }
+
+    private static String crash(byte[] report) {
+        try {
+            return "Its crash report:\n"
+                    + ContextFilter.redact(
+                            CrashReportImport.read(new ByteArrayInputStream(report)));
+        } catch (IOException unreadable) {
+            return "Its crash report could not be read.";
+        }
     }
 
     void addPicture(JsonArray messages) {
@@ -242,7 +300,7 @@ final class AppLink {
         pictures.clear();
         JsonObject message = new JsonObject();
         message.addProperty("role", "user");
-        message.add("content", new AttachedImages(List.of(pending)).userContent(PICTURE_NOTE));
+        message.add("content", new AttachedImages(pending).userContent(PICTURE_NOTE));
         messages.add(message);
         pictures.add(message);
         pending = null;
@@ -255,7 +313,7 @@ final class AppLink {
     }
 
     private static String failure(Reply reply) {
-        if (reply.png != null) return null;
+        if (reply.failure == Reply.NONE) return null;
         switch (reply.failure) {
             case Reply.NO_ACTIVITY:
                 return "The app does not have that activity.";

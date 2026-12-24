@@ -1107,6 +1107,11 @@ public final class ArtifactPolicyInstrumentation extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
+            if (arguments != null && arguments.getString("lookApp") != null) {
+                result.putString("stream", LookProbe.run(getTargetContext(), arguments));
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
             if (arguments != null && "true".equals(arguments.getString("backupOnly"))) {
                 result.putString("stream", BackupProbe.run(getTargetContext()));
                 finish(Activity.RESULT_OK, result);

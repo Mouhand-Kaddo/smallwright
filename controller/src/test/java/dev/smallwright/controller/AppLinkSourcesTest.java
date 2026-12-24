@@ -44,10 +44,15 @@ public final class AppLinkSourcesTest {
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
     @Test
-    public void rendersOneFileInTheReservedPackageForThisProjectAndController() throws Exception {
+    public void rendersItsFilesInTheReservedPackageForThisProjectAndController() throws Exception {
         Map<String, byte[]> files = AppLinkSources.files(PACKAGE, CERT);
 
-        assertEquals(1, files.size());
+        assertEquals(3, files.size());
+        for (byte[] file : files.values()) {
+            String text = new String(file, StandardCharsets.UTF_8);
+            assertTrue(text, text.startsWith("package " + PACKAGE + ".builderlink;"));
+            assertFalse(text, text.matches("(?s).*@[A-Z_0-9]+@.*"));
+        }
         String source = new String(files.get(PATH), StandardCharsets.UTF_8);
         assertTrue(source, source.startsWith("package " + PACKAGE + ".builderlink;"));
         assertTrue(source, source.contains("\"" + AppLinkSources.CONTROLLER_PACKAGE + "\""));
@@ -62,24 +67,97 @@ public final class AppLinkSourcesTest {
 
     @Test
     public void theBuildersCodeCompilesAgainstTheAndroidPlatformFile() throws Exception {
-        File source = new File(temporary.newFolder("src"), "BuilderLink.java");
-        Files.write(source.toPath(), AppLinkSources.files(PACKAGE, CERT).get(PATH));
+        File source = buildersCode();
         File classes = temporary.newFolder("classes");
 
         String diagnostics = compile(source, classes);
 
         String prefix = PACKAGE.replace('.', '/') + "/builderlink/BuilderLink";
-        for (String nested : new String[] {"", "$Starter", "$Look", "$Crash", "$Tracker"})
+        for (String nested : new String[] {"", "$Starter", "$Look", "$Crash", "$Tracker", "$Trial"})
             assertTrue(
                     nested + "\n" + diagnostics,
                     new File(classes, prefix + nested + ".class").isFile());
     }
 
     @Test
+    public void whatALookChangesInTheAppsDataIsPutBackEvenAfterAnInterruption() throws Exception {
+        File classes = temporary.newFolder("classes");
+        compile(buildersCode(), classes);
+        File home = temporary.newFolder("home");
+        File shared = temporary.newFolder("shared");
+        write(home, "databases/notes.db", "three notes");
+        write(home, "shared_prefs/settings.xml", "goal 7");
+        write(home, "files/empty/.keep", "");
+        write(home, "cache/picture", "old");
+        write(shared, "cache/export.csv", "a,b");
+        Map<String, String> before = contents(home);
+        Map<String, String> sharedBefore = contents(shared);
+        try (URLClassLoader loader =
+                new URLClassLoader(new java.net.URL[] {classes.toURI().toURL()})) {
+            Object data = savedData(loader, home, shared);
+            assertEquals(true, call(data, "lock"));
+            call(data, "keep");
+            assertEquals(true, call(data, "isKept"));
+
+            write(home, "databases/notes.db", "a test note");
+            write(home, "databases/notes.db-wal", "more");
+            write(home, "files/builderlink-crash-pending", "");
+            assertTrue(new File(home, "shared_prefs/settings.xml").delete());
+            assertTrue(new File(home, "files/empty/.keep").delete());
+            assertTrue(new File(home, "files/empty").delete());
+            write(home, "files/empty", "now a file");
+            write(shared, "cache/export.csv", "changed");
+            call(data, "unlock");
+
+            Object next = savedData(loader, home, shared);
+            assertEquals(true, call(next, "lock"));
+            assertThrows(Exception.class, () -> call(next, "keep"));
+            call(next, "putBack");
+            call(next, "unlock");
+            assertEquals(false, call(next, "isKept"));
+        }
+        before.put("files/builderlink-crash-pending", "");
+        before.put("builderlink.lock", "");
+        assertEquals(before, contents(home));
+        assertEquals(sharedBefore, contents(shared));
+    }
+
+    private static Object savedData(ClassLoader loader, File home, File shared) throws Exception {
+        java.lang.reflect.Constructor<?> create =
+                Class.forName(PACKAGE + ".builderlink.SavedData", true, loader)
+                        .getDeclaredConstructor(File.class, java.util.List.class);
+        create.setAccessible(true);
+        return create.newInstance(home, java.util.List.of(home, shared));
+    }
+
+    private static Object call(Object target, String name) throws Exception {
+        Method method = target.getClass().getDeclaredMethod(name);
+        method.setAccessible(true);
+        return method.invoke(target);
+    }
+
+    private static void write(File root, String path, String text) throws IOException {
+        File file = new File(root, path);
+        file.getParentFile().mkdirs();
+        Files.write(file.toPath(), text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Map<String, String> contents(File root) throws IOException {
+        Map<String, String> contents = new java.util.TreeMap<>();
+        try (java.util.stream.Stream<java.nio.file.Path> paths = Files.walk(root.toPath())) {
+            for (java.nio.file.Path path : (Iterable<java.nio.file.Path>) paths::iterator)
+                if (Files.isRegularFile(path))
+                    contents.put(
+                            root.toPath().relativize(path).toString(),
+                            new String(Files.readAllBytes(path), StandardCharsets.UTF_8));
+        }
+        return contents;
+    }
+
+    @Test
     public void everyReportTheBuildersCodeWritesPassesTheImportWhateverTheFramesAreNamed()
             throws Exception {
-        File source = new File(temporary.newFolder("src"), "BuilderLink.java");
-        Files.write(source.toPath(), AppLinkSources.files(PACKAGE, CERT).get(PATH));
+        File source = buildersCode();
         File classes = temporary.newFolder("classes");
         compile(source, classes);
         IllegalStateException failure = new IllegalStateException("the person's secret note");
@@ -152,6 +230,7 @@ public final class AppLinkSourcesTest {
         assertTrue(starter, starter.contains("android:grantUriPermissions=\"true\""));
         String look = tag(manifest, "activity", reserved + ".BuilderLink$Look");
         assertTrue(look, look.contains("android:exported=\"true\""));
+        assertTrue(look, look.contains("android:process=\":builderlink\""));
         assertFalse(look, look.contains("intent-filter"));
         String crash = tag(manifest, "activity", reserved + ".BuilderLink$Crash");
         assertTrue(crash, crash.contains("android:exported=\"false\""));
@@ -300,16 +379,16 @@ public final class AppLinkSourcesTest {
         String look = AppLinkSources.component(PACKAGE, AppLinkSources.LOOK);
         String crash = AppLinkSources.component(PACKAGE, AppLinkSources.CRASH);
         String starter = AppLinkSources.component(PACKAGE, AppLinkSources.STARTER);
-        String crashProcess = PACKAGE + ":builderlink";
-        assertTrue(AppLinkSources.allowsLinkComponent(PACKAGE, look, true, PACKAGE));
-        assertTrue(AppLinkSources.allowsLinkComponent(PACKAGE, crash, false, crashProcess));
+        String linkProcess = PACKAGE + ":builderlink";
+        assertTrue(AppLinkSources.allowsLinkComponent(PACKAGE, look, true, linkProcess));
+        assertTrue(AppLinkSources.allowsLinkComponent(PACKAGE, crash, false, linkProcess));
         assertTrue(AppLinkSources.allowsLinkComponent(PACKAGE, starter, false, PACKAGE));
         assertTrue(
                 AppLinkSources.allowsLinkComponent(
                         PACKAGE, PACKAGE + ".MainActivity", true, PACKAGE));
-        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, look, false, PACKAGE));
-        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, look, true, crashProcess));
-        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, crash, true, crashProcess));
+        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, look, false, linkProcess));
+        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, look, true, PACKAGE + ":x"));
+        assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, crash, true, linkProcess));
         assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, crash, false, PACKAGE));
         assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, crash, false, null));
         assertFalse(AppLinkSources.allowsLinkComponent(PACKAGE, starter, true, PACKAGE));
@@ -323,9 +402,18 @@ public final class AppLinkSourcesTest {
     }
 
     @Test
+    public void anAppBuiltBeforeLooksHadTheirOwnProcessIsStillAccepted() {
+        assertTrue(
+                AppLinkSources.allowsLinkComponent(
+                        PACKAGE,
+                        AppLinkSources.component(PACKAGE, AppLinkSources.LOOK),
+                        true,
+                        PACKAGE));
+    }
+
+    @Test
     public void aReportWithNonLatinNamesStopsAtTheImportsByteBound() throws Exception {
-        File source = new File(temporary.newFolder("src"), "BuilderLink.java");
-        Files.write(source.toPath(), AppLinkSources.files(PACKAGE, CERT).get(PATH));
+        File source = buildersCode();
         File classes = temporary.newFolder("classes");
         compile(source, classes);
         StackTraceElement[] frames = new StackTraceElement[40];
@@ -361,6 +449,15 @@ public final class AppLinkSourcesTest {
                 report,
                 CrashReportImport.read(
                         new java.io.ByteArrayInputStream(report.getBytes(StandardCharsets.UTF_8))));
+    }
+
+    private File buildersCode() throws IOException {
+        File sources = temporary.newFolder("src");
+        for (Map.Entry<String, byte[]> file : AppLinkSources.files(PACKAGE, CERT).entrySet())
+            Files.write(
+                    new File(sources, new File(file.getKey()).getName()).toPath(),
+                    file.getValue());
+        return sources;
     }
 
     private static String attribute(org.w3c.dom.Element element, String name, String otherwise) {

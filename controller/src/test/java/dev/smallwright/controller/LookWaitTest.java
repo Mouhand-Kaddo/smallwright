@@ -1,9 +1,9 @@
 package dev.smallwright.controller;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -15,7 +15,7 @@ public final class LookWaitTest {
 
     @Test
     public void theAppsAnswerEndsTheWait() throws Exception {
-        AppLink.Reply picture = AppLink.Reply.picture(new byte[] {1});
+        AppLink.Reply picture = AppLink.Reply.used(java.util.List.of(new byte[] {1}), 0, null, null);
         reply.offer(picture);
 
         assertSame(
@@ -28,7 +28,7 @@ public final class LookWaitTest {
         AppLink.Reply ended =
                 LookActivity.await(reply, () -> true, () -> true, 300, 300, this::close);
 
-        assertNull(ended.png);
+        assertTrue(ended.pngs.isEmpty());
         assertEquals(AppLink.Reply.NOT_COPIED, ended.failure);
         assertEquals(1, closed);
     }

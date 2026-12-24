@@ -124,16 +124,19 @@ public final class AppLinkRulesTest {
 
     @Test
     public void acceptsOnlyTheLookPictureOfThatApp() {
-        assertTrue(AppLinkRules.isLookUri("content", APP + ".builderlink", "/look.png", null, APP));
-        assertFalse(AppLinkRules.isLookUri("file", APP + ".builderlink", "/look.png", null, APP));
+        assertTrue(AppLinkRules.isLookUri("content", APP + ".builderlink", "/look-0.png", null, APP));
+        assertFalse(AppLinkRules.isLookUri("file", APP + ".builderlink", "/look-0.png", null, APP));
         assertFalse(
                 AppLinkRules.isLookUri(
-                        "content", "com.example.builderlink", "/look.png", null, APP));
+                        "content", "com.example.builderlink", "/look-0.png", null, APP));
         assertFalse(
-                AppLinkRules.isLookUri("content", APP + ".builderlink", "/../look.png", null, APP));
+                AppLinkRules.isLookUri("content", APP + ".builderlink", "/../look-0.png", null, APP));
         assertFalse(
-                AppLinkRules.isLookUri("content", APP + ".builderlink", "/look.png", "a=1", APP));
-        assertFalse(AppLinkRules.isLookUri("content", null, "/look.png", null, APP));
+                AppLinkRules.isLookUri("content", APP + ".builderlink", "/look-0.png", "a=1", APP));
+        assertFalse(
+                AppLinkRules.isLookUri("content", APP + ".builderlink", "/look-4.png", null, APP));
+        assertFalse(AppLinkRules.isLookUri("content", APP + ".builderlink", null, null, APP));
+        assertFalse(AppLinkRules.isLookUri("content", null, "/look-0.png", null, APP));
     }
 
     @Test

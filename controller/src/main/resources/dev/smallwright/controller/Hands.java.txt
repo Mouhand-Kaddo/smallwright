@@ -1,0 +1,394 @@
+package @PACKAGE@.builderlink;
+
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Rect;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.PixelCopy;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inspector.WindowInspector;
+import android.widget.EditText;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import org.json.JSONObject;
+
+final class Hands {
+  static final int MAX_SIDE = 1568;
+  private static final long ANSWER_SECONDS = 10;
+  private static final int MAX_NAMES = 40;
+  private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+  static final class Problem extends Exception {
+    final String words;
+
+    Problem(String words) {
+      this.words = words;
+    }
+  }
+
+  private static final class Spot {
+    final View root;
+    final float x;
+    final float y;
+
+    Spot(View root, float x, float y) {
+      this.root = root;
+      this.x = x;
+      this.y = y;
+    }
+  }
+
+  private Hands() {}
+
+  static <T> T onMain(Callable<T> work) throws Exception {
+    FutureTask<T> task = new FutureTask<>(work);
+    MAIN.post(task);
+    try {
+      return task.get(ANSWER_SECONDS, TimeUnit.SECONDS);
+    } catch (java.util.concurrent.TimeoutException stuck) {
+      throw new Problem("The app stopped responding.");
+    } catch (java.util.concurrent.ExecutionException failed) {
+      final Throwable cause = failed.getCause();
+      if (cause instanceof Problem) throw (Problem) cause;
+      if (cause instanceof RuntimeException) crash((RuntimeException) cause);
+      throw failed;
+    }
+  }
+
+  private static void crash(final RuntimeException cause) throws InterruptedException {
+    MAIN.post(new Runnable() {
+      @Override public void run() {
+        throw cause;
+      }
+    });
+    Thread.sleep(2000);
+  }
+
+  static void perform(final Activity activity, final JSONObject step) throws Exception {
+    String action = step.getString("do");
+    if (action.equals("tap") || action.equals("hold")) {
+      Spot spot = spot(activity, step);
+      press(spot, action.equals("hold") ? ViewConfiguration.getLongPressTimeout() + 200 : 60);
+    } else if (action.equals("type")) {
+      if (step.has("on") || step.has("x")) {
+        press(spot(activity, step), 60);
+        Thread.sleep(300);
+      }
+      final String text = step.getString("text");
+      onMain(new Callable<Void>() {
+        @Override public Void call() throws Problem {
+          EditText field = field(activity);
+          field.setText(text);
+          field.setSelection(field.getText().length());
+          return null;
+        }
+      });
+    } else if (action.equals("enter")) {
+      onMain(new Callable<Void>() {
+        @Override public Void call() throws Problem {
+          EditText field = field(activity);
+          int wanted = field.getImeOptions() & EditorInfo.IME_MASK_ACTION;
+          if (wanted == EditorInfo.IME_ACTION_UNSPECIFIED)
+            wanted = field.focusSearch(View.FOCUS_DOWN) instanceof EditText
+                ? EditorInfo.IME_ACTION_NEXT
+                : EditorInfo.IME_ACTION_DONE;
+          field.onEditorAction(wanted);
+          return null;
+        }
+      });
+    } else if (action.equals("scroll")) {
+      scroll(activity, step);
+    } else if (action.equals("back")) {
+      back(activity);
+    } else {
+      throw new Problem("The app does not know the step " + action + ".");
+    }
+  }
+
+  private static List<View> windows() {
+    List<View> shown = new ArrayList<>();
+    for (View root : WindowInspector.getGlobalWindowViews())
+      if (root.getVisibility() == View.VISIBLE && root.getWindowVisibility() == View.VISIBLE
+          && root.getWidth() > 0 && root.getHeight() > 0) shown.add(root);
+    return shown;
+  }
+
+  private static List<View> reachable(Activity activity) {
+    List<View> shown = windows();
+    List<View> reachable = new ArrayList<>();
+    for (int i = shown.size() - 1; i >= 0; i--) {
+      View root = shown.get(i);
+      reachable.add(root);
+      if (root == activity.getWindow().getDecorView() || isModal(root)) break;
+    }
+    return reachable;
+  }
+
+  private static boolean isModal(View root) {
+    if (!(root.getLayoutParams() instanceof WindowManager.LayoutParams)) return true;
+    int flags = ((WindowManager.LayoutParams) root.getLayoutParams()).flags;
+    return (flags & (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)) == 0;
+  }
+
+  private static Spot spot(final Activity activity, final JSONObject step) throws Exception {
+    return onMain(new Callable<Spot>() {
+      @Override public Spot call() throws Exception {
+        List<View> roots = reachable(activity);
+        if (step.has("on")) return named(roots, step.getString("on"));
+        View screen = activity.getWindow().getDecorView();
+        int[] origin = new int[2];
+        screen.getLocationOnScreen(origin);
+        float x = origin[0] + (float) (screen.getWidth() * step.getDouble("x") / 100);
+        float y = origin[1] + (float) (screen.getHeight() * step.getDouble("y") / 100);
+        View touched = null;
+        for (View root : roots) {
+          root.getLocationOnScreen(origin);
+          boolean inside = x >= origin[0] && y >= origin[1]
+              && x < origin[0] + root.getWidth() && y < origin[1] + root.getHeight();
+          if (inside || isModal(root)) {
+            touched = root;
+            break;
+          }
+        }
+        if (touched == null) throw new Problem("There is nothing to touch there.");
+        touched.getLocationOnScreen(origin);
+        return new Spot(touched, x - origin[0], y - origin[1]);
+      }
+    });
+  }
+
+  private static Spot named(List<View> roots, String name) throws Problem {
+    String wanted = plain(name);
+    Set<String> names = new LinkedHashSet<>();
+    for (View root : roots) {
+      View[] best = new View[4];
+      match(root, wanted, best, names);
+      for (View found : best) {
+        if (found == null) continue;
+        Rect area = new Rect();
+        if (!found.getGlobalVisibleRect(area)
+            || area.height() < Math.min(found.getHeight(), root.getHeight()) / 2) {
+          found.requestRectangleOnScreen(
+              new Rect(0, 0, found.getWidth(), found.getHeight()), true);
+          if (!found.getGlobalVisibleRect(area)) continue;
+        }
+        return new Spot(root, area.exactCenterX(), area.exactCenterY());
+      }
+    }
+    StringBuilder there = new StringBuilder();
+    for (String each : names) there.append(there.length() == 0 ? "" : ", ").append(each);
+    throw new Problem("Nothing on the screen is named \"" + name + "\". What is there: "
+        + (names.isEmpty() ? "nothing with a name" : there) + ".");
+  }
+
+  private static void match(View view, String wanted, View[] best, Set<String> names) {
+    if (view.getVisibility() != View.VISIBLE) return;
+    CharSequence[] own = {
+      view instanceof TextView ? ((TextView) view).getText() : null,
+      view.getContentDescription(),
+      view instanceof TextView ? ((TextView) view).getHint() : null
+    };
+    for (CharSequence each : own) {
+      if (each == null || each.toString().trim().isEmpty()) continue;
+      String text = plain(each.toString());
+      if (names.size() < MAX_NAMES)
+        names.add("\"" + (text.length() > 60 ? text.substring(0, 60) : text) + "\"");
+      int rank = text.equals(wanted) ? 0 : text.contains(wanted) ? 2 : -1;
+      if (rank < 0) continue;
+      if (!canBeTapped(view)) rank++;
+      if (best[rank] == null) best[rank] = view;
+    }
+    if (view instanceof ViewGroup)
+      for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
+        match(((ViewGroup) view).getChildAt(i), wanted, best, names);
+  }
+
+  private static boolean canBeTapped(View view) {
+    if (view.isClickable()) return true;
+    return view.getParent() instanceof View && canBeTapped((View) view.getParent());
+  }
+
+  private static String plain(String text) {
+    return text.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+  }
+
+  private static EditText field(Activity activity) throws Problem {
+    List<EditText> fields = new ArrayList<>();
+    for (View root : reachable(activity)) {
+      View focused = root.findFocus();
+      if (focused instanceof EditText) return (EditText) focused;
+      fields(root, fields);
+    }
+    if (fields.size() == 1 && fields.get(0).requestFocus()) return fields.get(0);
+    throw new Problem(fields.isEmpty()
+        ? "There is no text field on the screen."
+        : "No text field is selected. Say which one with on.");
+  }
+
+  private static void fields(View view, List<EditText> fields) {
+    if (view.getVisibility() != View.VISIBLE) return;
+    if (view instanceof EditText && view.isEnabled()) fields.add((EditText) view);
+    if (view instanceof ViewGroup)
+      for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++)
+        fields(((ViewGroup) view).getChildAt(i), fields);
+  }
+
+  private static void press(Spot spot, long millis) throws Exception {
+    long down = SystemClock.uptimeMillis();
+    touch(spot.root, down, MotionEvent.ACTION_DOWN, spot.x, spot.y);
+    Thread.sleep(millis);
+    touch(spot.root, down, MotionEvent.ACTION_UP, spot.x, spot.y);
+  }
+
+  private static void touch(final View root, final long down, final int action, final float x,
+      final float y) throws Exception {
+    onMain(new Callable<Void>() {
+      @Override public Void call() {
+        MotionEvent event =
+            MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, x, y, 0);
+        event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        try {
+          root.dispatchTouchEvent(event);
+        } finally {
+          event.recycle();
+        }
+        return null;
+      }
+    });
+  }
+
+  private static void scroll(final Activity activity, JSONObject step) throws Exception {
+    Spot from = step.has("on") || step.has("x") ? spot(activity, step) : null;
+    final View root = from != null ? from.root : onMain(new Callable<View>() {
+      @Override public View call() {
+        return reachable(activity).get(0);
+      }
+    });
+    String direction = step.getString("direction");
+    boolean sideways = direction.equals("left") || direction.equals("right");
+    boolean onward = direction.equals("down") || direction.equals("right");
+    float width = root.getWidth();
+    float height = root.getHeight();
+    float startX = sideways ? width * (onward ? 0.8f : 0.2f) : from != null ? from.x : width / 2;
+    float startY = sideways ? (from != null ? from.y : height / 2)
+        : height * (onward ? 0.75f : 0.25f);
+    float moveX = sideways ? width * (onward ? -0.6f : 0.6f) : 0;
+    float moveY = sideways ? 0 : height * (onward ? -0.5f : 0.5f);
+    long down = SystemClock.uptimeMillis();
+    touch(root, down, MotionEvent.ACTION_DOWN, startX, startY);
+    int moves = 12;
+    for (int i = 1; i <= moves; i++) {
+      Thread.sleep(16);
+      touch(root, down, MotionEvent.ACTION_MOVE, startX + moveX * i / moves,
+          startY + moveY * i / moves);
+    }
+    Thread.sleep(150);
+    touch(root, down, MotionEvent.ACTION_MOVE, startX + moveX, startY + moveY);
+    touch(root, down, MotionEvent.ACTION_UP, startX + moveX, startY + moveY);
+  }
+
+  private static void back(final Activity activity) throws Exception {
+    final View top = onMain(new Callable<View>() {
+      @Override public View call() {
+        View root = reachable(activity).get(0);
+        if (root == activity.getWindow().getDecorView()) {
+          activity.onBackPressed();
+          return null;
+        }
+        long now = SystemClock.uptimeMillis();
+        root.dispatchKeyEvent(
+            new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK, 0));
+        root.dispatchKeyEvent(
+            new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK, 0));
+        return root;
+      }
+    });
+    if (top == null) return;
+    Thread.sleep(400);
+    boolean open = onMain(new Callable<Boolean>() {
+      @Override public Boolean call() {
+        return windows().contains(top);
+      }
+    });
+    if (open) press(new Spot(top, -100, -100), 60);
+  }
+
+  static Bitmap picture(final Activity activity) throws Exception {
+    final View screen = activity.getWindow().getDecorView();
+    int width = screen.getWidth();
+    int height = screen.getHeight();
+    if (activity.isFinishing() || width < 1 || height < 1) return null;
+    final float scale = Math.min(1f, (float) MAX_SIDE / Math.max(width, height));
+    final Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(width * scale)),
+        Math.max(1, Math.round(height * scale)), Bitmap.Config.ARGB_8888);
+    final int[] copied = {-1};
+    final CountDownLatch done = new CountDownLatch(1);
+    try {
+      PixelCopy.request(activity.getWindow(), bitmap, new PixelCopy.OnPixelCopyFinishedListener() {
+        @Override public void onPixelCopyFinished(int result) {
+          copied[0] = result;
+          done.countDown();
+        }
+      }, MAIN);
+    } catch (IllegalArgumentException notDrawn) {
+      return null;
+    }
+    if (!done.await(ANSWER_SECONDS, TimeUnit.SECONDS) || copied[0] != PixelCopy.SUCCESS)
+      return null;
+    return onMain(new Callable<Bitmap>() {
+      @Override public Bitmap call() {
+        return drawAbove(screen, bitmap, scale) ? bitmap : null;
+      }
+    });
+  }
+
+  private static boolean drawAbove(View screen, Bitmap bitmap, float scale) {
+    List<View> shown = windows();
+    int[] origin = new int[2];
+    int[] place = new int[2];
+    screen.getLocationOnScreen(origin);
+    Canvas canvas = new Canvas(bitmap);
+    canvas.scale(scale, scale);
+    for (int i = shown.indexOf(screen) + 1; i < shown.size(); i++) {
+      View root = shown.get(i);
+      if (root.getLayoutParams() instanceof WindowManager.LayoutParams) {
+        WindowManager.LayoutParams window = (WindowManager.LayoutParams) root.getLayoutParams();
+        if ((window.flags & WindowManager.LayoutParams.FLAG_SECURE) != 0) return false;
+        if ((window.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0)
+          canvas.drawColor(Color.argb(Math.round(255 * window.dimAmount), 0, 0, 0));
+      }
+      root.getLocationOnScreen(place);
+      canvas.save();
+      canvas.translate(place[0] - origin[0], place[1] - origin[1]);
+      try {
+        root.draw(canvas);
+      } catch (RuntimeException cannotBeDrawn) {
+        return false;
+      } finally {
+        canvas.restore();
+      }
+    }
+    return true;
+  }
+}

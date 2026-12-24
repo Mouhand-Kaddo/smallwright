@@ -34,6 +34,8 @@ public final class RunTools {
     public static final String READ_CRASH_REPORT = "read_crash_report";
     public static final String INSTALL_APP = "install_app";
     public static final String LOOK_AT_APP = "look_at_app";
+    public static final int MAX_LOOK_PICTURES = 4;
+    private static final Set<String> THEMES = Set.of("light", "dark");
     public static final String WRITE_BRIEF = "write_brief";
     public static final String UPDATE_PLAN = "update_plan";
 
@@ -86,7 +88,7 @@ public final class RunTools {
                     EDIT_FILE,
                     Set.of("replace_all"),
                     LOOK_AT_APP,
-                    Set.of("activity"));
+                    Set.of("activity", "steps", "theme"));
 
     private RunTools() {}
 
@@ -101,6 +103,8 @@ public final class RunTools {
         public final String url;
         public final String symbol;
         public final String activity;
+        public final List<LookStep> lookSteps;
+        public final String theme;
 
         public final String brief;
 
@@ -116,7 +120,8 @@ public final class RunTools {
             this.problem = problem;
             arguments = "{}";
             path = query = content = oldText = newText = library = file = link = null;
-            nameArgument = description = url = symbol = activity = brief = null;
+            nameArgument = description = url = symbol = activity = brief = theme = null;
+            lookSteps = List.of();
             shape = null;
             offset = limit = 0;
             projectOnly = false;
@@ -142,6 +147,10 @@ public final class RunTools {
             symbol = text(args, "symbol", MAX_QUERY_CHARS * 4);
             activity = text(args, "activity", MAX_PATH_CHARS * 4);
             brief = text(args, "text");
+            theme = text(args, "theme", MAX_QUERY_CHARS);
+            if (theme != null && !THEMES.contains(theme))
+                throw new BadArgument("theme must be light or dark.");
+            lookSteps = LOOK_AT_APP.equals(name) ? lookSteps(args) : List.of();
             offset =
                     args.has("offset") ? ModelClient.integer(args, "offset", Integer.MAX_VALUE) : 1;
             limit =
@@ -174,6 +183,15 @@ public final class RunTools {
             if (!args.getAsJsonPrimitive(name).isBoolean())
                 throw new BadArgument(name + " must be true or false.");
             return args.get(name).getAsBoolean();
+        }
+
+        private static List<LookStep> lookSteps(JsonObject args) {
+            if (!args.has("steps")) return List.of();
+            try {
+                return LookStep.read(args.get("steps"));
+            } catch (IllegalArgumentException wrong) {
+                throw new BadArgument(wrong.getMessage());
+            }
         }
 
         private static String text(JsonObject args, String name) {
@@ -284,7 +302,7 @@ public final class RunTools {
             if (!args.keySet().containsAll(REQUIRED.get(name))
                     || !allowed.containsAll(args.keySet()))
                 throw new BadArgument("Its arguments are not the ones it takes.");
-            if (!ASK.equals(name) && !UPDATE_PLAN.equals(name))
+            if (!ASK.equals(name) && !UPDATE_PLAN.equals(name) && !LOOK_AT_APP.equals(name))
                 for (JsonElement value : args.asMap().values())
                     if (!(value instanceof JsonPrimitive))
                         throw new BadArgument("Each argument must be a single value.");
@@ -514,19 +532,7 @@ public final class RunTools {
                                 + " for the person to confirm or cancel it. It needs a successful"
                                 + " build of the current files and the person in the builder."
                                 + " Installing an update keeps the app's saved data."));
-        tools.add(
-                tool(
-                        LOOK_AT_APP,
-                        "See the installed app: the phone opens it for a moment, and a picture of"
-                                + " its screen follows in the next message. A build only shows that"
-                                + " the code compiles; the picture shows what the person sees, such"
-                                + " as text that is cut off or a screen that looks unfinished. It"
-                                + " needs the current version installed and a model that reads"
-                                + " pictures.",
-                        "activity",
-                        "string",
-                        "The activity to open, as AndroidManifest.xml names it, such as"
-                                + " .DetailActivity (optional; the launcher activity without it)"));
+        tools.add(lookTool());
         return tools;
     }
 
@@ -609,6 +615,87 @@ public final class RunTools {
                         + " Each call replaces the whole list: send every step again with where it"
                         + " stands.",
                 properties);
+    }
+
+    private static JsonObject lookTool() {
+        JsonObject fields = new JsonObject();
+        JsonObject action =
+                text(
+                        "tap; hold (a long press); type, which replaces what a text field holds;"
+                                + " enter (the keyboard's done or next key); scroll; back");
+        action.add("enum", strings(LookStep.ACTIONS));
+        fields.add("do", action);
+        fields.add(
+                "on",
+                text(
+                        "What to use, by the words on it, its hint or its description. For type and"
+                                + " scroll it is optional"));
+        fields.add("x", percent("In place of on: how far across the picture, 0 to 100"));
+        fields.add("y", percent("In place of on: how far down the picture, 0 to 100"));
+        fields.add("text", text("What to type"));
+        JsonObject direction = text("Which part to scroll to; down shows what is further down");
+        direction.add("enum", strings(LookStep.DIRECTIONS));
+        fields.add("direction", direction);
+        JsonObject step = new JsonObject();
+        step.addProperty("type", "object");
+        step.addProperty("additionalProperties", false);
+        step.add("properties", fields);
+        JsonArray required = new JsonArray();
+        required.add("do");
+        step.add("required", required);
+        JsonObject steps = new JsonObject();
+        steps.addProperty("type", "array");
+        steps.addProperty(
+                "description",
+                "What to do in the app after it opens, in order (optional). Without steps you see"
+                        + " the screen as it opens");
+        steps.add("items", step);
+        steps.addProperty("maxItems", LookStep.MAX_STEPS);
+        JsonObject properties = new JsonObject();
+        properties.add(
+                "activity",
+                text(
+                        "The activity to open, as AndroidManifest.xml names it, such as"
+                                + " .DetailActivity (optional; the launcher activity without it)"));
+        properties.add("steps", steps);
+        JsonObject theme = text("light or dark (optional; the phone's own setting without it)");
+        theme.add("enum", strings(THEMES));
+        properties.add("theme", theme);
+        JsonObject tool =
+                tool(
+                        LOOK_AT_APP,
+                        "See and use the installed app: the phone opens it, does your steps and"
+                                + " closes it, and pictures of its screen after the last "
+                                + MAX_LOOK_PICTURES
+                                + " steps follow in the next message. A build only shows that the"
+                                + " code compiles; the pictures show what the person sees, such as"
+                                + " text that is cut off, an empty screen or one that looks"
+                                + " unfinished. A crash comes back with its code lines. Every call"
+                                + " starts the app afresh, and what your steps changed in the app's"
+                                + " saved data is put back afterwards, so repeat the steps that lead"
+                                + " to a screen. What the app does outside its own data, such as"
+                                + " sending, calling, or changing contacts or a website, is real and"
+                                + " stays: do not do such a step unless the person asked for it. It"
+                                + " needs the current version installed and a model that reads"
+                                + " pictures.",
+                        properties);
+        tool.getAsJsonObject("function")
+                .getAsJsonObject("parameters")
+                .add("required", new JsonArray());
+        return tool;
+    }
+
+    private static JsonObject percent(String description) {
+        JsonObject property = new JsonObject();
+        property.addProperty("type", "number");
+        property.addProperty("description", description);
+        return property;
+    }
+
+    private static JsonArray strings(Set<String> values) {
+        JsonArray list = new JsonArray();
+        for (String value : new TreeSet<>(values)) list.add(value);
+        return list;
     }
 
     private static JsonObject text(String description) {

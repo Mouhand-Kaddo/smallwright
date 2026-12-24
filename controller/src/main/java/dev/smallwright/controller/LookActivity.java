@@ -1,14 +1,18 @@
 package dev.smallwright.controller;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import dev.smallwright.agent.LookStep;
 import java.io.InputStream;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -26,12 +30,17 @@ public final class LookActivity extends Activity {
     private static final Map<String, LookActivity> OPEN = new ConcurrentHashMap<>();
     private static final java.util.Set<String> STARTED = ConcurrentHashMap.newKeySet();
     private static final long START_MILLIS = 5000;
-    private static final long LOOK_MILLIS = 45000;
+    private static final long LOOK_MILLIS = 150000;
     private String nonce;
     private String packageName;
 
     static AppLink.Reply look(
-            Context context, String packageName, String activity, BooleanSupplier active)
+            Context context,
+            String packageName,
+            String activity,
+            List<LookStep> steps,
+            String theme,
+            BooleanSupplier active)
             throws Exception {
         byte[] random = new byte[16];
         new SecureRandom().nextBytes(random);
@@ -44,6 +53,8 @@ public final class LookActivity extends Activity {
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                             .putExtra(EXTRA_PACKAGE, packageName)
                             .putExtra(EXTRA_TARGET, activity)
+                            .putExtra(AppLinkSources.EXTRA_STEPS, LookStep.toJson(steps))
+                            .putExtra(AppLinkSources.EXTRA_THEME, theme)
                             .putExtra(EXTRA_NONCE, nonce));
             return await(
                     reply,
@@ -123,7 +134,13 @@ public final class LookActivity extends Activity {
                             .setClassName(
                                     packageName,
                                     AppLinkSources.component(packageName, AppLinkSources.LOOK))
-                            .putExtra(AppLinkSources.EXTRA_ACTIVITY, target),
+                            .putExtra(AppLinkSources.EXTRA_ACTIVITY, target)
+                            .putExtra(
+                                    AppLinkSources.EXTRA_STEPS,
+                                    getIntent().getStringExtra(AppLinkSources.EXTRA_STEPS))
+                            .putExtra(
+                                    AppLinkSources.EXTRA_THEME,
+                                    getIntent().getStringExtra(AppLinkSources.EXTRA_THEME)),
                     REQUEST);
         } catch (RuntimeException unavailable) {
             deliver(AppLink.Reply.failed(AppLink.Reply.NOT_ANSWERED));
@@ -134,27 +151,26 @@ public final class LookActivity extends Activity {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != REQUEST) return;
-        Uri picture = data == null ? null : data.getData();
-        if (result != RESULT_OK || picture == null) {
+        if (result != RESULT_OK || data == null || !data.hasExtra(AppLinkSources.EXTRA_DONE)) {
             deliver(AppLink.Reply.failed(failure(result)));
             return;
         }
-        if (!AppLinkRules.isLookUri(
-                picture.getScheme(),
-                picture.getAuthority(),
-                picture.getPath(),
-                picture.getQuery(),
-                packageName)) {
-            deliver(AppLink.Reply.failed(AppLink.Reply.NOT_ANSWERED));
-            return;
-        }
+        int done = data.getIntExtra(AppLinkSources.EXTRA_DONE, 0);
+        String problem = data.getStringExtra(AppLinkSources.EXTRA_PROBLEM);
+        byte[] crash = data.getByteArrayExtra(AppLinkSources.EXTRA_REPORT);
+        List<Uri> pictures = pictures(data.getClipData());
         Thread reader =
                 new Thread(
                         () -> {
                             AppLink.Reply read;
-                            try (InputStream input =
-                                    getContentResolver().openInputStream(picture)) {
-                                read = AppLink.Reply.picture(AppLinkRules.readBounded(input));
+                            try {
+                                List<byte[]> pngs = new ArrayList<>();
+                                for (Uri picture : pictures)
+                                    try (InputStream input =
+                                            getContentResolver().openInputStream(picture)) {
+                                        pngs.add(AppLinkRules.readBounded(input));
+                                    }
+                                read = AppLink.Reply.used(pngs, done, problem, crash);
                             } catch (Exception unreadable) {
                                 read = AppLink.Reply.failed(AppLink.Reply.NOT_COPIED);
                             }
@@ -164,6 +180,22 @@ public final class LookActivity extends Activity {
                         "look-reader");
         reader.setDaemon(true);
         reader.start();
+    }
+
+    private List<Uri> pictures(ClipData shown) {
+        List<Uri> pictures = new ArrayList<>();
+        if (shown == null) return pictures;
+        for (int i = 0; i < Math.min(shown.getItemCount(), AppLinkRules.MAX_PICTURES); i++) {
+            Uri picture = shown.getItemAt(i).getUri();
+            if (picture != null
+                    && AppLinkRules.isLookUri(
+                            picture.getScheme(),
+                            picture.getAuthority(),
+                            picture.getPath(),
+                            picture.getQuery(),
+                            packageName)) pictures.add(picture);
+        }
+        return pictures;
     }
 
     private static int failure(int result) {

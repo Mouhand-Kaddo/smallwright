@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
@@ -13,11 +14,16 @@ final class AppLinkSources {
     static final String CONTROLLER_PACKAGE = "dev.smallwright.controller";
     static final String EXTRA_REPORT = "dev.smallwright.controller.extra.CRASH_REPORT";
     static final String EXTRA_ACTIVITY = "dev.smallwright.controller.extra.ACTIVITY";
+    static final String EXTRA_STEPS = "dev.smallwright.controller.extra.STEPS";
+    static final String EXTRA_THEME = "dev.smallwright.controller.extra.THEME";
+    static final String EXTRA_DONE = "dev.smallwright.controller.extra.STEPS_DONE";
+    static final String EXTRA_PROBLEM = "dev.smallwright.controller.extra.PROBLEM";
     static final String LOOK = "Look";
     static final String CRASH = "Crash";
     static final String STARTER = "Starter";
     private static final String ANDROID = "http://schemas.android.com/apk/res/android";
-    private static final String TEMPLATE = "BuilderLink.java.txt";
+    private static final List<String> TEMPLATES =
+            List.of("BuilderLink.java", "Hands.java", "SavedData.java");
     private static final String CONFIG_CHANGES =
             "orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
                     + "|fontScale|locale|layoutDirection";
@@ -45,11 +51,11 @@ final class AppLinkSources {
             String packageName, String component, boolean exported, String process) {
         boolean ours = applies(packageName);
         if (component(packageName, LOOK).equals(component))
-            return ours && exported && packageName.equals(process);
-        if (component(packageName, CRASH).equals(component))
             return ours
-                    && !exported
-                    && (packageName + ":" + ProjectStore.BUILDER_SUBPACKAGE).equals(process);
+                    && exported
+                    && (linkProcess(packageName).equals(process) || packageName.equals(process));
+        if (component(packageName, CRASH).equals(component))
+            return ours && !exported && linkProcess(packageName).equals(process);
         if (component(packageName, STARTER).equals(component))
             return ours && !exported && packageName.equals(process);
         return true;
@@ -60,8 +66,29 @@ final class AppLinkSources {
         if (!applies(packageName)) return Map.of();
         if (controllerCertificateSha256 == null || controllerCertificateSha256.length != 32)
             throw new IOException("The builder's signing certificate is unknown");
+        Map<String, byte[]> files = new TreeMap<>();
+        for (String template : TEMPLATES)
+            files.put(
+                    "java/"
+                            + packageName.replace('.', '/')
+                            + "/"
+                            + ProjectStore.BUILDER_SUBPACKAGE
+                            + "/"
+                            + template,
+                    filled(template, packageName, controllerCertificateSha256)
+                            .getBytes(StandardCharsets.UTF_8));
+        return files;
+    }
+
+    private static String linkProcess(String packageName) {
+        return packageName + ":" + ProjectStore.BUILDER_SUBPACKAGE;
+    }
+
+    private static String filled(
+            String name, String packageName, byte[] controllerCertificateSha256)
+            throws IOException {
         String source;
-        try (InputStream template = AppLinkSources.class.getResourceAsStream(TEMPLATE)) {
+        try (InputStream template = AppLinkSources.class.getResourceAsStream(name + ".txt")) {
             if (template == null) throw new IOException("The builder's app code is missing");
             java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
             byte[] buffer = new byte[8192];
@@ -76,18 +103,16 @@ final class AppLinkSources {
                         .replace("@REPORT_ACTIVITY@", AppReportActivity.class.getName())
                         .replace("@EXTRA_REPORT@", EXTRA_REPORT)
                         .replace("@EXTRA_ACTIVITY@", EXTRA_ACTIVITY)
+                        .replace("@EXTRA_STEPS@", EXTRA_STEPS)
+                        .replace("@EXTRA_THEME@", EXTRA_THEME)
+                        .replace("@EXTRA_DONE@", EXTRA_DONE)
+                        .replace("@EXTRA_PROBLEM@", EXTRA_PROBLEM)
                         .replace(
                                 "@MAX_REPORT_BYTES@",
                                 Integer.toString(CrashReportImport.MAX_BYTES));
         if (source.matches("(?s).*@[A-Z_0-9]+@.*"))
             throw new IOException("The builder's app code is incomplete");
-        return Map.of(
-                "java/"
-                        + packageName.replace('.', '/')
-                        + "/"
-                        + ProjectStore.BUILDER_SUBPACKAGE
-                        + "/BuilderLink.java",
-                source.getBytes(StandardCharsets.UTF_8));
+        return source;
     }
 
     static void refuseReserved(Element application, String packageName)
@@ -145,6 +170,7 @@ final class AppLinkSources {
         Element look = document.createElement("activity");
         set(look, prefix, "name", component(packageName, LOOK));
         set(look, prefix, "exported", "true");
+        set(look, prefix, "process", ":" + ProjectStore.BUILDER_SUBPACKAGE);
         set(look, prefix, "excludeFromRecents", "true");
         set(look, prefix, "configChanges", CONFIG_CHANGES);
         set(look, prefix, "theme", "@android:style/Theme.Translucent.NoTitleBar");

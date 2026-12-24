@@ -216,7 +216,7 @@ project tools and the model row in the menu confusing.
 - Status. "Sent to <model>" is gone; the model is shown under the prompt.
 - Menu. Project tools and the model row are gone. Project tools still open
   with a long press on the project name, for the source editor, exports,
-  recovery files, crash reports and project deletion.
+  crash reports and project deletion.
 - Retry saved build. When a saved build waits to be rebuilt, the chat shows
   Retry saved build as its primary action, since project tools are hidden.
 - Trade-off. Deleting a project, exporting and importing a crash report now

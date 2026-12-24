@@ -12,18 +12,6 @@ import java.util.Arrays;
 final class RecoveryInstalledApp {
     private RecoveryInstalledApp() {}
 
-    static int nextVersionCode(
-            RecoveryBundle bundle, byte[] installedCurrentCertificateDer, long installedVersionCode)
-            throws GeneralSecurityException {
-        if (bundle == null) throw new GeneralSecurityException("Missing recovery bundle");
-        return nextVersionCode(
-                bundle.versionCode(),
-                certificateBytes(bundle.signer()),
-                bundle.publicLineage(),
-                installedCurrentCertificateDer,
-                installedVersionCode);
-    }
-
     /** A null installed certificate and zero version mean the package is absent. */
     static int nextVersionCode(
             int savedVersionCode,
@@ -86,11 +74,5 @@ final class RecoveryInstalledApp {
             throw new GeneralSecurityException("Invalid signer certificate encoding");
         }
         return parsed;
-    }
-
-    private static byte[] certificateBytes(PortableSigningIdentity identity)
-            throws GeneralSecurityException {
-        if (identity == null) throw new GeneralSecurityException("Missing recovered signer");
-        return identity.certificate().getEncoded();
     }
 }

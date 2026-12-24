@@ -31,6 +31,13 @@ Updated 2026-12-24. The full history up to 2026-10-25 is in
 
 ## Latest verification
 
+- 2026-12-24, host only: one encrypted backup of every project replaces the
+  recovery file ([ADR 0012](adr/0012-one-encrypted-backup-of-every-project.md)).
+  781 controller and 91 worker tests pass with main merged in, lint has 0 errors, and the debug and
+  androidTest APKs build. It has not run on a phone or emulator yet: the
+  Keystore probe (`scripts/run-backup-test.sh`), the file pickers and an update
+  over an installed app after a restore are still to be checked on the A33.
+
 - 2026-12-24, host only, not yet on a phone: a failed build or install shows a
   short reason and one button that fixes it (`FailureHelp`, `Fix`), and a build
   the worker dropped is retried by itself (`BuildRetry`). Replacing an app or

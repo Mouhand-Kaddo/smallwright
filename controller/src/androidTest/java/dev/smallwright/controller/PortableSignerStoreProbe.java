@@ -44,8 +44,7 @@ final class PortableSignerStoreProbe {
                 throw new AssertionError("Portable identity did not round trip");
             }
             expectFailure(() -> store.saveNew(PortableSigningIdentity.create(), null));
-            expectFailure(
-                    () -> store.saveForPendingRecovery(PortableSigningIdentity.create(), null));
+            expectFailure(() -> store.saveOverOrphanedKey(PortableSigningIdentity.create(), null));
             File file = new File(directory, "identity.bin");
             byte[] encrypted = java.nio.file.Files.readAllBytes(file.toPath());
             byte[] originalEnvelope = encrypted.clone();
@@ -101,7 +100,7 @@ final class PortableSignerStoreProbe {
             }
             expectFailure(() -> orphanStore.saveNew(PortableSigningIdentity.create(), null));
             PortableSigningIdentity recovered = PortableSigningIdentity.create();
-            orphanStore.saveForPendingRecovery(recovered, null);
+            orphanStore.saveOverOrphanedKey(recovered, null);
             PortableSignerStore.StoredIdentity resumed = orphanStore.load();
             if (resumed == null
                     || !Arrays.equals(
@@ -109,9 +108,7 @@ final class PortableSignerStoreProbe {
                             resumed.signer().certificate().getEncoded()))
                 throw new AssertionError("Orphaned wrapping key was not recovered");
             expectFailure(
-                    () ->
-                            orphanStore.saveForPendingRecovery(
-                                    PortableSigningIdentity.create(), null));
+                    () -> orphanStore.saveOverOrphanedKey(PortableSigningIdentity.create(), null));
             if (!Arrays.equals(
                     recovered.certificate().getEncoded(),
                     orphanStore.load().signer().certificate().getEncoded()))

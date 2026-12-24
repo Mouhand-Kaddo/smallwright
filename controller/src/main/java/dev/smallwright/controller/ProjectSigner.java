@@ -44,13 +44,15 @@ final class ProjectSigner {
     }
 
     ProjectSigner(ProjectIdentity identity) {
-        if (identity == null
-                || !identity.packageName()
-                        .matches("dev\\.smallwright\\.generated\\.(?:counter|app[0-9a-f]{32})")) {
+        this(identity.id());
+    }
+
+    ProjectSigner(String id) {
+        if (id == null || !id.matches("counter-alpha|app[0-9a-f]{32}")) {
             throw new IllegalArgumentException("Invalid project signer identity");
         }
-        projectId = identity.id();
-        packageName = identity.packageName();
+        projectId = id;
+        packageName = ProjectIdentity.packageName(id);
         oldAlias = keystoreAlias(projectId);
         injectedPortableStore = null;
     }
@@ -68,23 +70,30 @@ final class ProjectSigner {
         injectedPortableStore = disposableStore;
     }
 
-    /** Explicit transition to a recoverable identity; no existing Keystore key is exported. */
+    /** The project's movable identity for a backup, activated first when it has none. */
+    PortableSignerStore.StoredIdentity portableIdentity(Context context) throws Exception {
+        if (loadPortable(context) == null) activatePortable(context);
+        return portableStore(context).load();
+    }
+
+    /**
+     * Explicit transition to a recoverable identity; no existing Keystore key is exported. A
+     * project that never signed an app starts with the recoverable identity and has no lineage.
+     */
     void activatePortable(Context context) throws Exception {
-        PortableSignerStore portableStore = portableStore(context);
-        if (portableStore.load() != null) {
+        if (loadPortable(context) != null) {
             throw new IllegalStateException("Portable project signer is already active");
         }
         KeyStore oldStore = keyStore();
         X509Certificate oldCertificate = (X509Certificate) oldStore.getCertificate(oldAlias);
         if (oldCertificate == null) {
             requireInstalledSigner(context, null);
-            createOldKey(oldAlias, projectId);
-            oldCertificate = (X509Certificate) oldStore.getCertificate(oldAlias);
-        } else {
-            requireInstalledSigner(context, oldCertificate);
+            savePortable(context, PortableSigningIdentity.create(), null);
+            return;
         }
+        requireInstalledSigner(context, oldCertificate);
         PrivateKey oldKey = (PrivateKey) oldStore.getKey(oldAlias, null);
-        if (oldKey == null || oldCertificate == null) {
+        if (oldKey == null) {
             throw new IllegalStateException("Original project signer unavailable");
         }
         PortableSigningIdentity portableIdentity = PortableSigningIdentity.create();
@@ -103,11 +112,38 @@ final class ProjectSigner {
                                         .setRollback(false)
                                         .build())
                         .build();
-        portableStore.saveNew(portableIdentity, lineage.getBytes());
+        savePortable(context, portableIdentity, lineage.getBytes());
+    }
+
+    /**
+     * The movable identity, or null when there is none. A wrapping key without an identity is an
+     * activation or restore that was interrupted before the identity was saved, so nothing was
+     * signed with it; the installed-app checks still refuse a signer that does not fit.
+     */
+    private PortableSignerStore.StoredIdentity loadPortable(Context context) throws Exception {
+        try {
+            return portableStore(context).load();
+        } catch (PortableSignerStore.OrphanedWrappingKeyException interrupted) {
+            return null;
+        }
+    }
+
+    /** Saves the project's movable identity; refused when it already has one. */
+    void savePortable(Context context, PortableSigningIdentity identity, byte[] lineage)
+            throws Exception {
+        PortableSignerStore store = portableStore(context);
+        try {
+            if (store.load() != null)
+                throw new IllegalStateException("Portable project signer is already active");
+        } catch (PortableSignerStore.OrphanedWrappingKeyException interrupted) {
+            store.saveOverOrphanedKey(identity, lineage);
+            return;
+        }
+        store.saveNew(identity, lineage);
     }
 
     VerifiedArtifact sign(Context context, File unsigned, File signed) throws Exception {
-        PortableSignerStore.StoredIdentity portable = portableStore(context).load();
+        PortableSignerStore.StoredIdentity portable = loadPortable(context);
         PrivateKey privateKey;
         X509Certificate certificate;
         SigningCertificateLineage lineage = null;
@@ -164,7 +200,7 @@ final class ProjectSigner {
      * no key.
      */
     byte[] currentCertificate(Context context) throws Exception {
-        PortableSignerStore.StoredIdentity portable = portableStore(context).load();
+        PortableSignerStore.StoredIdentity portable = loadPortable(context);
         X509Certificate certificate =
                 portable != null
                         ? portable.signer().certificate()
@@ -172,9 +208,32 @@ final class ProjectSigner {
         return certificate == null ? null : certificate.getEncoded();
     }
 
+    /** Whether an installed app has this project's signer, now or before a backup moved it. */
+    boolean signed(Context context, byte[] installedCertificate) throws Exception {
+        byte[] current = currentCertificate(context);
+        if (current == null) return false;
+        if (Arrays.equals(current, installedCertificate)) return true;
+        PortableSignerStore.StoredIdentity portable = loadPortable(context);
+        if (portable == null || portable.publicLineage().length == 0) return false;
+        return isEarlierSigner(
+                installedCertificate,
+                SigningCertificateLineage.readFromBytes(portable.publicLineage()));
+    }
+
+    /** Whether the lineage hands this earlier certificate's installed data to the current one. */
+    static boolean isEarlierSigner(byte[] certificate, SigningCertificateLineage lineage)
+            throws Exception {
+        if (lineage == null) return false;
+        for (X509Certificate earlier : lineage.getCertificatesInLineage())
+            if (Arrays.equals(earlier.getEncoded(), certificate)
+                    && !lineage.isCertificateLatestInLineage(earlier)
+                    && lineage.getSignerCapabilities(earlier).hasInstalledData()) return true;
+        return false;
+    }
+
     /** Checks an existing APK against the project's current identity without creating a key. */
     String verifyExisting(Context context, File apk) throws Exception {
-        PortableSignerStore.StoredIdentity portable = portableStore(context).load();
+        PortableSignerStore.StoredIdentity portable = loadPortable(context);
         X509Certificate certificate;
         SigningCertificateLineage lineage = null;
         if (portable != null) {
@@ -186,14 +245,17 @@ final class ProjectSigner {
         }
         if (certificate == null) throw new SecurityException("Project signer unavailable");
         ApkVerifier.Result verification = new ApkVerifier.Builder(apk).build().verify();
-        if (!verification.isVerified()
-                || verification.getSignerCertificates().size() != 1
-                || !Arrays.equals(
-                        verification.getSignerCertificates().get(0).getEncoded(),
-                        certificate.getEncoded()))
+        if (!verification.isVerified() || verification.getSignerCertificates().size() != 1)
             throw new SecurityException("APK signer differs from project signer");
+        X509Certificate signer = verification.getSignerCertificates().get(0);
         SigningCertificateLineage actual = verification.getSigningCertificateLineage();
-        if (lineage == null && actual != null
+        if (!Arrays.equals(signer.getEncoded(), certificate.getEncoded())) {
+            // Built before a backup moved the project to its movable key.
+            if (actual != null || !isEarlierSigner(signer.getEncoded(), lineage))
+                throw new SecurityException("APK signer differs from project signer");
+            certificate = signer;
+            lineage = null;
+        } else if (lineage == null && actual != null
                 || lineage != null
                         && (actual == null
                                 || !Arrays.equals(lineage.getBytes(), actual.getBytes())))
@@ -253,14 +315,7 @@ final class ProjectSigner {
         if (certificate != null && Arrays.equals(certificate.getEncoded(), current.toByteArray())) {
             return;
         }
-        if (lineage != null) {
-            for (X509Certificate earlier : lineage.getCertificatesInLineage()) {
-                if (Arrays.equals(earlier.getEncoded(), current.toByteArray())
-                        && lineage.getSignerCapabilities(earlier).hasInstalledData()) {
-                    return;
-                }
-            }
-        }
+        if (isEarlierSigner(current.toByteArray(), lineage)) return;
         throw new InstalledWithOtherKey();
     }
 

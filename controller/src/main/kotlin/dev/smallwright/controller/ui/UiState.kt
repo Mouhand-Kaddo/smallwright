@@ -262,8 +262,6 @@ class UiState {
     val previewContext = Control(Labels.PREVIEW_CONTEXT)
     val exportApk = Control(Labels.EXPORT_APK)
     val exportSource = Control(Labels.EXPORT_SOURCE)
-    val exportRecovery = Control(Labels.EXPORT_RECOVERY)
-    val importRecovery = Control(Labels.IMPORT_RECOVERY)
     val selectScreenshot = Control(Labels.SELECT_SCREENSHOT)
     val attachImages = Control(Labels.ATTACH_IMAGES)
     val importCrashReport = Control(Labels.IMPORT_CRASH)
@@ -280,6 +278,8 @@ class UiState {
     val addLibrary = Control(Labels.ADD_LIBRARY)
     val skipLibrary = Control(Labels.SKIP_LIBRARY)
     val openNotificationSettings = Control(Labels.OPEN_NOTIFICATION_SETTINGS)
+    val backUp = Control(Labels.BACK_UP)
+    val restoreBackup = Control(Labels.RESTORE_BACKUP)
     val findSkills = Control(Labels.FIND_SKILLS)
     val addSkills = Control("")
     val replaceSkills = Control(Labels.REPLACE_SKILLS)
@@ -358,6 +358,11 @@ class UiState {
     var onToggleAskBeforeLibraries: Runnable = Runnable {}
     var onToggleAskBeforeSkills: Runnable = Runnable {}
     var onShowSkills: Runnable = Runnable {}
+    /** When the last backup was made and which projects it does not hold. */
+    var backupLast by mutableStateOf("")
+    /** What the running or last backup or restore did. */
+    var backupResult by mutableStateOf("")
+    var onShowBackup: Runnable = Runnable {}
     var onSettingsClosed: Runnable = Runnable {}
     var onToggleFoundSkill: Consumer<String> = Consumer {}
     var onToggleSkill: Consumer<String> = Consumer {}

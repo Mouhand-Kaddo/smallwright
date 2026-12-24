@@ -8,23 +8,25 @@ builds and the finished apps stay on the phone.
 Alpha, tested on real phones.
 
 <p align="center">
-  <img src="docs/media/demo.gif" width="300" alt="Asking the builder for a water tracker: it plans, compiles on the phone, and Android installs the app">
+  <img src="docs/media/demo.gif" width="300" alt="One message asks for a focus timer: the AI writes it, the phone builds it, Android installs it, the AI tries it, and it opens">
 </p>
+
+<p align="center">One message, about four minutes, on a real phone. The label at the top shows
+when it is sped up.</p>
 
 ## Screens
 
 <p>
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1-builder-chat.png" width="180" alt="A new chat in the builder">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2-plan.png" width="180" alt="The builder planning a water tracker">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-build.png" width="180" alt="The builder compiling the app on the phone">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-install.png" width="180" alt="Android's prompt to install the built app">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2-build.png" width="180" alt="The phone building a focus timer">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3-install.png" width="180" alt="Android's prompt to install the built app">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4-finished.png" width="180" alt="The finished chat, with buttons to keep the app or open it">
 </p>
 
 <p>
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5-water-tracker.png" width="180" alt="A water tracker the phone built">
+  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5-ember.png" width="180" alt="Ember, a focus timer the phone built">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6-checklist.png" width="180" alt="A checklist the phone built">
   <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7-notes.png" width="180" alt="A notes app the phone built">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8-builder-projects.png" width="180" alt="The builder's projects and chats">
 </p>
 
 ## Requirements

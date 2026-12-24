@@ -76,21 +76,7 @@ final class ActiveWorkerStopProbe {
             if ("prepare".equals(phase)) {
                 mark(inst, "CREATE_PROJECT");
                 String title = "Active worker Stop fixture";
-                Ui.openApps(inst, activity);
-                visible(inst, activity, Labels.NEW_PROJECT);
-                android.view.accessibility.AccessibilityNodeInfo input =
-                        PhoneAlphaCounterProbe.waitNode(
-                                inst, activity, "android.widget.EditText", null);
-                android.os.Bundle text = new android.os.Bundle();
-                text.putCharSequence(
-                        android.view.accessibility.AccessibilityNodeInfo
-                                .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        title);
-                if (!input.performAction(
-                        android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, text))
-                    throw new AssertionError("Project title could not be entered");
-                PhoneAlphaCounterProbe.click(inst, activity, "Create");
-                ProjectIdentity project = awaitProject(inst, activity, title);
+                ProjectIdentity project = ControllerUi.createProject(inst, activity, title);
                 if (!project.id().matches("app[0-9a-f]{32}"))
                     throw new AssertionError("Fixture is not a new project");
                 ProjectSourceStore source = new ProjectSourceStore(project);

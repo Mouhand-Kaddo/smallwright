@@ -615,7 +615,7 @@ final class PhoneAlphaCounterProbe {
     private static AccessibilityNodeInfo find(
             AccessibilityNodeInfo node, String type, String text) {
         AccessibilityNodeInfo here = findHere(node, type, text);
-        return here != null || text == null ? here : Ui.find(node, type, text);
+        return here != null ? here : Ui.find(node, type, text);
     }
 
     private static AccessibilityNodeInfo findHere(
@@ -624,9 +624,7 @@ final class PhoneAlphaCounterProbe {
         if (type.equals(String.valueOf(node.getClassName()))
                 && node.isVisibleToUser()
                 && node.isEnabled()
-                && (text == null
-                        ? "Project name".equals(String.valueOf(node.getHintText()))
-                        : text.equalsIgnoreCase(String.valueOf(node.getText())))) return node;
+                && text.equalsIgnoreCase(String.valueOf(node.getText()))) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo found = findHere(node.getChild(i), type, text);
             if (found != null) return found;
@@ -637,7 +635,7 @@ final class PhoneAlphaCounterProbe {
     static boolean hasPayload(AccessibilityNodeInfo node, String payload) {
         if (node == null) return false;
         if ("android.widget.TextView".equals(String.valueOf(node.getClassName()))
-                && String.valueOf(node.getText()).endsWith("\n\n" + payload)) return true;
+                && String.valueOf(node.getText()).endsWith(payload)) return true;
         for (int i = 0; i < node.getChildCount(); i++)
             if (hasPayload(node.getChild(i), payload)) return true;
         return false;

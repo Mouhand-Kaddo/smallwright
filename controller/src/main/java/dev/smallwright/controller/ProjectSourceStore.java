@@ -25,7 +25,7 @@ final class ProjectSourceStore {
     private final File filesDirectory;
     private final File legacyDirectory;
     private final String projectId;
-    private final String projectTitle;
+    private volatile String projectTitle;
     private final String packageName;
     private final String mainPath;
     private final ProjectStore store;
@@ -54,7 +54,7 @@ final class ProjectSourceStore {
         filesDirectory = legacy ? identity.directory().getParentFile().getParentFile() : null;
         legacyDirectory = legacy ? new File(identity.directory(), "source") : null;
         projectId = identity.id();
-        projectTitle = identity.title();
+        projectTitle = identity.isNamed() ? identity.title() : null;
         packageName = identity.packageName();
         mainPath = "java/" + packageName.replace('.', '/') + "/MainActivity.java";
         store = new ProjectStore(new File(identity.directory(), "revision-store"), packageName);
@@ -62,6 +62,10 @@ final class ProjectSourceStore {
 
     String projectId() {
         return projectId;
+    }
+
+    void rename(String title) {
+        projectTitle = title;
     }
 
     String projectTitle() {

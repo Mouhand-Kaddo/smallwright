@@ -346,6 +346,28 @@ class UiState {
     var onRemoveSkill: Consumer<String> = Consumer {}
     var onRemoveAttachment: Consumer<Int> = Consumer {}
 
+    var asked by mutableStateOf<Ask?>(null)
+        private set
+
+    fun ask(ask: Ask) {
+        dismissAsk()
+        asked = ask
+    }
+
+    fun acceptAsk() {
+        val ask = asked ?: return
+        if (!ask.accept()) return
+        ask.forget()
+        if (asked === ask) asked = null
+    }
+
+    fun dismissAsk() {
+        val ask = asked ?: return
+        asked = null
+        ask.forget()
+        ask.dismiss()
+    }
+
     init {
         newProject.isEnabled = true
         newChat.isEnabled = true

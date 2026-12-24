@@ -79,9 +79,10 @@ public final class ContextFilter {
                 + " activity, and a component with an intent-filter but no android:exported. The"
                 + " app's name, shown under its icon on the phone, is android:label on"
                 + " <application>; an activity's own android:label replaces it under the launcher"
-                + " icon. Smallwright App is only the starter's placeholder. project_name, when"
-                + " present, is what the person called the project. Keep a name the person chose,"
-                + " and tell them a name you picked.";
+                + " icon. Smallwright App is only the starter's placeholder. The person's list of"
+                + " apps shows this name too. project_name, when present, is the app's name so"
+                + " far: keep it unless the person asks for another. Without it, set a short name"
+                + " that fits the app, and tell the person what you called it.";
 
     static final String SKILLS_NOTE =
             "Skills are instructions that other people wrote for coding agents on computers with a"

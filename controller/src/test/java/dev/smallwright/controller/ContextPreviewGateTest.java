@@ -44,6 +44,25 @@ public final class ContextPreviewGateTest {
     }
 
     @Test
+    public void aProjectWithoutItsOwnNameSendsNone() throws Exception {
+        File files = temporaryFolder.newFolder("unnamed");
+        ProjectIdentity identity = new ProjectRegistry(new File(files, "projects")).createUnnamed();
+        ProjectSourceStore source = new ProjectSourceStore(identity);
+        source.initialize();
+        ChatStore chats = new ChatStore(new File(files, "chats"));
+        ChatStore.Chat chat = chats.createChat(identity.id(), "App ideas");
+        ContextPreviewGate gate = new ContextPreviewGate(source, chats, identity.id());
+
+        assertFalse(
+                gate.previewChat(chat.id, "A tea timer", 0).payload().contains("\"project_name\""));
+        source.rename("Tea timer");
+        assertTrue(
+                gate.previewChat(chat.id, "Bigger buttons", 0)
+                        .payload()
+                        .contains("\"project_name\":\"Tea timer\""));
+    }
+
+    @Test
     public void previewUsesOnlySelectedChatAndInvalidatesWhenHistoryChanges() throws Exception {
         File files = temporaryFolder.newFolder("chat-context");
         ProjectSourceStore source = new ProjectSourceStore(files);

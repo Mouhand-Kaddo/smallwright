@@ -50,6 +50,24 @@ public final class ProjectRegistryTest {
     }
 
     @Test
+    public void aRenamedProjectIsTheSameProjectWithANewTitle() throws Exception {
+        File root = temporaryFolder.newFolder("projects");
+        ProjectRegistry registry = new ProjectRegistry(root);
+        ProjectIdentity unnamed = registry.createUnnamed();
+        assertFalse(unnamed.isNamed());
+        assertFalse(registry.ensureLegacyProject().isNamed());
+
+        ProjectIdentity named = registry.rename(unnamed.id(), "Tea timer");
+
+        assertTrue(named.isNamed());
+        assertEquals(unnamed, named);
+        assertEquals("Tea timer", new ProjectRegistry(root).get(unnamed.id()).title());
+        assertThrows(
+                IllegalArgumentException.class, () -> registry.rename(unnamed.id(), "two\nlines"));
+        assertEquals("Tea timer", registry.get(unnamed.id()).title());
+    }
+
+    @Test
     public void titleAndProjectCountAreBounded() throws Exception {
         ProjectRegistry registry = new ProjectRegistry(temporaryFolder.newFolder("projects"));
         assertThrows(IllegalArgumentException.class, () -> registry.create(""));

@@ -73,13 +73,17 @@ fun ControllerScreen(ui: UiState) {
         Box(Modifier.fillMaxSize().background(Ink.background)) {
             val transcriptScroll = rememberScrollState()
             val onboarding = ui.onboarding
-            when {
-                onboarding != null -> Onboarding(ui, onboarding)
-                ui.modelPageOpen -> ModelPage(ui)
-                ui.toolsOpen -> ToolsPage(ui)
-                ui.settingsOpen -> SettingsPage(ui)
-                else -> AppsOrChat(ui, transcriptScroll)
+            val asked = ui.asked
+            Box(if (asked != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                when {
+                    onboarding != null -> Onboarding(ui, onboarding)
+                    ui.modelPageOpen -> ModelPage(ui)
+                    ui.toolsOpen -> ToolsPage(ui)
+                    ui.settingsOpen -> SettingsPage(ui)
+                    else -> AppsOrChat(ui, transcriptScroll)
+                }
             }
+            if (asked != null) AskPanel(ui, asked)
         }
     }
 }
@@ -410,13 +414,13 @@ fun TerminalButton(
     tone: Color,
     modifier: Modifier = Modifier,
     outlined: Boolean = true,
+    filled: Boolean = tone == Ink.prompt && outlined,
 ) {
     Rendered(control)
-    val next = tone == Ink.prompt && outlined
     val fill =
         if (!control.isEnabled) Ink.panel
-        else if (next) Ink.prompt else if (tone == Ink.bright) Ink.raised else Ink.panel
-    val color = if (!control.isEnabled) Ink.off else if (next) Ink.background else tone
+        else if (filled) tone else if (tone == Ink.bright) Ink.raised else Ink.panel
+    val color = if (!control.isEnabled) Ink.off else if (filled) Ink.background else tone
     Box(
         modifier
             .clip(Corner.button)
@@ -442,6 +446,7 @@ fun TerminalField(
     prompt: Boolean = false,
     secret: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text,
+    fill: Color = Ink.panel,
 ) {
     val style = Type.line.copy(color = if (field.isEnabled) Ink.text else Ink.dim)
     val decorator =
@@ -451,7 +456,7 @@ fun TerminalField(
                 else
                     modifier
                         .clip(Corner.button)
-                        .background(Ink.panel)
+                        .background(fill)
                         .heightIn(min = 48.dp)
                         .padding(horizontal = 14.dp, vertical = 13.dp),
             ) {

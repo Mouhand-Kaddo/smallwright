@@ -1,21 +1,16 @@
 package dev.smallwright.controller;
 
-import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.DocumentsContract;
-import android.text.Editable;
-import android.text.InputType;
 import android.util.Log;
-import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.widget.EditText;
-import android.widget.LinearLayout;
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import dev.smallwright.controller.ui.Ask;
+import dev.smallwright.controller.ui.Phrase;
 import dev.smallwright.controller.ui.UiState;
 import dev.smallwright.project.ProjectIdentity;
 import dev.smallwright.project.ProjectRegistry;
@@ -37,7 +32,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.function.BooleanSupplier;
 
 final class BackupSettings {
     interface Host {
@@ -100,36 +94,36 @@ final class BackupSettings {
 
     private void askToBackUp() {
         if (!host.idle()) return;
-        EditText phrase = phraseInput("Backup phrase (12 characters or more)");
-        EditText again = phraseInput("Repeat the phrase");
-        askPhrase(
-                "Back up all projects",
-                "The file holds every project's saved source and the key that signs its app's"
-                        + " updates, encrypted with this phrase. Anyone with both the file and the"
-                        + " phrase can make updates to your apps. If you forget the phrase, the"
-                        + " file cannot be opened.\n\n"
-                        + "Chats, AI keys and data inside your apps are not included.",
-                "Encrypt",
-                () -> {
-                    char[] first = read(phrase);
-                    char[] second = read(again);
-                    boolean same = Arrays.equals(first, second);
-                    Arrays.fill(second, '\0');
-                    if (!BackupArchive.usablePhrase(first)) {
-                        Arrays.fill(first, '\0');
-                        phrase.setError("Use 12 to 1024 characters");
-                        return false;
-                    }
-                    if (!same) {
-                        Arrays.fill(first, '\0');
-                        again.setError("The phrases differ");
-                        return false;
-                    }
-                    write(first);
-                    return true;
-                },
-                phrase,
-                again);
+        Phrase phrase = new Phrase("Backup phrase (12 characters or more)");
+        Phrase again = new Phrase("Repeat the phrase");
+        ui.ask(
+                Ask.phrases(
+                        "Back up all projects",
+                        "The file holds every project's saved source and the key that signs its app's"
+                                + " updates, encrypted with this phrase. Anyone with both the file and the"
+                                + " phrase can make updates to your apps. If you forget the phrase, the"
+                                + " file cannot be opened.\n\n"
+                                + "Chats, AI keys and data inside your apps are not included.",
+                        "Encrypt",
+                        List.of(phrase, again),
+                        () -> {
+                            char[] first = read(phrase);
+                            char[] second = read(again);
+                            boolean same = Arrays.equals(first, second);
+                            Arrays.fill(second, '\0');
+                            if (!BackupArchive.usablePhrase(first)) {
+                                Arrays.fill(first, '\0');
+                                phrase.setProblem("Use 12 to 1024 characters");
+                                return false;
+                            }
+                            if (!same) {
+                                Arrays.fill(first, '\0');
+                                again.setProblem("The phrases differ");
+                                return false;
+                            }
+                            write(first);
+                            return true;
+                        }));
     }
 
     private void write(char[] phrase) {
@@ -235,22 +229,23 @@ final class BackupSettings {
 
     private void askToUnlock(Uri document) {
         if (document == null) return;
-        EditText input = phraseInput("Backup phrase");
-        askPhrase(
-                "Restore a backup",
-                "You will see what is in the file before anything is restored.",
-                "Open",
-                () -> {
-                    char[] phrase = read(input);
-                    if (!BackupArchive.usablePhrase(phrase)) {
-                        Arrays.fill(phrase, '\0');
-                        input.setError("The phrase has 12 characters or more");
-                        return false;
-                    }
-                    open(document, phrase);
-                    return true;
-                },
-                input);
+        Phrase input = new Phrase("Backup phrase");
+        ui.ask(
+                Ask.phrases(
+                        "Restore a backup",
+                        "You will see what is in the file before anything is restored.",
+                        "Open",
+                        List.of(input),
+                        () -> {
+                            char[] phrase = read(input);
+                            if (!BackupArchive.usablePhrase(phrase)) {
+                                Arrays.fill(phrase, '\0');
+                                input.setProblem("The phrase has 12 characters or more");
+                                return false;
+                            }
+                            open(document, phrase);
+                            return true;
+                        }));
     }
 
     private void open(Uri document, char[] phrase) {
@@ -316,23 +311,24 @@ final class BackupSettings {
             finish("Nothing to restore: every project in this backup is already here.");
             return;
         }
-        new AlertDialog.Builder(activity)
-                .setTitle("Restore these projects?")
-                .setMessage(
-                        String.join("\n", missing)
-                                + replaced
-                                + (here.isEmpty()
-                                        ? ""
-                                        : "\n\nStays as it is on this phone: " + names(here) + ".")
-                                + "\n\nOnly restore a backup you made yourself.")
-                .setNegativeButton("Cancel", (dialog, which) -> dialog.cancel())
-                .setOnCancelListener(
-                        dialog -> {
-                            drop.run();
-                            finish("Nothing was restored.");
-                        })
-                .setPositiveButton("Restore", (dialog, which) -> restore(file, key, drop))
-                .show();
+        ui.ask(
+                new Ask(
+                                "Restore these projects?",
+                                String.join("\n", missing)
+                                        + replaced
+                                        + (here.isEmpty()
+                                                ? ""
+                                                : "\n\nStays as it is on this phone: "
+                                                        + names(here)
+                                                        + ".")
+                                        + "\n\nOnly restore a backup you made yourself.",
+                                "Restore",
+                                () -> restore(file, key, drop))
+                        .otherwise(
+                                () -> {
+                                    drop.run();
+                                    finish("Nothing was restored.");
+                                }));
     }
 
     private void restore(File file, BackupArchive.Key key, Runnable drop) {
@@ -428,50 +424,10 @@ final class BackupSettings {
         main.post(() -> ui.setBackupResult(message));
     }
 
-    private void askPhrase(
-            String title,
-            String message,
-            String action,
-            BooleanSupplier accept,
-            EditText... inputs) {
-        LinearLayout fields = new LinearLayout(activity);
-        fields.setOrientation(LinearLayout.VERTICAL);
-        for (EditText input : inputs) fields.addView(input);
-        AlertDialog dialog =
-                new AlertDialog.Builder(activity)
-                        .setTitle(title)
-                        .setMessage(message)
-                        .setView(fields)
-                        .setNegativeButton("Cancel", null)
-                        .setPositiveButton(action, null)
-                        .create();
-        dialog.setOnDismissListener(
-                dismissed -> {
-                    for (EditText input : inputs) input.setText("");
-                });
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-                .setOnClickListener(
-                        button -> {
-                            if (accept.getAsBoolean()) dialog.dismiss();
-                        });
-    }
-
-    private EditText phraseInput(String hint) {
-        EditText input = new EditText(activity);
-        input.setHint(hint);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        input.setSaveEnabled(false);
-        return input;
-    }
-
-    private static char[] read(EditText input) {
-        Editable value = input.getText();
+    private static char[] read(Phrase phrase) {
+        CharSequence value = phrase.getField().chars();
         char[] characters = new char[value.length()];
-        value.getChars(0, value.length(), characters, 0);
+        for (int i = 0; i < characters.length; i++) characters[i] = value.charAt(i);
         return characters;
     }
 

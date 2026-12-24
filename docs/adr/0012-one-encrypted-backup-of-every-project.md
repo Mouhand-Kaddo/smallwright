@@ -27,9 +27,9 @@ A key made by Android Keystore cannot leave the phone. The first backup therefor
 
 ## Restoring
 
-- A project already on the phone is never changed.
+- A project already on the phone is never changed, except the first one as below.
 - Restored projects keep their id, so they build the same package. The next version is above both the backed-up and the installed one.
 - A project whose installed app could not be updated with the backed-up key is reported and not restored; the others are.
 - A project joins the list only after its source, key and version are saved. An interrupted restore is cleaned up like an interrupted deletion, and can be repeated.
-- The first project always exists, so it is filled in only while it is untouched.
+- The first project always exists, with the same package on every phone. It is replaced only while it has no signing key, so it never built an app; the screen warns when that overwrites work. Otherwise someone who reinstalls and builds there first could only delete their old app.
 - A backup that survives losing the builder's data cannot depend on that phone's Keystore, so the same file also opens on another phone. That is not tested on a second phone.

@@ -1,7 +1,6 @@
 package dev.smallwright.controller;
 
 import dev.smallwright.security.ContextFilter;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +56,11 @@ final class ProjectBrief {
         } finally {
             Files.deleteIfExists(partial);
         }
+    }
+
+    /** Removes the brief, if there is one. */
+    void clear() throws IOException {
+        Files.deleteIfExists(new File(projectDirectory, FILE).toPath());
     }
 
     /** Why {@code text} cannot be the brief, in words for the model, or null when it can. */

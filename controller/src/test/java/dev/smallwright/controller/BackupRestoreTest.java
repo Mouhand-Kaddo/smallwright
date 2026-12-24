@@ -106,7 +106,7 @@ public final class BackupRestoreTest {
     }
 
     @Test
-    public void originalProjectIsFilledInOnlyWhileUntouched() throws Exception {
+    public void originalProjectIsReplacedOnlyWhileItNeverSignedAnApp() throws Exception {
         ProjectIdentity original = old.registry.get(ORIGINAL);
         ProjectSourceStore source = new ProjectSourceStore(original);
         source.initialize();
@@ -114,6 +114,7 @@ public final class BackupRestoreTest {
         backUp(old);
 
         FakePhone untouched = new FakePhone(temp.newFolder("untouched"));
+        assertEquals(List.of(), replaced(untouched));
         restore(untouched);
         ProjectSourceStore filled = new ProjectSourceStore(untouched.registry.get(ORIGINAL));
         assertEquals("my counter", filled.readSource());
@@ -123,15 +124,26 @@ public final class BackupRestoreTest {
         ProjectSourceStore mine = new ProjectSourceStore(edited.registry.ensureLegacyProject());
         mine.initialize();
         mine.commit(0, Map.of(mine.mainPath(), bytes("other work")), Set.of());
-        assertEquals(1, restore(edited).kept().size());
-        assertEquals("other work", mine.readSource());
+        mine.brief().write("Other plan");
+        edited.runs.add(ORIGINAL);
+        assertEquals(List.of(ORIGINAL), replaced(edited));
+        assertEquals(3, restore(edited).restored().size());
+        assertEquals("my counter", mine.readSource());
+        assertEquals("", mine.brief().read());
+        assertArrayEquals(old.certificate(ORIGINAL), edited.certificate(ORIGINAL));
+        assertEquals(3, restore(edited).kept().size());
 
         FakePhone built = new FakePhone(temp.newFolder("built"));
         built.signers.put(
                 ORIGINAL, new BackupExport.Signer(PortableSigningIdentity.create(), new byte[0]));
+        ProjectSourceStore signed = new ProjectSourceStore(built.registry.ensureLegacyProject());
+        signed.initialize();
+        signed.commit(0, Map.of(signed.mainPath(), bytes("built work")), Set.of());
         byte[] before = built.certificate(ORIGINAL);
+        assertEquals(List.of(), replaced(built));
         assertEquals(1, restore(built).kept().size());
         assertArrayEquals(before, built.certificate(ORIGINAL));
+        assertEquals("built work", signed.readSource());
     }
 
     @Test
@@ -141,6 +153,10 @@ public final class BackupRestoreTest {
         backUp(old);
         for (String step : List.of("saveSigner", "raiseNextVersion")) {
             FakePhone fresh = new FakePhone(temp.newFolder("cut-" + step));
+            ProjectSourceStore started =
+                    new ProjectSourceStore(fresh.registry.ensureLegacyProject());
+            started.initialize();
+            started.commit(0, Map.of(started.mainPath(), bytes("started")), Set.of());
             fresh.failing = step;
             BackupRestore.Result first = restore(fresh);
             assertEquals(3, first.failed().size());
@@ -227,11 +243,22 @@ public final class BackupRestoreTest {
     }
 
     private BackupRestore.Result restore(FakePhone phone) throws Exception {
-        BackupArchive.Key key;
+        return new BackupRestore(phone.registry, phone).restore(file, key());
+    }
+
+    /** The projects whose restore would overwrite work. */
+    private List<String> replaced(FakePhone phone) throws Exception {
+        return new BackupRestore(phone.registry, phone)
+                .inspect(file, key()).stream()
+                        .filter(BackupRestore.Found::replaces)
+                        .map(BackupRestore.Found::projectId)
+                        .toList();
+    }
+
+    private BackupArchive.Key key() throws Exception {
         try (InputStream input = new FileInputStream(file)) {
-            key = BackupArchive.unlock(input, PHRASE);
+            return BackupArchive.unlock(input, PHRASE);
         }
-        return new BackupRestore(phone.registry, phone).restore(file, key);
     }
 
     private static void assertSameFiles(Map<String, byte[]> expected, Map<String, byte[]> actual) {
@@ -249,6 +276,7 @@ public final class BackupRestoreTest {
         final Map<String, BackupExport.Signer> signers = new HashMap<>();
         final Map<String, Integer> versions = new HashMap<>();
         final Set<String> refused = new HashSet<>();
+        final Set<String> runs = new HashSet<>();
         String failing;
 
         FakePhone(File files) {
@@ -304,7 +332,7 @@ public final class BackupRestoreTest {
 
         @Override
         public boolean hasRuns(String projectId) {
-            return false;
+            return runs.contains(projectId);
         }
 
         @Override

@@ -312,8 +312,16 @@ final class BackupSettings {
         }
         List<String> missing = new ArrayList<>();
         List<String> here = new ArrayList<>();
+        String replaced = "";
         for (BackupRestore.Found project : found)
             (project.here() ? here : missing).add(project.title());
+        for (BackupRestore.Found project : found)
+            if (project.replaces())
+                replaced =
+                        "\n\n"
+                                + project.title()
+                                + " replaces the code in your first project, which never built an"
+                                + " app.";
         if (missing.isEmpty()) {
             drop.run();
             finish("Nothing to restore: every project in this backup is already here.");
@@ -323,6 +331,7 @@ final class BackupSettings {
                 .setTitle("Restore these projects?")
                 .setMessage(
                         String.join("\n", missing)
+                                + replaced
                                 + (here.isEmpty()
                                         ? ""
                                         : "\n\nStays as it is on this phone: " + names(here) + ".")

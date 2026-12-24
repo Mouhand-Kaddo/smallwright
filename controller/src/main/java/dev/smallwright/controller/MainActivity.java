@@ -512,8 +512,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void buildAgain() {
         if (worker == null) {
             connectWorker();
-            showFailure(
-                    "Connecting to the build worker. Try again in a moment.", Fix.BUILD_AGAIN);
+            showFailure("Connecting to the build worker. Try again in a moment.", Fix.BUILD_AGAIN);
             return;
         }
         startBuild();
@@ -532,12 +531,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private void confirmReplaceOldApp() {
         ProjectIdentity project = activeProject;
         if (project == null) return;
+        String keep =
+                restorable(project)
+                        ? "If you have a backup of this project, restore it instead to keep the old copy."
+                        : "To keep the old copy, start a new project instead.";
         new AlertDialog.Builder(this)
                 .setTitle("Replace the old copy?")
                 .setMessage(
                         "Android will remove the copy on your phone, and everything saved inside that"
-                                + " app is deleted. Then the app is built again, ready to install. To keep"
-                                + " the old copy, start a new project instead.")
+                                + " app is deleted. Then the app is built again, ready to install. "
+                                + keep)
                 .setNegativeButton("Keep it", null)
                 .setPositiveButton(
                         "Delete and build again",
@@ -547,6 +550,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             removeForFix(() -> installs.removeApp(project), Fix.REMOVE_OLD_APP);
                         })
                 .show();
+    }
+
+    /** Whether a backup could still fill in this project; see {@link BackupRestore}. */
+    private boolean restorable(ProjectIdentity project) {
+        try {
+            return isLegacyProject()
+                    && new ProjectSigner(project.id()).currentCertificate(this) == null;
+        } catch (Exception unknown) {
+            return false;
+        }
     }
 
     private void removeForFix(Runnable removal, Fix fix) {

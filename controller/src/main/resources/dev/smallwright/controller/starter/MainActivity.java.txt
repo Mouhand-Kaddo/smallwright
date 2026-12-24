@@ -1,0 +1,29 @@
+package @PACKAGE@;
+
+import android.app.Activity;
+import android.graphics.Insets;
+import android.os.Bundle;
+import android.view.View;
+import android.view.WindowInsets;
+
+public final class MainActivity extends Activity {
+  @Override protected void onCreate(Bundle state) {
+    super.onCreate(state);
+    getWindow().setDecorFitsSystemWindows(false);
+    setContentView(R.layout.main);
+    keepClearOfSystemBars(findViewById(R.id.screen));
+  }
+
+  private static void keepClearOfSystemBars(View view) {
+    int left = view.getPaddingLeft();
+    int top = view.getPaddingTop();
+    int right = view.getPaddingRight();
+    int bottom = view.getPaddingBottom();
+    view.setOnApplyWindowInsetsListener((shown, insets) -> {
+      Insets bars = insets.getInsets(WindowInsets.Type.systemBars()
+          | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+      shown.setPadding(left + bars.left, top + bars.top, right + bars.right, bottom + bars.bottom);
+      return insets;
+    });
+  }
+}

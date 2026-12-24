@@ -56,12 +56,12 @@ public final class ManualBuildOriginTest {
                         0,
                         java.util.Map.of(
                                 layout, "<LinearLayout/>".getBytes(StandardCharsets.UTF_8)),
-                        java.util.Set.of("res/layout/empty.xml"));
+                        java.util.Set.of("res/layout/main.xml"));
 
         int revision = source.writeSource(1, source.readSource(), chat, "manual_build_1", 1, chats);
 
         assertEquals(2, revision);
-        assertFalse(source.readRevision(revision).containsKey("res/layout/empty.xml"));
+        assertFalse(source.readRevision(revision).containsKey("res/layout/main.xml"));
         assertTrue(source.readRevision(revision).containsKey(layout));
     }
 
@@ -141,7 +141,7 @@ public final class ManualBuildOriginTest {
         File layout =
                 new File(
                         f.project.directory(),
-                        "revision-store/revisions/" + revision + "/res/layout/empty.xml");
+                        "revision-store/revisions/" + revision + "/res/layout/main.xml");
         byte[] originalLayout = Files.readAllBytes(layout.toPath());
         Files.write(layout.toPath(), "<View/>".getBytes(StandardCharsets.UTF_8));
         assertThrows(SecurityException.class, () -> f.source.manualBuildOrigin(revision, f.chats));

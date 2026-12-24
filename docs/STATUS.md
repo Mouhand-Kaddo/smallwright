@@ -19,6 +19,7 @@ Tested on the A33:
 - One encrypted backup of every project, and restoring it.
 - A short reason and one button when a build or install fails.
 - The model opening Android's install prompt during a run.
+- New projects starting from a themed app with light and dark colours, and the model being told that looks matter.
 
 These pass the tests on a computer only. Check them on the A33 before the next release, and take new README pictures and a new GIF, which still show the old look.
 

@@ -1,7 +1,6 @@
 package dev.smallwright.controller;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
@@ -54,15 +53,19 @@ public final class ProjectSourceManifestTest {
     }
 
     @Test
-    public void newProjectsHoldTheGeneratedManifestAsAFile() throws Exception {
+    public void newProjectsHoldTheirManifestAsAFile() throws Exception {
         newProject();
         String stored =
                 new String(
                         source.readRecoverySources(0).get("AndroidManifest.xml"),
                         StandardCharsets.UTF_8);
-        assertEquals(ProjectSourceStore.exportManifest(project.packageName()), stored);
+        assertEquals(
+                ProjectSourceStore.exportManifest(project.packageName())
+                        .replace(
+                                "@android:style/Theme.Material.Light.NoActionBar",
+                                "@style/AppTheme"),
+                stored);
         assertTrue(source.isPristineDefaultSnapshot());
-        assertFalse(source.readCurrentFiles(0).containsKey("AndroidManifest.xml"));
     }
 
     @Test

@@ -1,0 +1,25 @@
+<resources>
+  <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:windowBackground">@color/background</item>
+    <item name="android:colorBackground">@color/background</item>
+    <item name="android:colorBackgroundFloating">@color/surface</item>
+    <item name="android:colorPrimary">@color/background</item>
+    <item name="android:colorAccent">@color/accent</item>
+    <item name="android:colorError">@color/error</item>
+    <item name="android:textColorPrimary">@color/text</item>
+    <item name="android:textColorSecondary">@color/text_soft</item>
+    <item name="android:textColorHint">@color/text_soft</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">@bool/light_theme</item>
+    <item name="android:windowLightNavigationBar">@bool/light_theme</item>
+    <item name="android:dialogCornerRadius">24dp</item>
+    <item name="android:textViewStyle">@style/Label</item>
+    <item name="android:buttonStyle">@style/Button</item>
+    <item name="android:borderlessButtonStyle">@style/Button.Text</item>
+    <item name="android:buttonBarPositiveButtonStyle">@style/Button.Text</item>
+    <item name="android:buttonBarNegativeButtonStyle">@style/Button.Text</item>
+    <item name="android:buttonBarNeutralButtonStyle">@style/Button.Text</item>
+    <item name="android:editTextStyle">@style/Field</item>
+  </style>
+</resources>

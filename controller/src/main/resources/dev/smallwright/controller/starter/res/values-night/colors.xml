@@ -1,0 +1,14 @@
+<resources>
+  <color name="background">#101412</color>
+  <color name="surface">#1A1F1C</color>
+  <color name="field">#242A26</color>
+  <color name="line">#333B36</color>
+  <color name="text">#E9EDEA</color>
+  <color name="text_soft">#A3ADA6</color>
+  <color name="accent">#86D2AB</color>
+  <color name="on_accent">#063822</color>
+  <color name="accent_soft">#1F4534</color>
+  <color name="on_accent_soft">#C2EBD3</color>
+  <color name="error">#F2B8B5</color>
+  <bool name="light_theme">false</bool>
+</resources>

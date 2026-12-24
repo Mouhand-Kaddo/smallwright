@@ -503,8 +503,11 @@ public final class RunTools {
                 tool(
                         LOOK_AT_APP,
                         "See the installed app: the phone opens it for a moment, and a picture of"
-                                + " its screen follows in the next message. It needs the current"
-                                + " version installed and a model that reads pictures.",
+                                + " its screen follows in the next message. A build only shows that"
+                                + " the code compiles; the picture shows what the person sees, such"
+                                + " as text that is cut off or a screen that looks unfinished. It"
+                                + " needs the current version installed and a model that reads"
+                                + " pictures.",
                         "activity",
                         "string",
                         "The activity to open, as AndroidManifest.xml names it, such as"

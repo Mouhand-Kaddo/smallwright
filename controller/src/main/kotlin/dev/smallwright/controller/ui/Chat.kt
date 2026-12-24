@@ -271,7 +271,8 @@ private fun StepGroup(steps: List<Step>, ended: Boolean) {
                 .clip(Corner.row)
                 .semantics { stateDescription = if (open) "expanded" else "collapsed" }
                 .clickable(role = Role.Button) { open = !open }
-                .heightIn(min = 48.dp),
+                .heightIn(min = 48.dp)
+                .padding(vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

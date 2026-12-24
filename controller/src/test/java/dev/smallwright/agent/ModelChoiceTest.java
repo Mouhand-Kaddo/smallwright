@@ -165,7 +165,7 @@ public class ModelChoiceTest {
         assertEquals("", served.priceLabel());
         assertFalse(served.isFree());
         assertFalse(served.reasoning);
-        assertFalse(served.readsImages);
+        assertTrue(served.readsImages);
         assertEquals(0, served.maxCompletionTokens);
         assertEquals("deepseek/deepseek-v4.1-flash", served.nameMarkedFree());
         assertNotEquals(ModelChoice.DEFAULT, served);

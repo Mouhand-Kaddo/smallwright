@@ -18,8 +18,10 @@ Updated 2026-11-09 Dubai. The full history up to 2026-10-25 is in
   ([ADR 0009](adr/0009-openai-compatible-model-servers.md)).
 - The phone builds ordinary multi-file Java/XML Android apps on the Galaxy A33,
   in a separate worker app without Internet access, against Google's Android
-  platform files downloaded at setup. The builder (Kotlin/Compose) interviews
-  first for new apps, plans, works in steps until the model is done, runs in
+  platform files downloaded at setup. The builder (Kotlin/Compose) leaves
+  asking, planning and checking to the model
+  ([ADR 0011](adr/0011-the-model-decides-how-to-work.md)), works in steps until
+  the model is done, runs in
   the background with notifications, can make icons and pictures, look things
   up, read crash reports, look at the running app, and undo its last change.
 - The user did hands-on testing of the current builder on the A33 and reported

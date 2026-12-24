@@ -1,6 +1,7 @@
 package dev.smallwright.controller;
 
 import dev.smallwright.security.ContextFilter;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -11,9 +12,8 @@ import java.nio.file.StandardCopyOption;
 
 /**
  * A project's brief: the person's decisions about the app, which the builder writes with
- * write_brief after the interview and reads at the start of every run. It is saved beside the
- * project's other data, outside its source revisions, so it is never built into the app and undo
- * does not change it.
+ * write_brief and reads at the start of every run. It is saved beside the project's other data,
+ * outside its source revisions, so it is never built into the app and undo does not change it.
  */
 final class ProjectBrief {
     static final String FILE = "builder-brief.txt";

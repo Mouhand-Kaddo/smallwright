@@ -58,22 +58,46 @@ public final class FailureHelpTest {
 
     @Test
     public void codeMistakesAreNamedOnlyToTheBuilder() throws Exception {
+        FailureHelp many = mistakes(67108964, "", 3);
+        shows(many, "The app's code has a mistake.", Fix.ASK_BUILDER);
+        assertTrue(
+                many.details.startsWith(
+                        "The app's code has a mistake in Main.java line 1: undefined method, and 2"
+                                + " more."));
+        for (int line = 1; line <= 3; line++)
+            assertTrue(many.details.contains("java/app/Main.java:" + line + ": "));
+        FailureHelp one = mistakes(268435846, "The import a.b cannot be resolved", 1);
+        shows(one, "The app's code has a mistake.", Fix.ASK_BUILDER);
+        assertTrue(
+                one.details.startsWith(
+                        "The app's code has a mistake in Main.java line 1: import not found."));
+        shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
+    }
+
+    @Test
+    public void aMistakeWithoutANameIsDescribedToTheBuilder() throws Exception {
+        FailureHelp described = mistakes(268435848, "The import a.b is ambiguous.", 2);
+        shows(described, "The app's code has a mistake.", Fix.ASK_BUILDER);
+        assertTrue(
+                described.details.startsWith(
+                        "The app's code has a mistake in Main.java line 1: The import a.b is"
+                                + " ambiguous, and 1 more."));
+        FailureHelp bare = mistakes(268435848, "", 1);
+        shows(bare, "The app's code has a mistake.", Fix.ASK_BUILDER);
+        assertTrue(bare.details.startsWith("The app's code has a mistake in Main.java line 1."));
+    }
+
+    private static FailureHelp mistakes(int id, String message, int count) throws Exception {
         TreeMap<String, byte[]> sources = new TreeMap<>();
         sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
-        for (int line = 1; line <= 3; line++)
-            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line, ""));
+        for (int line = 1; line <= count; line++)
+            problems.add(new CompilerDiagnostics.Problem(0, id, 50, line, message));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);
-        FailureHelp help =
-                FailureHelp.build(
-                        new JavaCompileFailure(
-                                CompilerDiagnostics.decode(report.toBytes(), sources)));
-        shows(help, "The app's code has a mistake.", Fix.ASK_BUILDER);
-        for (int line = 1; line <= 3; line++)
-            assertTrue(help.details.contains("java/app/Main.java:" + line + ": "));
-        shows(worker("COMPILE_ERROR"), "The app's code has a mistake.", Fix.ASK_BUILDER);
+        return FailureHelp.build(
+                new JavaCompileFailure(CompilerDiagnostics.decode(report.toBytes(), sources)));
     }
 
     @Test

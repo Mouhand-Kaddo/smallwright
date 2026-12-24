@@ -34,13 +34,14 @@ Alpha, tested on real phones.
   OpenAI-compatible service.
 
 You pay the model service directly, per request. The app sets no spending limit
-unless you add one in Settings. Your messages, the project's source files and
-any pictures you attach are sent to that service and the model you pick.
+unless you add one in Settings. Your messages, the project's source files, any
+pictures you attach and the pictures it takes of the app it built are sent to
+that service and the model you pick.
 Requests to OpenRouter also name Smallwright as the app, which counts in its
 public app rankings; nothing about you is added.
 
-Web search, app icons and pictures, attached pictures, cost totals and the
-spending limit need OpenRouter.
+Web search, app icons and pictures, cost totals and the spending limit need
+OpenRouter.
 
 ## Install
 

@@ -3,7 +3,10 @@ package dev.smallwright.controller.ui
 object PlainWords {
     private const val CODE_FILE =
         """[\w$./-]*[\w$-]+\.(?:java|kt|xml|json|txt|jar|aar|class|dex|gradle|pro|pom)\b"""
-    private val CODE = Regex("""$CODE_FILE|\bline \d+|\b\w+(?:\.\w+){2,}|\b\w+/\w+|\w\(|[{};<>=]""")
+    private val CODE =
+        Regex(
+            """$CODE_FILE|\bline \d+|\b\w+(?:\.\w+){2,}|\b\w+/\w+|\w\(|\b[A-Za-z]+_\w+|[{};<>=]""",
+        )
     private val FENCED = Regex("""(?m)^[ \t]*```[\s\S]*?(?:^[ \t]*```[ \t]*$|\z)""")
     private val CODE_LINE =
         Regex(

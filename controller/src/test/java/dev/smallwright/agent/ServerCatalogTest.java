@@ -36,7 +36,7 @@ public class ServerCatalogTest {
             assertEquals(SERVER, model.provider);
             assertEquals("", model.priceLabel());
             assertFalse(model.reasoning);
-            assertFalse(model.readsImages);
+            assertTrue(model.readsImages);
         }
     }
 

@@ -94,6 +94,23 @@ public final class PlainStepsTest {
     }
 
     @Test
+    public void aFailedLookOrInstallNamesNoScreenOrTool() {
+        for (String detail :
+                List.of(
+                        "The app does not have that activity.",
+                        "The app may have crashed, and read_crash_report has the report."))
+            assertEquals(
+                    "",
+                    PlainSteps.of(step(StepKind.FAILED, "Could not look at the app", detail, ""))
+                            .getDetail());
+        String cancelled = "The install was cancelled in Android's prompt.";
+        assertEquals(
+                cancelled,
+                PlainSteps.of(step(StepKind.FAILED, "The app was not installed", cancelled, ""))
+                        .getDetail());
+    }
+
+    @Test
     public void librariesAreShownByTheirShortName() {
         Step added =
                 PlainSteps.of(

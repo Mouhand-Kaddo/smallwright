@@ -1173,7 +1173,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         ? "The run has already finished. Waiting for its result."
                         : result == StopToken.Result.HISTORY_UNCERTAIN
                                 ? "Stop requested and model connection closed. Run history could not be confirmed; "
-                                        + "review saved source after this step settles."
+                                        + "check the app after this step ends."
                                 : "Stop requested. A local build already running may finish or time out; "
                                         + "its result will not be offered for installation. Provider usage may already have occurred.");
     }
@@ -1181,10 +1181,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        runs.builderInFront(true);
         refreshNotificationsAllowed();
         connectWorker();
         if (testHandoff != null && !isBusy()) checkTestHandoff(false);
         if (ui.getAppsOpen()) readApps();
+    }
+
+    @Override
+    protected void onPause() {
+        runs.builderInFront(false);
+        super.onPause();
     }
 
     private void checkTestHandoff(boolean accept) {
@@ -2013,8 +2020,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                             problem != null
                                                     ? problem
                                                     : text == null
-                                                            ? "Undone, but the restored source"
-                                                                    + " could not be shown. Open"
+                                                            ? "Undone, but the older version"
+                                                                    + " could not be opened. Open"
                                                                     + " the project again before"
                                                                     + " you build."
                                                             : !result.noted()
@@ -2669,13 +2676,10 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 public void onServiceConnected(ComponentName name, IBinder service) {
                     worker = IBuildService.Stub.asInterface(service);
                     try {
-                        String workerStatus = worker.handshake(1);
+                        worker.handshake(1);
                         if (ui.getFix() != null) {
-                        } else if (startupRecoveryMessage == null)
-                            setStatus(
-                                    workerStatus
-                                            + "\nReady to build controller-owned Java source.");
-                        else setStatus(startupRecoveryMessage + "\n" + workerStatus);
+                        } else if (startupRecoveryMessage == null) setStatus(Labels.READY_TO_BUILD);
+                        else setStatus(startupRecoveryMessage);
                         if (startupModelNote != null) {
                             setStatus(startupModelNote);
                             startupModelNote = null;

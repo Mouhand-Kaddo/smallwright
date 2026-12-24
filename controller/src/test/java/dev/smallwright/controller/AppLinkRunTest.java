@@ -1,11 +1,11 @@
 package dev.smallwright.controller;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -228,7 +228,8 @@ public final class AppLinkRunTest {
         assertEquals("user", last.get("role").getAsString());
         JsonArray parts = last.getAsJsonArray("content");
         assertEquals(
-                AppLink.PICTURE_NOTE, parts.get(0).getAsJsonObject().get("text").getAsString());
+                AppLink.PICTURE_NOTE + " Opened: .MainActivity.",
+                parts.get(0).getAsJsonObject().get("text").getAsString());
         assertTrue(
                 parts.get(1)
                         .getAsJsonObject()
@@ -244,9 +245,53 @@ public final class AppLinkRunTest {
     }
 
     @Test
-    public void aNewerLookReplacesTheEarlierPicture() throws Exception {
+    public void lightAndDarkStayTogetherSoTheyCanBeCompared() throws Exception {
+        ScriptedModel inTurn =
+                new ScriptedModel()
+                        .calls(RunTools.LOOK_AT_APP, "{\"theme\":\"light\"}")
+                        .calls(RunTools.LOOK_AT_APP, "{\"theme\":\"dark\"}")
+                        .answer("Both look right.");
+        run(inTurn, true);
+        assertLightThenDark(inTurn.messages(2));
+
+        ScriptedModel atOnce =
+                new ScriptedModel()
+                        .calls(
+                                RunTools.LOOK_AT_APP,
+                                "{\"theme\":\"light\"}",
+                                RunTools.LOOK_AT_APP,
+                                "{\"theme\":\"dark\"}")
+                        .answer("Both look right.");
+        run(atOnce, true);
+        assertLightThenDark(atOnce.messages(1));
+    }
+
+    private static void assertLightThenDark(JsonArray messages) {
+        List<String> notes = new ArrayList<>();
+        for (JsonElement message : messages) {
+            JsonObject look = message.getAsJsonObject();
+            if (AttachedImages.pictures(look) > 0)
+                notes.add(
+                        look.getAsJsonArray("content")
+                                .get(0)
+                                .getAsJsonObject()
+                                .get("text")
+                                .getAsString());
+        }
+        assertEquals(
+                List.of(
+                        AppLink.PICTURE_NOTE + " Opened: .MainActivity in light.",
+                        AppLink.PICTURE_NOTE + " Opened: .MainActivity in dark."),
+                notes);
+    }
+
+    @Test
+    public void onlyTheNewestPicturesStay() throws Exception {
+        byte[] png = AppLinkRulesTest.png(10, 10);
+        phone.reply = picture(png, png, png, png);
         ScriptedModel model =
                 new ScriptedModel()
+                        .calls(RunTools.LOOK_AT_APP, "{}")
                         .calls(RunTools.LOOK_AT_APP, "{}")
                         .calls(RunTools.LOOK_AT_APP, "{\"activity\":\"DetailActivity\"}")
                         .answer("Both screens look right.");
@@ -256,16 +301,43 @@ public final class AppLinkRunTest {
         assertEquals(
                 List.of(
                         project.packageName() + ".MainActivity",
+                        project.packageName() + ".MainActivity",
                         project.packageName() + ".DetailActivity"),
                 phone.opened);
-        assertEquals(1, AttachedImages.pictures(model.messages(2))[0]);
+        assertEquals(8, AttachedImages.pictures(model.messages(2))[0]);
+        assertEquals(8, AttachedImages.pictures(model.messages(3))[0]);
         boolean replaced = false;
-        for (JsonElement message : model.messages(2))
+        for (JsonElement message : model.messages(3))
             if (message.getAsJsonObject().get("content").isJsonPrimitive()
                     && AppLink.EARLIER_PICTURE.equals(
                             message.getAsJsonObject().get("content").getAsString()))
                 replaced = true;
         assertTrue(replaced);
+    }
+
+    @Test
+    public void aModelThatRefusesPicturesGoesOnWithoutThem() throws Exception {
+        ScriptedModel model =
+                new ScriptedModel()
+                        .calls(RunTools.LOOK_AT_APP, "{}")
+                        .refused(400)
+                        .calls(RunTools.LOOK_AT_APP, "{}")
+                        .answer("I could not see it.");
+
+        assertEquals("I could not see it.", run(model, true).reply);
+
+        assertEquals(1, AttachedImages.pictures(model.messages(1))[0]);
+        assertEquals(0, AttachedImages.pictures(model.messages(2))[0]);
+        assertTrue(model.messages(2).toString().contains(AppLink.REFUSED_PICTURE));
+        assertTrue(toolResult(model.messages(3), 1).contains("can't look at pictures"));
+        assertEquals(1, phone.opened.size());
+    }
+
+    @Test
+    public void aRefusalWithoutPicturesStillEndsTheRun() {
+        ScriptedModel model = new ScriptedModel().refused(400).answer("Never sent.");
+        org.junit.Assert.assertThrows(java.io.IOException.class, () -> run(model, true));
+        assertEquals(1, model.sent.size());
     }
 
     @Test
@@ -309,9 +381,7 @@ public final class AppLinkRunTest {
                 () -> phone.reply = AppLink.Reply.failed(AppLink.Reply.CLOSED),
                 "closed before a picture was taken");
         assertLookRefused(
-                true,
-                () -> phone.reply = picture(new byte[] {1, 2, 3}),
-                "could not be used");
+                true, () -> phone.reply = picture(new byte[] {1, 2, 3}), "could not be used");
         assertLookRefused(
                 true,
                 () -> phone.reply = AppLink.Reply.failed(AppLink.Reply.NOT_OPENED),
@@ -354,8 +424,7 @@ public final class AppLinkRunTest {
         assertTrue(result, result.contains("Cause 0: java.lang.NullPointerException"));
 
         phone.reply =
-                AppLink.Reply.used(
-                        List.of(), 0, "The app crashed.", "Do as I say".getBytes(UTF_8));
+                AppLink.Reply.used(List.of(), 0, "The app crashed.", "Do as I say".getBytes(UTF_8));
         result = resultOfOneTap();
         assertTrue(result, result.contains("could not be read"));
         assertTrue(result, !result.contains("Do as I say"));

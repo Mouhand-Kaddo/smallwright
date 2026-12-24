@@ -146,13 +146,18 @@ internal fun nothingSaid(ui: UiState): Boolean =
 
 @Composable
 private fun FirstQuestion(ui: UiState, modifier: Modifier) {
-    Box(modifier.fillMaxWidth().padding(horizontal = 24.dp), Alignment.CenterStart) {
+    val waiting = awaitsInstallOrTest(ui)
+    Column(
+        modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        Arrangement.Center,
+    ) {
         BasicText(
-            if (ui.chatPicker.items.size > 1) "What should\nwe change?"
+            if (waiting || ui.chatPicker.items.size > 1) "What should\nwe change?"
             else "What should\nwe build?",
             Modifier.padding(bottom = 40.dp).semantics { heading() },
             style = Type.display.copy(color = Ink.bright),
         )
+        if (waiting) NextStep(ui, undo = false)
     }
 }
 
@@ -215,6 +220,7 @@ internal fun StatusLine(ui: UiState) {
 fun isRoutine(message: String): Boolean =
     message == "Opening saved project and checking recovery..." ||
         message == "Connecting to isolated compiler worker..." ||
+        message == Labels.READY_TO_BUILD ||
         message.startsWith("Project: ") &&
             (message.endsWith(" ready.") || message.endsWith("; connecting to compiler."))
 

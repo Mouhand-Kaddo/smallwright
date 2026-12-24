@@ -548,6 +548,9 @@ internal fun primaryAction(ui: UiState): Control? =
         else -> null
     }
 
+internal fun awaitsInstallOrTest(ui: UiState): Boolean =
+    ui.acceptTest.isEnabled || ui.install.isEnabled && !ui.openApp.isEnabled
+
 internal fun typing(ui: UiState): Boolean = ui.modelRequest.getText().isNotBlank()
 
 internal fun undoBeside(ui: UiState): Boolean =
@@ -560,7 +563,7 @@ internal fun undoBeside(ui: UiState): Boolean =
 private const val READY = "Your app is ready."
 
 @Composable
-private fun NextStep(ui: UiState, undo: Boolean) {
+internal fun NextStep(ui: UiState, undo: Boolean) {
     val main = primaryAction(ui)
     if (main == null && !ui.openApp.isEnabled) return
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {

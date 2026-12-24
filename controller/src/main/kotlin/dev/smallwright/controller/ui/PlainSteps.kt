@@ -70,7 +70,9 @@ object PlainSteps {
             else if ("library " in step.text.lowercase()) withoutGroups(step.text) else step.text
         val detail =
             if (
-                step.kind == StepKind.FAILED && aboutTheApp(step) && PlainWords.hasCode(step.detail)
+                step.kind == StepKind.FAILED &&
+                    (aboutTheApp(step) && PlainWords.hasCode(step.detail) ||
+                        aboutAScreen(step) && "activity" in step.detail.lowercase())
             )
                 ""
             else if (text.startsWith("Added library ") || text.startsWith("Changed library "))
@@ -80,7 +82,13 @@ object PlainSteps {
     }
 
     private fun aboutTheApp(step: Step) =
-        "build" in step.text.lowercase() || "library" in step.text || "libraries" in step.text
+        "build" in step.text.lowercase() ||
+            "library" in step.text ||
+            "libraries" in step.text ||
+            step.text == "The app was not installed" ||
+            aboutAScreen(step)
+
+    private fun aboutAScreen(step: Step) = step.text == "Could not look at the app"
 
     private fun withoutGroups(text: String) = LIBRARY.replace(text, "$1")
 

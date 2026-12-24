@@ -512,6 +512,9 @@ public final class ModelClient {
             "Model server refused the request for payment (HTTP 402). Check the credit or billing"
                     + " of the account the key belongs to";
 
+    private static final java.util.Set<Integer> CONTENT_STATUSES =
+            java.util.Set.of(400, 413, 415, 422);
+
     private static final java.util.Set<Integer> BUSY_STATUSES =
             java.util.Set.of(408, 429, 500, 502, 503, 504);
 
@@ -534,7 +537,8 @@ public final class ModelClient {
                 BUSY_STATUSES.contains(status) ? RequestFailed.Retry.BUSY : RequestFailed.Retry.NO,
                 retryAfter != null && retryAfter.trim().matches("[0-9]{1,6}")
                         ? Integer.parseInt(retryAfter.trim())
-                        : -1);
+                        : -1,
+                CONTENT_STATUSES.contains(status));
     }
 
     static RequestFailed failedMidStream(ModelProvider provider, JsonElement error) {
@@ -575,20 +579,27 @@ public final class ModelClient {
 
         public final int retryAfterSeconds;
 
+        private final boolean refusedContent;
+
         private Usage used;
+
+        public boolean refusedContent() {
+            return refusedContent;
+        }
 
         public Usage used() {
             return used;
         }
 
         RequestFailed(String message, Retry retry) {
-            this(message, retry, -1);
+            this(message, retry, -1, false);
         }
 
-        RequestFailed(String message, Retry retry, int retryAfterSeconds) {
+        RequestFailed(String message, Retry retry, int retryAfterSeconds, boolean refusedContent) {
             super(message);
             this.retry = retry;
             this.retryAfterSeconds = retryAfterSeconds;
+            this.refusedContent = refusedContent;
         }
     }
 

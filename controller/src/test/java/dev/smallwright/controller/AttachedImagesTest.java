@@ -109,7 +109,7 @@ public final class AttachedImagesTest {
     }
 
     @Test
-    public void picturesForAServerModelAreRefusedPlainly() {
+    public void aServerModelGetsPictures() {
         ModelChoice served =
                 ModelChoice.atServer(
                         dev.smallwright.agent.ModelProvider.openAiCompatible(
@@ -118,9 +118,7 @@ public final class AttachedImagesTest {
                         131_072);
         AttachedImages one = new AttachedImages(List.of(jpeg(10, 6)));
         assertNull(AttachedImages.NONE.refusal(served));
-        String refusal = one.refusal(served);
-        assertTrue(refusal, refusal.contains("OpenRouter"));
-        assertTrue(refusal, refusal.contains("Nothing was sent"));
+        assertNull(one.refusal(served));
     }
 
     @Test

@@ -444,6 +444,13 @@ final class StepRun {
                     reply = send(() -> model.next(asking, promptTokens), active);
                 } catch (IOException failure) {
                     if (!active.getAsBoolean()) throw failure;
+                    if (link.tookOutRefusedPictures(failure)) {
+                        steps.finishLast(
+                                StepKind.FAILED,
+                                "The model could not look at the app's pictures",
+                                "The builder went on without them.");
+                        continue;
+                    }
                     steps.finishLast(
                             StepKind.FAILED,
                             "The model did not answer",
@@ -522,7 +529,7 @@ final class StepRun {
                         break;
                     }
                 }
-                link.addPicture(messages);
+                link.addPictures(messages);
                 if (answer == null) addNotes(messages, notes.take());
             }
             ensureActive(active);

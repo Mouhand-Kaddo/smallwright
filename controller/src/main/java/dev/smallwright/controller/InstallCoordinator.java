@@ -23,6 +23,7 @@ final class InstallCoordinator {
     }
 
     private static final String ACTION_STATUS = "dev.smallwright.controller.INSTALL_STATUS";
+    private static final String EXTRA_WORKER = "dev.smallwright.controller.INSTALLS_WORKER";
     private final Context context;
     private final Listener listener;
     private final BroadcastReceiver receiver =
@@ -43,13 +44,13 @@ final class InstallCoordinator {
                     }
                     if (status == PackageInstaller.STATUS_SUCCESS) {
                         listener.onInstallStatus("Installation completed.");
-                    } else if (status == PackageInstaller.STATUS_FAILURE_ABORTED) {
-                        listener.onInstallStatus("Installation cancelled.");
                     } else {
                         listener.onInstallStatus(
-                                "Installation failed: "
-                                        + intent.getStringExtra(
-                                                PackageInstaller.EXTRA_STATUS_MESSAGE));
+                                FailureHelp.install(
+                                        status,
+                                        intent.getStringExtra(
+                                                PackageInstaller.EXTRA_STATUS_MESSAGE),
+                                        intent.getBooleanExtra(EXTRA_WORKER, false)));
                     }
                 }
             };
@@ -97,7 +98,12 @@ final class InstallCoordinator {
                 apk.writeTo(output);
                 session.fsync(output);
             }
-            Intent status = new Intent(ACTION_STATUS).setPackage(context.getPackageName());
+            Intent status =
+                    new Intent(ACTION_STATUS)
+                            .setPackage(context.getPackageName())
+                            .putExtra(
+                                    EXTRA_WORKER,
+                                    packageName.equals(BuildWorker.SERVICE.getPackageName()));
             int flags =
                     android.app.PendingIntent.FLAG_UPDATE_CURRENT
                             | android.app.PendingIntent.FLAG_MUTABLE;

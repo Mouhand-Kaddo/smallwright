@@ -66,6 +66,10 @@ final class GenerationFailure {
             return "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build.";
         if (failure instanceof StepRun.StaleRevision) return STALE;
         if (failure instanceof StepRun.StorageFull) return STORAGE_FULL;
+        if (stage == Stage.BUILD)
+            return "The builder stopped during a build on this phone. "
+                    + FailureHelp.build(failure)
+                    + " Changes it saved remain; send a message to continue.";
         return describe(stage, providerMessage);
     }
 

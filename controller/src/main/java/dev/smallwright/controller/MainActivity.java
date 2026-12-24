@@ -442,11 +442,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     try {
                         installs.installWorker();
                     } catch (Exception exception) {
-                        runOnUiThread(
-                                () ->
-                                        setStatus(
-                                                "Could not start installation: "
-                                                        + exception.getMessage()));
+                        runOnUiThread(() -> setStatus(FailureHelp.installStart(exception)));
                     }
                 });
     }
@@ -1177,7 +1173,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             installs.install(signedArtifact, activeProject);
             setStatus("Opening Android's installer...");
         } catch (Exception exception) {
-            setStatus("Could not start installation: " + exception.getMessage());
+            setStatus(FailureHelp.installStart(exception));
         }
     }
 

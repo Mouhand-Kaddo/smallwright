@@ -313,19 +313,9 @@ final class RunCoordinator {
                                             listener.status(
                                                     stopToken.requested
                                                             ? "Local build stopped. Saved source remains; no new APK is ready."
-                                                            : exception
-                                                                            instanceof
-                                                                            JavaCompileFailure
-                                                                    ? "Java source did not compile. Saved source remains; edit it and Build again. No new APK is ready."
-                                                                    : exception
-                                                                                    instanceof
-                                                                                    ArtifactValidator
-                                                                                            .Refused
-                                                                            ? "Local build failed: "
-                                                                                    + exception
-                                                                                            .getMessage()
-                                                                                    + ". No new APK is ready."
-                                                                            : "Local build failed. No new APK is ready."));
+                                                            : "Local build failed. "
+                                                                    + FailureHelp.build(exception)
+                                                                    + " Saved source remains; no new APK is ready."));
                         } finally {
                             main.execute(
                                     () -> {
@@ -446,8 +436,9 @@ final class RunCoordinator {
                                                                 ? "Saved build stopped. Source remains; no APK is ready."
                                                                 : stopToken.completion.isFinished()
                                                                         ? "Signed APK saved, but run history could not be completed. Restart the controller to recover the saved build."
-                                                                        : "Saved source remains, but its interrupted build could not "
-                                                                                + "be verified. Review the source and start a new build.";
+                                                                        : "Saved source remains, but its interrupted build failed. "
+                                                                                + FailureHelp.build(
+                                                                                        failure);
                                         listener.recoveryNote(note);
                                         listener.status(note);
                                     });

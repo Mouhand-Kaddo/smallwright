@@ -68,7 +68,7 @@ Updated 2026-11-02. The app is renamed Smallwright (`dev.smallwright.*`).
 
 ## 0.2.0
 
-- Version code 7. It brings the new look with an apps list, one encrypted
+- Version code 9, because a test build on the A33 already used 8. It brings the new look with an apps list, one encrypted
   backup of every project, reasons for failed builds, and the model trying the
   installed app itself. What has not been tested on a phone is in
   [status](STATUS.md).

@@ -1,6 +1,5 @@
 package dev.smallwright.controller;
 
-import android.app.AlertDialog;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.content.ServiceConnection;
@@ -12,9 +11,6 @@ import android.os.Bundle;
 import android.os.IBinder;
 import android.provider.Settings;
 import android.util.Log;
-import android.widget.EditText;
-import android.widget.ScrollView;
-import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -23,6 +19,7 @@ import dev.smallwright.agent.ModelChoice;
 import dev.smallwright.agent.ModelProvider;
 import dev.smallwright.agent.OpenRouterSignIn;
 import dev.smallwright.controller.ui.AppRow;
+import dev.smallwright.controller.ui.Ask;
 import dev.smallwright.controller.ui.Control;
 import dev.smallwright.controller.ui.Fix;
 import dev.smallwright.controller.ui.Labels;
@@ -273,6 +270,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     public void saved(String text, Integer revision) {
                         if (text != null) source.setText(text);
                         if (revision != null) editorRevision = revision;
+                        if (sourceStore != null) nameActiveProject(AppName.in(sourceStore));
                         refreshUndo();
                     }
 
@@ -389,7 +387,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         ui.getOpenNotificationSettings().setOnClickListener(this::openNotificationSettings);
         removeProviderKey.setOnClickListener(() -> confirmRemoveOpenRouterKey());
         newChat.setOnClickListener(() -> createChat());
-        newProject.setOnClickListener(() -> showNewProjectDialog());
+        newProject.setOnClickListener(() -> openNewApp());
         projectPicker.setOnSelect(
                 position -> {
                     if (!changingProject
@@ -553,21 +551,22 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 restorable(project)
                         ? "If you have a backup of this project, restore it instead to keep the old copy."
                         : "To keep the old copy, start a new app instead.";
-        new AlertDialog.Builder(this)
-                .setTitle("Replace the old copy?")
-                .setMessage(
-                        "Android will remove the copy on your phone, and everything saved inside that"
-                                + " app is deleted. Then the app is built again, ready to install. "
-                                + keep)
-                .setNegativeButton("Keep it", null)
-                .setPositiveButton(
-                        "Delete and build again",
-                        (dialog, which) -> {
-                            if (destroyed || isBusy() || !project.equals(activeProject)) return;
-                            replacing = project;
-                            removeForFix(() -> installs.removeApp(project), Fix.REMOVE_OLD_APP);
-                        })
-                .show();
+        ui.ask(
+                new Ask(
+                                "Replace the old copy?",
+                                "Android will remove the copy on your phone, and everything saved inside that"
+                                        + " app is deleted. Then the app is built again, ready to install. "
+                                        + keep,
+                                "Delete and build again",
+                                () -> {
+                                    if (destroyed || isBusy() || !project.equals(activeProject))
+                                        return;
+                                    replacing = project;
+                                    removeForFix(
+                                            () -> installs.removeApp(project), Fix.REMOVE_OLD_APP);
+                                })
+                        .destroying()
+                        .orElse("Keep it"));
     }
 
     private boolean restorable(ProjectIdentity project) {
@@ -663,7 +662,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                             else
                                                 setStatus(
                                                         "Project: "
-                                                                + identity.title()
+                                                                + prepared.identity.title()
                                                                 + ". Source revision "
                                                                 + editorRevision
                                                                 + (worker == null
@@ -750,6 +749,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             throws Exception {
         ProjectSourceStore nextSource = new ProjectSourceStore(identity);
         nextSource.initialize();
+        ProjectIdentity named = working ? identity : namedAfterItsApp(identity);
+        if (named.isNamed()) nextSource.rename(named.title());
         int revision = nextSource.revision();
         String savedSource = nextSource.readSource();
         RunJournal journal = new RunJournal(getApplicationContext(), identity.id());
@@ -758,7 +759,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         RunJournal.Snapshot pending = working ? null : journal.pendingBuild(revision);
         if (!getPreferences(0).edit().putString(PROJECT_SELECTION, identity.id()).commit())
             throw new IOException("Could not save active project");
-        return new PreparedProject(identity, nextSource, revision, savedSource, recovered, pending);
+        return new PreparedProject(named, nextSource, revision, savedSource, recovered, pending);
     }
 
     private void applyProject(PreparedProject prepared) throws Exception {
@@ -869,18 +870,16 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
         if (next == null) return;
         ProjectIdentity destination = next;
-        new AlertDialog.Builder(this)
-                .setTitle("Delete " + doomed.title() + "?")
-                .setMessage(
-                        "This removes the project's source, builds, chats and signing key from this"
-                                + " phone. "
-                                + "An installed copy of its app stays installed but can no longer"
-                                + " be updated, unless you restore this project from a backup.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Delete project",
-                        (dialog, which) -> deleteProjectAndSwitch(doomed, destination))
-                .show();
+        ui.ask(
+                new Ask(
+                                "Delete " + doomed.title() + "?",
+                                "This removes the project's source, builds, chats and signing key from this"
+                                        + " phone. "
+                                        + "An installed copy of its app stays installed but can no longer"
+                                        + " be updated, unless you restore this project from a backup.",
+                                "Delete project",
+                                () -> deleteProjectAndSwitch(doomed, destination))
+                        .destroying());
     }
 
     private void deleteProjectAndSwitch(ProjectIdentity doomed, ProjectIdentity next) {
@@ -915,48 +914,32 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    private void showNewProjectDialog() {
-        if (activeProject == null
-                || isBusy()
-                || runs.pendingRecovery() != null
-                || startupBlocked
-                || !source.getText().toString().equals(savedSource())) return;
+    private void openNewApp() {
         ProjectIdentity origin = activeProject;
-        EditText title = new EditText(this);
-        title.setHint("Project name");
-        title.setSingleLine(true);
-        new AlertDialog.Builder(this)
-                .setTitle(Labels.NEW_PROJECT)
-                .setView(title)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Create",
-                        (dialog, which) -> {
-                            try {
-                                if (!canLeaveProject(origin))
-                                    throw new IllegalStateException(
-                                            "Project changed; open New app again");
-                                String requestedTitle = title.getText().toString().trim();
-                                createAndSelectProject(requestedTitle, origin);
-                            } catch (Exception failure) {
-                                setStatus("Could not create project: " + failure.getMessage());
-                            }
-                        })
-                .show();
+        if (!canLeaveProject(origin)) return;
+        try {
+            ProjectIdentity next = NewApp.open(projects, chatStore);
+            ui.setAppsOpen(false);
+            if (!next.equals(origin)) switchProject(next, origin);
+        } catch (Exception failure) {
+            setStatus("Could not start a new app: " + failure.getMessage());
+        }
     }
 
-    private void createAndSelectProject(String title, ProjectIdentity origin) {
-        if (!canLeaveProject(origin)) {
-            setStatus("Project changed before creation. Open New app again.");
-            return;
-        }
+    void nameActiveProject(String name) {
+        if (name == null || activeProject == null) return;
         try {
-            ProjectIdentity created = projects.create(title);
-            ui.setAppsOpen(false);
-            switchProject(created, origin);
-        } catch (Exception failure) {
-            setStatus("Could not create project: " + failure.getMessage());
+            activeProject = projects.rename(activeProject.id(), name);
+            sourceStore.rename(name);
+            refreshProjectPicker();
+        } catch (IOException | RuntimeException failure) {
+            Log.w("SmallwrightProject", "Could not name the project after its app", failure);
         }
+    }
+
+    private ProjectIdentity namedAfterItsApp(ProjectIdentity identity) throws IOException {
+        String name = AppName.in(new ProjectSourceStore(identity));
+        return name == null ? identity : projects.rename(identity.id(), name);
     }
 
     @Override
@@ -1095,6 +1078,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        ui.dismissAsk();
         runs.detach(screen);
         RunService.release(runs);
         installs.unregister();
@@ -1272,16 +1256,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 || signedArtifact == null) return;
         VerifiedArtifact artifact = signedArtifact;
         ProjectIdentity project = activeProject;
-        new AlertDialog.Builder(this)
-                .setTitle("Did this build pass your test?")
-                .setMessage(
+        ui.ask(
+                new Ask(
+                        "Did this build pass your test?",
                         "Only accept after opening the installed app and checking the requested behavior "
                                 + "and saved data. This records your result for this exact build; "
-                                + "compilation and installation do not prove it works.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
+                                + "compilation and installation do not prove it works.",
                         "Accept this build",
-                        (dialog, which) -> {
+                        () -> {
                             if (isBusy()
                                     || destroyed
                                     || artifact != signedArtifact
@@ -1289,8 +1271,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             testAcceptanceInProgress = true;
                             checkTestHandoff(true);
                             refreshControls();
-                        })
-                .show();
+                        }));
     }
 
     private void startInstall() {
@@ -1313,13 +1294,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         + Math.max(1, artifact.length() / 1024)
                         + " KB) to a place you choose. It does not include your model keys, "
                         + "the project's signing key or the app's code. Cancel saves nothing.";
-        new AlertDialog.Builder(this)
-                .setTitle("Export app file")
-                .setMessage(details)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
+        ui.ask(
+                new Ask(
+                        "Export app file",
+                        details,
                         "Choose location",
-                        (dialog, which) -> {
+                        () -> {
                             if (signedArtifact != artifact || isBusy() || destroyed) return;
                             Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                             intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -1336,8 +1316,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                 pendingApkExport = null;
                                 setStatus("Android's document picker is unavailable.");
                             }
-                        })
-                .show();
+                        }));
     }
 
     private void showSourceExportPreview() {
@@ -1355,34 +1334,34 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             sourceStore.readCurrentFiles(revision),
                             ProjectSourceStore.exportManifest(activeProject.packageName()),
                             activeProject.packageName());
-            new AlertDialog.Builder(this)
-                    .setTitle("Review source export")
-                    .setMessage(selected.preview())
-                    .setNegativeButton("Cancel", null)
-                    .setPositiveButton(
-                            "Choose location",
-                            (dialog, which) -> {
-                                if (isBusy()
-                                        || destroyed
-                                        || !selected.packageName()
-                                                .equals(activeProject.packageName())) return;
-                                Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-                                intent.addCategory(Intent.CATEGORY_OPENABLE);
-                                intent.setType("application/zip");
-                                intent.putExtra(
-                                        Intent.EXTRA_TITLE,
-                                        "smallwright-source-revision-"
-                                                + selected.revision()
-                                                + ".zip");
-                                pendingSourceExport = selected;
-                                try {
-                                    startActivityForResult(intent, SOURCE_EXPORT_REQUEST);
-                                } catch (Exception unavailable) {
-                                    pendingSourceExport = null;
-                                    setStatus("Android's document picker is unavailable.");
-                                }
-                            })
-                    .show();
+            ui.ask(
+                    new Ask(
+                                    "Review source export",
+                                    "",
+                                    "Choose location",
+                                    () -> {
+                                        if (isBusy()
+                                                || destroyed
+                                                || !selected.packageName()
+                                                        .equals(activeProject.packageName()))
+                                            return;
+                                        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                                        intent.addCategory(Intent.CATEGORY_OPENABLE);
+                                        intent.setType("application/zip");
+                                        intent.putExtra(
+                                                Intent.EXTRA_TITLE,
+                                                "smallwright-source-revision-"
+                                                        + selected.revision()
+                                                        + ".zip");
+                                        pendingSourceExport = selected;
+                                        try {
+                                            startActivityForResult(intent, SOURCE_EXPORT_REQUEST);
+                                        } catch (Exception unavailable) {
+                                            pendingSourceExport = null;
+                                            setStatus("Android's document picker is unavailable.");
+                                        }
+                                    })
+                            .showing(selected.preview()));
         } catch (Exception failure) {
             setStatus("Could not prepare current source export. Check the saved revision.");
         }
@@ -1532,28 +1511,18 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                     exportInProgress = false;
                                     if (destroyed) return;
                                     refreshControls();
-                                    TextView preview = new TextView(this);
-                                    preview.setText(
-                                            "Only the report below goes with your next message. "
-                                                    + "Cancel keeps it on this phone.\n\n"
-                                                    + report);
-                                    preview.setTextIsSelectable(true);
-                                    preview.setPadding(24, 16, 24, 16);
-                                    ScrollView scroll = new ScrollView(this);
-                                    scroll.addView(preview);
-                                    new AlertDialog.Builder(this)
-                                            .setTitle("Review crash report on phone")
-                                            .setView(scroll)
-                                            .setNegativeButton("Cancel", null)
-                                            .setPositiveButton(
-                                                    "Add to my next message",
-                                                    (dialog, which) -> {
-                                                        selectedCrashReport = report;
-                                                        refreshControls();
-                                                        setStatus(
-                                                                "Crash report added. It goes with your next message.");
-                                                    })
-                                            .show();
+                                    ui.ask(
+                                            new Ask(
+                                                            "Review crash report on phone",
+                                                            "Only the report below goes with your next message. Cancel keeps it on this phone.",
+                                                            "Add to my next message",
+                                                            () -> {
+                                                                selectedCrashReport = report;
+                                                                refreshControls();
+                                                                setStatus(
+                                                                        "Crash report added. It goes with your next message.");
+                                                            })
+                                                    .showing(report));
                                 });
                     } catch (Exception failure) {
                         runOnUiThread(
@@ -1971,18 +1940,17 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         android.text.format.DateUtils.FORMAT_SHOW_DATE
                                 | android.text.format.DateUtils.FORMAT_SHOW_TIME
                                 | android.text.format.DateUtils.FORMAT_ABBREV_MONTH);
-        new AlertDialog.Builder(this)
-                .setTitle("Undo the builder's last change?")
-                .setMessage(
+        ui.ask(
+                new Ask(
+                        "Undo the builder's last change?",
                         "Your app goes back to how it was before \""
                                 + BuilderChanges.quoted(change)
                                 + "\", sent "
                                 + sent
                                 + ". The app on this phone stays as it is until you install"
-                                + " again.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Undo", (dialog, which) -> undoLastChange(revision, change))
-                .show();
+                                + " again.",
+                        "Undo",
+                        () -> undoLastChange(revision, change)));
     }
 
     private void undoLastChange(int revision, BuilderChanges.Change shown) {
@@ -2039,6 +2007,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                             source.setText(text);
                                             editorRevision = result.revision();
                                         }
+                                        nameActiveProject(AppName.in(projectSource));
                                         signedArtifact = offer;
                                         buildAfterUndo = offer == null;
                                         ui.setToolsOpen(false);
@@ -2165,26 +2134,18 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             revision,
                             new AttachedImages(attached),
                             ui.getModel().contextTokens);
-            TextView payload = new TextView(this);
-            payload.setText(
-                    "This is what the builder sends first: its instructions, your message with"
-                            + " the chat so far, and the list of the app's files. It then reads"
-                            + " only the files it needs.\n\n"
-                            + (attached.isEmpty()
-                                    ? ""
-                                    : "With "
-                                            + attached.size()
-                                            + " picture(s) after your words.\n\n")
-                            + preview.payload());
-            payload.setTextIsSelectable(true);
-            payload.setPadding(24, 16, 24, 16);
-            ScrollView scroll = new ScrollView(this);
-            scroll.addView(payload);
-            new AlertDialog.Builder(this)
-                    .setTitle("Model context for revision " + preview.revision())
-                    .setView(scroll)
-                    .setPositiveButton("Close", null)
-                    .show();
+            ui.ask(
+                    Ask.reading(
+                            "Model context for revision " + preview.revision(),
+                            "This is what the builder sends first: its instructions, your message with"
+                                    + " the chat so far, and the list of the app's files. It then reads"
+                                    + " only the files it needs."
+                                    + (attached.isEmpty()
+                                            ? ""
+                                            : "\n\nWith "
+                                                    + attached.size()
+                                                    + " picture(s) after your words."),
+                            preview.payload()));
         } catch (Exception exception) {
             setStatus("Could not preview model context: " + exception.getMessage());
         }
@@ -2296,33 +2257,31 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
 
     private void confirmRemoveOpenRouterKey() {
-        new AlertDialog.Builder(this)
-                .setTitle("Remove saved OpenRouter key?")
-                .setMessage(
-                        "The key will be removed from this phone. Your OpenRouter account "
-                                + "and its key on the provider website are not changed.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Remove",
-                        (dialog, which) ->
-                                executor.execute(
-                                        () -> {
-                                            try {
-                                                CredentialStore.openRouter(this).clear();
-                                                runOnUiThread(
-                                                        () -> {
-                                                            ui.setHasKey(false);
-                                                            keyResult(
-                                                                    "Key removed from this phone.");
-                                                        });
-                                            } catch (Exception exception) {
-                                                runOnUiThread(
-                                                        () ->
-                                                                keyResult(
-                                                                        "Could not remove the key."));
-                                            }
-                                        }))
-                .show();
+        ui.ask(
+                new Ask(
+                                "Remove saved OpenRouter key?",
+                                "The key will be removed from this phone. Your OpenRouter account "
+                                        + "and its key on the provider website are not changed.",
+                                "Remove",
+                                () ->
+                                        executor.execute(
+                                                () -> {
+                                                    try {
+                                                        CredentialStore.openRouter(this).clear();
+                                                        runOnUiThread(
+                                                                () -> {
+                                                                    ui.setHasKey(false);
+                                                                    keyResult(
+                                                                            "Key removed from this phone.");
+                                                                });
+                                                    } catch (Exception exception) {
+                                                        runOnUiThread(
+                                                                () ->
+                                                                        keyResult(
+                                                                                "Could not remove the key."));
+                                                    }
+                                                }))
+                        .destroying());
     }
 
     private void setUpModelAndOnboarding() {
@@ -2532,32 +2491,31 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     }
 
     private void confirmRemoveServerKey() {
-        new AlertDialog.Builder(this)
-                .setTitle("Remove the server key?")
-                .setMessage(
-                        "The key will be removed from this phone. The account on the server is"
-                                + " not changed.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Remove",
-                        (dialog, which) ->
-                                executor.execute(
-                                        () -> {
-                                            String result = "Key removed from this phone.";
-                                            try {
-                                                CredentialStore.server(this).clear();
-                                            } catch (Exception failed) {
-                                                result = "Could not remove the key.";
-                                            }
-                                            String shown = result;
-                                            boolean hasKey = CredentialStore.server(this).exists();
-                                            runOnUiThread(
-                                                    () -> {
-                                                        ui.setHasServerKey(hasKey);
-                                                        serverResult(shown);
-                                                    });
-                                        }))
-                .show();
+        ui.ask(
+                new Ask(
+                                "Remove the server key?",
+                                "The key will be removed from this phone. The account on the server is"
+                                        + " not changed.",
+                                "Remove",
+                                () ->
+                                        executor.execute(
+                                                () -> {
+                                                    String result = "Key removed from this phone.";
+                                                    try {
+                                                        CredentialStore.server(this).clear();
+                                                    } catch (Exception failed) {
+                                                        result = "Could not remove the key.";
+                                                    }
+                                                    String shown = result;
+                                                    boolean hasKey =
+                                                            CredentialStore.server(this).exists();
+                                                    runOnUiThread(
+                                                            () -> {
+                                                                ui.setHasServerKey(hasKey);
+                                                                serverResult(shown);
+                                                            });
+                                                }))
+                        .destroying());
     }
 
     private void loadServerModels() {

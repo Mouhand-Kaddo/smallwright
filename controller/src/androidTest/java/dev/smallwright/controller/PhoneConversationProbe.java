@@ -5,7 +5,6 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.view.accessibility.AccessibilityNodeInfo;
 import dev.smallwright.controller.ui.Control;
@@ -46,18 +45,8 @@ final class PhoneConversationProbe {
         try {
             if ("prepare".equals(phase)) {
                 String title = "Phone acceptance " + System.currentTimeMillis();
-                onMain(instrumentation, () -> Ui.click(button(activity, Labels.NEW_PROJECT)));
-                AccessibilityNodeInfo input =
-                        waitNode(instrumentation, "android.widget.EditText", null);
-                Bundle text = new Bundle();
-                text.putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, title);
-                if (!input.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, text))
-                    throw new AssertionError("Test project title could not be entered");
-                click(instrumentation, "Create");
-                instrumentation.waitForIdleSync();
-                ControllerUi.awaitProjectBinding(instrumentation, activity);
-                ProjectIdentity project = mainValue(instrumentation, () -> project(activity));
+                ProjectIdentity project =
+                        ControllerUi.createProject(instrumentation, activity, title);
                 if (!title.equals(project.title()))
                     throw new AssertionError("Test project was not created");
                 onMain(instrumentation, () -> Ui.click(button(activity, Labels.NEW_CHAT)));

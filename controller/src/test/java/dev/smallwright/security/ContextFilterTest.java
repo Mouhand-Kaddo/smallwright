@@ -64,7 +64,7 @@ public final class ContextFilterTest {
                     "sharedUserId, debuggable, testOnly, a different package",
                     "android:label on <application>",
                     "project_name",
-                    "Keep a name the person chose",
+                    "keep it unless the person asks for another",
                 }) assertTrue(fact, contract.contains(fact));
     }
 

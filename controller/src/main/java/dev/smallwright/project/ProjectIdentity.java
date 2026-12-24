@@ -9,6 +9,9 @@ public final class ProjectIdentity {
     private final String packageName;
     private final File directory;
 
+    static final String NEW_TITLE = "New app";
+    static final String ORIGINAL_TITLE = "My first app";
+
     ProjectIdentity(String id, String title, File directory) {
         this.id = id;
         this.title = title;
@@ -30,6 +33,10 @@ public final class ProjectIdentity {
         return title;
     }
 
+    public boolean isNamed() {
+        return !NEW_TITLE.equals(title) && !ORIGINAL_TITLE.equals(title);
+    }
+
     public String packageName() {
         return packageName;
     }
@@ -42,13 +49,12 @@ public final class ProjectIdentity {
     public boolean equals(Object other) {
         if (!(other instanceof ProjectIdentity identity)) return false;
         return id.equals(identity.id)
-                && title.equals(identity.title)
                 && packageName.equals(identity.packageName)
                 && directory.equals(identity.directory);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, title, packageName, directory);
+        return Objects.hash(id, packageName, directory);
     }
 }

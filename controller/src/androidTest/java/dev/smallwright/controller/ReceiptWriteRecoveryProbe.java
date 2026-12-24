@@ -66,19 +66,7 @@ final class ReceiptWriteRecoveryProbe {
             awaitWorker(inst, ui);
             if ("prepare".equals(phase)) {
                 stage = "CREATE_PROJECT";
-                Ui.openApps(inst, ui);
-                visible(inst, ui, Labels.NEW_PROJECT);
-                android.view.accessibility.AccessibilityNodeInfo input =
-                        PhoneAlphaCounterProbe.waitNode(inst, ui, "android.widget.EditText", null);
-                Bundle title = new Bundle();
-                title.putCharSequence(
-                        android.view.accessibility.AccessibilityNodeInfo
-                                .ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        "Receipt write recovery fixture");
-                if (!input.performAction(
-                        android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, title))
-                    throw new AssertionError("Project title could not be entered");
-                PhoneAlphaCounterProbe.click(inst, ui, "Create");
+                ControllerUi.createProject(inst, ui, "Receipt write recovery fixture");
                 awaitProject(inst, ui);
             }
             ProjectIdentity project =

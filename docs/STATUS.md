@@ -30,7 +30,7 @@ Tested on the A33:
 - The model scrolling in the installed app.
 - The compiler's full error messages, the model's own reasoning and more of the chat going back to the model, and old results cleared before a long run is summarized.
 
-These pass the tests on a computer only. Check them on the A33 before the next release, and take new README pictures and a new GIF, which still show the old look.
+These pass the tests on a computer only. Check them on the A33 before the next release.
 
 ## Known gaps
 

@@ -37,6 +37,8 @@ public final class ModelClient {
 
     public static final int MAX_REASONING_BYTES = 32 * 1024;
     public static final int MAX_STEP_REQUEST_BYTES = 4 * 1024 * 1024;
+    static final int MAX_REPLAYED_REASONING_BYTES = 256 * 1024;
+    static final String REPLAYED_REASONING = "replayed_reasoning";
 
     /**
      * How long a streamed reply from OpenRouter may stay silent before the connection counts as
@@ -53,6 +55,7 @@ public final class ModelClient {
     private final ConnectionFactory connections;
     private final ModelChoice model;
     private final ReasoningLevel reasoning;
+    private String conversation;
 
     public ModelClient() {
         this(ModelChoice.DEFAULT, ReasoningLevel.DEFAULT);
@@ -72,6 +75,13 @@ public final class ModelClient {
         this.connections = connections;
         this.model = model;
         this.reasoning = reasoning;
+    }
+
+    public ModelClient conversation(String id) {
+        if (id != null && !id.matches("[A-Za-z0-9_-]{1,128}"))
+            throw new IllegalArgumentException("Invalid conversation id");
+        conversation = id;
+        return this;
     }
 
     public static final class Cancellation {
@@ -124,6 +134,11 @@ public final class ModelClient {
         if (model.provider.isOpenRouter() && !model.isFree()) tools.add(RunTools.webSearch());
         body.add("tools", tools);
         body.addProperty("tool_choice", "auto");
+        if (model.cachesOnRequest()) {
+            JsonObject cache = new JsonObject();
+            cache.addProperty("type", "ephemeral");
+            body.add("cache_control", cache);
+        }
         return stream(
                 credential, body, cancellation, thinking, root -> parseStepResponse(root, model));
     }
@@ -165,7 +180,10 @@ public final class ModelClient {
             throw new IOException("Invalid model conversation");
         JsonObject body = new JsonObject();
         body.addProperty("model", model.id);
-        if (model.provider.isOpenRouter()) addRouting(body, model, reasoning);
+        if (model.provider.isOpenRouter()) {
+            addRouting(body, model, reasoning);
+            if (conversation != null) body.addProperty("session_id", conversation);
+        }
         body.addProperty("stream", true);
         if (!model.provider.isOpenRouter()) {
             JsonObject options = new JsonObject();
@@ -220,7 +238,7 @@ public final class ModelClient {
 
         /**
          * The model's reasoning for this reply, up to {@link #MAX_REASONING_BYTES}; empty if it
-         * returned none. Shown to the person, never repeated to the model.
+         * returned none. Shown to the person.
          */
         public final String reasoning;
 
@@ -251,15 +269,19 @@ public final class ModelClient {
          */
         private final String reasoningContent;
 
+        private final JsonArray reasoningDetails;
+
         private StepReply(
                 String text,
                 List<RunTools.Call> calls,
                 String reasoning,
                 String reasoningContent,
+                JsonArray reasoningDetails,
                 Usage used,
                 boolean cutOff) {
             this.text = text;
             this.reasoningContent = reasoningContent;
+            this.reasoningDetails = reasoningDetails;
             this.calls = List.copyOf(calls);
             this.reasoning = reasoning;
             this.cutOff = cutOff;
@@ -278,6 +300,8 @@ public final class ModelClient {
             else message.addProperty("content", text);
             if (reasoningContent != null)
                 message.addProperty("reasoning_content", reasoningContent);
+            if (reasoningDetails != null)
+                message.add("reasoning_details", reasoningDetails.deepCopy());
             if (!calls.isEmpty()) {
                 JsonArray toolCalls = new JsonArray();
                 for (RunTools.Call call : calls) toolCalls.add(call.toJson());
@@ -328,6 +352,9 @@ public final class ModelClient {
                 calls,
                 shortened(reasoning(message), MAX_REASONING_BYTES),
                 model.provider.isOpenRouter() ? null : text(message.get("reasoning_content")),
+                model.provider.isOpenRouter() && message.has(REPLAYED_REASONING)
+                        ? message.getAsJsonArray(REPLAYED_REASONING)
+                        : null,
                 used,
                 cutOff);
     }

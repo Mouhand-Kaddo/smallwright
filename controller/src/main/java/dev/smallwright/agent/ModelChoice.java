@@ -201,6 +201,10 @@ public final class ModelChoice {
         return id.equals(ModelClient.MODEL) ? ModelClient.PROVIDERS : List.of();
     }
 
+    boolean cachesOnRequest() {
+        return provider.isOpenRouter() && id.replaceFirst("^~", "").startsWith("anthropic/");
+    }
+
     /** True for an OpenRouter model listed at no price. */
     public boolean isFree() {
         return provider.isOpenRouter()

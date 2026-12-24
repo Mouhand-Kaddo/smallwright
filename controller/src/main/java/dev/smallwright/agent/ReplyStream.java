@@ -8,6 +8,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.TreeMap;
@@ -36,6 +38,9 @@ final class ReplyStream {
     private final Thought details = new Thought();
     private final Map<Integer, ToolCall> calls = new TreeMap<>();
     private Object detailPart;
+    private final List<JsonObject> replay = new ArrayList<>();
+    private final StringBuilder replayText = new StringBuilder();
+    private int replayBytes;
     private String model;
     private String role;
     private String finish;
@@ -191,6 +196,7 @@ final class ReplyStream {
         for (JsonElement element : parts.getAsJsonArray()) {
             if (!element.isJsonObject()) continue;
             JsonObject detail = element.getAsJsonObject();
+            keep(detail);
             String type = text(detail.get("type"));
             String piece =
                     "reasoning.text".equals(type)
@@ -202,6 +208,55 @@ final class ReplyStream {
             detailPart = part;
             details.add(piece);
         }
+    }
+
+    private static String wordsField(JsonObject detail) {
+        String type = text(detail.get("type"));
+        return "reasoning.text".equals(type)
+                ? "text"
+                : "reasoning.summary".equals(type) ? "summary" : null;
+    }
+
+    private void keep(JsonObject detail) {
+        if (replayBytes > ModelClient.MAX_REPLAYED_REASONING_BYTES) return;
+        String field = wordsField(detail);
+        String words = field == null ? null : text(detail.get(field));
+        JsonObject last = replay.isEmpty() ? null : replay.get(replay.size() - 1);
+        boolean continues =
+                field != null
+                        && last != null
+                        && Objects.equals(last.get("type"), detail.get("type"))
+                        && (!last.has("index")
+                                || !detail.has("index")
+                                || last.get("index").equals(detail.get("index")));
+        replayBytes += bytes(continues ? words : detail.toString());
+        if (continues) replayBytes += bytes(text(detail.get("signature")));
+        if (replayBytes > ModelClient.MAX_REPLAYED_REASONING_BYTES) {
+            replay.clear();
+            replayText.setLength(0);
+            return;
+        }
+        if (!continues) {
+            finishKept();
+            last = detail.deepCopy();
+            replay.add(last);
+        } else
+            for (Map.Entry<String, JsonElement> entry : detail.entrySet())
+                if (!last.has(entry.getKey()) || last.get(entry.getKey()).isJsonNull())
+                    last.add(entry.getKey(), entry.getValue());
+        if (words != null) replayText.append(words);
+    }
+
+    private static int bytes(String text) {
+        return text == null ? 0 : text.getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    private void finishKept() {
+        if (replay.isEmpty()) return;
+        JsonObject last = replay.get(replay.size() - 1);
+        String field = wordsField(last);
+        if (field != null) last.addProperty(field, replayText.toString());
+        replayText.setLength(0);
     }
 
     private void addToolCalls(JsonElement fragments) throws IOException {
@@ -241,6 +296,12 @@ final class ReplyStream {
             JsonArray parts = new JsonArray();
             parts.add(detail);
             message.add("reasoning_details", parts);
+        }
+        finishKept();
+        if (!replay.isEmpty()) {
+            JsonArray kept = new JsonArray();
+            replay.forEach(kept::add);
+            message.add(ModelClient.REPLAYED_REASONING, kept);
         }
         if (!calls.isEmpty()) {
             JsonArray toolCalls = new JsonArray();

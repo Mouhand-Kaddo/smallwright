@@ -9,7 +9,7 @@ import java.util.regex.Pattern;
 
 /** Builds a run's first model request and redacts known secrets from anything sent. */
 public final class ContextFilter {
-    private static final int MAX_REQUEST_BYTES = 8 * 1024;
+    public static final int MAX_REQUEST_BYTES = 64 * 1024;
 
     /** The most bytes a project brief may hold. */
     public static final int MAX_BRIEF_BYTES = 4096;
@@ -149,8 +149,6 @@ public final class ContextFilter {
         request.addProperty("build_contract", BUILD_CONTRACT);
         request.addProperty("package", packageName);
         request.addProperty("java_directory", "java/" + packageName.replace('.', '/') + "/");
-        request.addProperty("user_request", redact(safeRequest));
-        request.add("files", files);
         if (projectName != null && !projectName.isBlank())
             request.addProperty(
                     "project_name", redact(boundedText(projectName.trim(), 200, "project name")));
@@ -182,6 +180,8 @@ public final class ContextFilter {
             wanted.addProperty("note", SKILL_WANTED_NOTE);
             request.add("skill_wanted", wanted);
         }
+        request.add("files", files);
+        request.addProperty("user_request", redact(safeRequest));
         return request.toString();
     }
 

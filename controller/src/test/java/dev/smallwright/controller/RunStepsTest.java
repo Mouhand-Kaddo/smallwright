@@ -206,4 +206,16 @@ public final class RunStepsTest {
         assertEquals(2, shown.size());
         assertEquals("Look at the new part", shown.get(1).getSteps().get(0).getTrace());
     }
+
+    @Test
+    public void aLongRunStillSavesEverythingThePersonAdded() {
+        RunSteps steps = new RunSteps("chat_1", null, "Thinking", live -> {});
+        steps.said("Make it green");
+        for (int step = 1; step <= 400; step++)
+            steps.add(StepKind.DONE, "Read src/Screen" + step + ".java", "");
+        List<Step> saved = StepLog.decode(steps.saved());
+        assertEquals(new Step(StepKind.SAID, "You added a message", "", "Make it green"), saved.get(0));
+        assertEquals("Read src/Screen400.java", saved.get(saved.size() - 1).getText());
+        assertTrue(saved.size() < 401);
+    }
 }

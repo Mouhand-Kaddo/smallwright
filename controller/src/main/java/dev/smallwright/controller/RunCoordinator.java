@@ -60,6 +60,10 @@ final class RunCoordinator {
         /** The saved source and revision the editor follows; null keeps what it shows. */
         default void saved(String source, Integer revision) {}
 
+        default void waiting(List<String> notes) {}
+
+        default void unsent(List<String> notes) {}
+
         /** A build failed: what the status now says and the tap that fixes it. */
         default void failed(String message, Fix fix) {}
 
@@ -95,6 +99,8 @@ final class RunCoordinator {
     private volatile ModelClient.Cancellation activeModelCall;
     private volatile StopToken activeStop;
     private volatile RunQuestion asking;
+    private volatile PersonNotes notes;
+    private List<String> waitingNotes = List.of();
     private boolean generationInProgress;
     private boolean buildInProgress;
     private boolean recoveryQueued;
@@ -122,6 +128,7 @@ final class RunCoordinator {
         listener = screen;
         worker = screenWorker;
         if (liveSteps != null) screen.steps(liveSteps);
+        screen.waiting(waitingNotes);
     }
 
     void detach(Listener screen) {
@@ -168,6 +175,26 @@ final class RunCoordinator {
 
     boolean isBusy() {
         return generationInProgress || buildInProgress;
+    }
+
+    boolean takesNotes(String chatId) {
+        PersonNotes open = notes;
+        return generationInProgress
+                && canStop()
+                && open != null
+                && open.isOpen()
+                && liveSteps != null
+                && liveSteps.getChatId().equals(chatId);
+    }
+
+    boolean addNote(String chatId, String text) {
+        PersonNotes open = notes;
+        return takesNotes(chatId) && open.add(text);
+    }
+
+    private void showWaiting(List<String> waiting) {
+        waitingNotes = waiting;
+        listener.waiting(waiting);
     }
 
     boolean canStop() {
@@ -521,7 +548,8 @@ final class RunCoordinator {
                             + " Nothing was sent.");
         if (!isBusy() && !InterruptedRuns.writeUnsaved(journal(project), chatStore, project.id()))
             throw new RunSkills.Refused(GenerationFailure.CHAT_UNSAVED);
-        ContextPreviewGate.Preview preview = gate.previewChat(chatId, request, revision, images);
+        ContextPreviewGate.Preview preview = gate.previewChat(
+                        chatId, request, revision, images, model.contextTokens);
         IBuildService approvedWorker = worker.get();
         if (isBusy() || approvedWorker == null) return;
         RunJournal runJournal = null;
@@ -591,6 +619,9 @@ final class RunCoordinator {
                     };
             activeModelCall = cancellation;
             activeStop = stopToken;
+            PersonNotes runNotes =
+                    new PersonNotes(waiting -> main.execute(() -> showWaiting(waiting)));
+            notes = runNotes;
             generationInProgress = true;
             running = project;
             listener.offer(null);
@@ -614,7 +645,8 @@ final class RunCoordinator {
                                     visibleRequest,
                                     project,
                                     projectSource,
-                                    offered));
+                                    offered,
+                                    runNotes));
             notices.started(startedRunId, project.id(), project.title(), chatId);
         } catch (Exception failure) {
             if (runJournal != null && runId != null) {
@@ -634,6 +666,7 @@ final class RunCoordinator {
                 }
             }
             generationInProgress = false;
+            notes = null;
             activeModelCall = null;
             activeStop = null;
             listener.offer(offered);
@@ -665,7 +698,8 @@ final class RunCoordinator {
             String visibleRequest,
             ProjectIdentity project,
             ProjectSourceStore projectSource,
-            VerifiedArtifact priorArtifact) {
+            VerifiedArtifact priorArtifact,
+            PersonNotes runNotes) {
         GenerationFailure.Stage[] stage = {GenerationFailure.Stage.START};
         String[] providerFailure = {null};
         RunSteps live =
@@ -703,7 +737,8 @@ final class RunCoordinator {
                                 RunSettings.asksBeforeSkills(context) ? question::asks : null,
                                 project.title()),
                         new AppIcons(LauncherIcon::square, LauncherIcon::picture),
-                        RequestRetry.standard(model.provider));
+                        RequestRetry.standard(model.provider))
+                        .notes(runNotes);
         if (AppLinkSources.applies(project.packageName()))
             stepRun.appLink(
                     new AppLink(
@@ -722,7 +757,7 @@ final class RunCoordinator {
                             .load();
             if (key == null) throw new IOException("No saved model key");
             byte[] credential = key;
-            ModelClient client = new ModelClient(model, reasoning);
+            ModelClient client = new ModelClient(model, reasoning).conversation(chatId);
             ImageClient images = new ImageClient();
             stage[0] = GenerationFailure.Stage.MODEL;
             StepRun.Model requests =
@@ -903,6 +938,7 @@ final class RunCoordinator {
                             + stepRun.tokenCounts());
             if (activeModelCall == cancellation) activeModelCall = null;
             if (asking == question) asking = null;
+            List<String> unsent = runNotes.close();
             String latestSource = null;
             Integer latestRevision = null;
             try {
@@ -916,7 +952,9 @@ final class RunCoordinator {
             main.execute(
                     () -> {
                         generationInProgress = false;
+                        if (notes == runNotes) notes = null;
                         showLive(null);
+                        if (!unsent.isEmpty()) listener.unsent(unsent);
                         if (activeStop == stopToken) activeStop = null;
                         listener.saved(displayedSource, displayedRevision);
                         listener.changed();

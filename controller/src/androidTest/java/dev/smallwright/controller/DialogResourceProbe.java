@@ -720,7 +720,7 @@ final class DialogResourceProbe {
                 result.put("snapshotAssembled", true);
                 traceMarker(in, "SNAPSHOT_ASSEMBLED");
                 stage = "TRACE_HANDSHAKE";
-                if (!"worker-ready:dev.smallwright.controller:numeric-diagnostics-v2"
+                if (!"worker-ready:dev.smallwright.controller:diagnostics-v3"
                         .equals(worker.handshake(2)))
                     return result.put("outcome", "UNEXPECTED_CAPABILITY");
                 result.put("numericCapability", true);

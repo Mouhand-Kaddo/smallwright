@@ -94,7 +94,9 @@ public final class ContextPreviewGateTest {
         chats.appendMessage("counter-alpha", chat.id, "assistant", "Yes, one reset button.", 0);
         ContextPreviewGate gate = new ContextPreviewGate(source, chats, "counter-alpha");
 
-        String payload = gate.previewChat(chat.id, "Let's build it", 0).payload();
+        String payload =
+                gate.previewChat(chat.id, "Let's build it", 0, AttachedImages.NONE, SMALL_CONTEXT)
+                        .payload();
         assertTrue(payload.contains("Person: Should it have a reset?"));
         assertTrue(payload.contains("Builder: Yes, one reset button."));
         assertTrue(
@@ -103,7 +105,7 @@ public final class ContextPreviewGateTest {
         assertTrue(
                 payload.indexOf("Builder: Yes, one reset button.")
                         < payload.indexOf("Current message:\\nLet's build it"));
-        assertTrue(payload.contains("PLAN dddd"));
+        assertTrue(payload.contains("PLAN "));
         assertFalse(payload.contains("OLDEST"));
         assertFalse(payload.contains("STATUS_MARKER"));
     }
@@ -154,7 +156,9 @@ public final class ContextPreviewGateTest {
                 0);
         ContextPreviewGate gate = new ContextPreviewGate(source, chats, "counter-alpha");
 
-        String payload = gate.previewChat(chat.id, "Build it", 0).payload();
+        String payload =
+                gate.previewChat(chat.id, "Build it", 0, AttachedImages.NONE, SMALL_CONTEXT)
+                        .payload();
         assertTrue(payload.contains("Person: Plan a tip calculator"));
         assertTrue(payload.contains("Builder: LONG_PLAN_START eeee"));
         assertTrue(payload.contains("e…"));
@@ -275,5 +279,60 @@ public final class ContextPreviewGateTest {
                 IllegalStateException.class,
                 () -> gate.approve(withoutPictures, "Make it look like this", 0, images));
         assertTrue(withoutPictures.images().isEmpty());
+    }
+
+    private static final int SMALL_CONTEXT = 16_000;
+
+    @Test
+    public void aModelWithMoreRoomIsGivenMoreOfTheChat() throws Exception {
+        assertEquals(8 * 1024, ContextPreviewGate.historyBytes(SMALL_CONTEXT));
+        assertEquals(24_000, ContextPreviewGate.historyBytes(64_000));
+        assertEquals(64 * 1024, ContextPreviewGate.historyBytes(1_000_000));
+        assertEquals(64 * 1024, ContextPreviewGate.historyBytes(Integer.MAX_VALUE));
+
+        File files = temporaryFolder.newFolder("long-chat");
+        ProjectSourceStore source = new ProjectSourceStore(files);
+        source.initialize();
+        ChatStore chats = new ChatStore(new File(files, "chats"));
+        ChatStore.Chat chat = chats.createChat("counter-alpha", "Ideas");
+        for (int turn = 0; turn < 10; turn++)
+            chats.appendMessage(
+                    "counter-alpha", chat.id, "user", "idea " + turn + " " + "b".repeat(3000), 0);
+        ContextPreviewGate gate = new ContextPreviewGate(source, chats, "counter-alpha");
+
+        ContextPreviewGate.Preview small =
+                gate.previewChat(chat.id, "Build it", 0, AttachedImages.NONE, SMALL_CONTEXT);
+        ContextPreviewGate.Preview large =
+                gate.previewChat(chat.id, "Build it", 0, AttachedImages.NONE, 1_000_000);
+        assertFalse(small.payload().contains("Person: idea 0"));
+        assertTrue(small.payload().contains("Person: idea 9"));
+        assertTrue(large.payload().contains("Person: idea 0"));
+        assertEquals(small.payload(), gate.approve(small, "Build it", 0));
+        assertEquals(large.payload(), gate.approve(large, "Build it", 0));
+    }
+
+    @Test
+    public void whatThePersonAddedDuringARunIsPartOfTheChatHistory() throws Exception {
+        File files = temporaryFolder.newFolder("added");
+        ProjectSourceStore source = new ProjectSourceStore(files);
+        source.initialize();
+        ChatStore chats = new ChatStore(new File(files, "chats"));
+        ChatStore.Chat chat = chats.createChat("counter-alpha", "Ideas");
+        chats.appendMessage("counter-alpha", chat.id, "user", "A habit tracker", 0);
+        RunSteps steps = new RunSteps(chat.id, "A habit tracker", "Thinking", live -> {});
+        steps.said("Make it green\nand round.");
+        steps.add(dev.smallwright.controller.ui.StepKind.DONE, "STEP_MARKER", "");
+        chats.appendMessage("counter-alpha", chat.id, "tool", steps.saved(), 0);
+        chats.appendMessage("counter-alpha", chat.id, "assistant", "It is green.", 0);
+
+        String payload =
+                new ContextPreviewGate(source, chats, "counter-alpha")
+                        .previewChat(chat.id, "Thanks", 0)
+                        .payload();
+        assertTrue(payload, payload.contains("Person: Make it green\\nand round."));
+        assertTrue(
+                payload.indexOf("A habit tracker") < payload.indexOf("Make it green")
+                        && payload.indexOf("Make it green") < payload.indexOf("It is green."));
+        assertFalse(payload.contains("STEP_MARKER"));
     }
 }

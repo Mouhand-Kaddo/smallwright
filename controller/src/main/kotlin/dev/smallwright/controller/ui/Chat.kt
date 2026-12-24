@@ -115,7 +115,7 @@ private fun Feed(ui: UiState, turns: List<Turn>, live: LiveRun?) {
                             }
                     val steps = remember(logs) { logs.flatMap { StepLog.decode(it) } }
                     PlanChecklist(steps)
-                    StepGroup(withoutPlan(steps), true)
+                    Work(withoutPlan(steps), ended = true)
                 }
                 ChatStore.QUESTION -> QuestionTurn(ui, turn.text, index == open)
                 ChatStore.UNDO -> UndoNote(turn.text)
@@ -128,11 +128,48 @@ private fun Feed(ui: UiState, turns: List<Turn>, live: LiveRun?) {
         live.request?.let { YourBubble(it.trim(), ui.sending) }
         PlanChecklist(live.steps)
         val steps = withoutPlan(live.steps)
-        StepGroup(steps.dropLast(1), ended = false)
-        steps.lastOrNull()?.let { StepRow(it) }
+        val latest = steps.lastOrNull()?.takeIf { it.kind != StepKind.SAID }
+        Work(if (latest == null) steps else steps.dropLast(1), ended = false)
+        latest?.let { StepRow(it) }
         if (live.steps.lastOrNull()?.kind == StepKind.ASKING) LibraryAnswer(ui)
+        for (note in ui.waitingNotes) WaitingBubble(note)
     }
     NextStep(ui, beside)
+}
+
+@Composable
+private fun Work(steps: List<Step>, ended: Boolean) {
+    val parts = remember(steps) { splitAtNotes(steps) }
+    for ((index, part) in parts.withIndex()) {
+        val note = part.singleOrNull()?.takeIf { it.kind == StepKind.SAID }
+        if (note != null) YourBubble(note.trace, emptyList())
+        else key(index) { StepGroup(part, ended && index == parts.lastIndex) }
+    }
+}
+
+internal fun splitAtNotes(steps: List<Step>): List<List<Step>> {
+    val parts = mutableListOf<List<Step>>()
+    var from = 0
+    for ((index, step) in steps.withIndex()) {
+        if (step.kind != StepKind.SAID) continue
+        if (index > from) parts += steps.subList(from, index)
+        parts += listOf(step)
+        from = index + 1
+    }
+    if (from < steps.size) parts += steps.subList(from, steps.size)
+    return parts
+}
+
+@Composable
+private fun WaitingBubble(text: String) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        Box(Modifier.graphicsLayer { alpha = 0.6f }) { YourBubble(text, emptyList()) }
+        BasicText(
+            "The builder reads this after its current step",
+            Modifier.padding(top = 4.dp),
+            style = Type.small.copy(color = Ink.dim),
+        )
+    }
 }
 
 @Composable
@@ -295,6 +332,7 @@ private fun StepRow(step: Step) {
             StepKind.RUNNING,
             StepKind.ASKING -> Ink.waiting
             StepKind.CALLED,
+            StepKind.SAID,
             StepKind.PLAN -> Ink.prompt
             StepKind.DONE -> Ink.done
             StepKind.FAILED -> Ink.failed

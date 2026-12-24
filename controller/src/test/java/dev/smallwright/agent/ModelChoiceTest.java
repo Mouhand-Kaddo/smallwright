@@ -460,4 +460,47 @@ public class ModelChoiceTest {
         assertTrue(SONNET.matches("  "));
         assertFalse(SONNET.matches("deepseek"));
     }
+
+    @Test
+    public void onlyClaudeModelsAreAskedToCacheTheConversation() throws Exception {
+        JsonObject body = send(SONNET, reply("anthropic/claude-sonnet-5.5", "0.01"));
+        assertEquals(
+                JsonParser.parseString("{\"type\":\"ephemeral\"}"), body.get("cache_control"));
+        assertFalse(body.has("session_id"));
+        assertFalse(
+                send(ModelChoice.DEFAULT, reply(ModelClient.MODEL, "0")).has("cache_control"));
+    }
+
+    @Test
+    public void aChatKeepsItsSessionAtOpenRouterAndOnlyThere() throws Exception {
+        assertEquals("chat_1", sessionOf(ModelChoice.DEFAULT, reply(ModelClient.MODEL, "0")));
+        ModelChoice own =
+                ModelChoice.atServer(
+                        ModelProvider.openAiCompatible("https://api.example.com/v1"), "gpt-5.5", 200_000);
+        assertNull(sessionOf(own, reply("gpt-5.5", "0")));
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new ModelClient(ModelChoice.DEFAULT, ReasoningLevel.DEFAULT).conversation("a b"));
+    }
+
+    private static String sessionOf(ModelChoice model, String response) throws Exception {
+        ModelProtocolTest.FakeConnection connection =
+                new ModelProtocolTest.FakeConnection(200, SseBody.of(response));
+        JsonObject user = new JsonObject();
+        user.addProperty("role", "user");
+        user.addProperty("content", "preview");
+        com.google.gson.JsonArray messages = new com.google.gson.JsonArray();
+        messages.add(user);
+        new ModelClient(url -> connection, model)
+                .conversation("chat_1")
+                .completeStep(
+                        "dummy-key".getBytes(StandardCharsets.US_ASCII),
+                        messages,
+                        0,
+                        new ModelClient.Cancellation());
+        JsonObject body =
+                JsonParser.parseString(connection.sent.toString(StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+        return body.has("session_id") ? body.get("session_id").getAsString() : null;
+    }
 }

@@ -992,7 +992,7 @@ final class A33Counter04Probe {
                 throw new AssertionError("Diagnostic worker UID is not isolated");
             IBuildService worker = remote.get();
             stage = "DIAGNOSTIC_WORKER_CAPABILITY";
-            if (!"worker-ready:dev.smallwright.controller:numeric-diagnostics-v2"
+            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3"
                     .equals(worker.handshake(2)))
                 throw new AssertionError("Numeric worker diagnostics unavailable");
 

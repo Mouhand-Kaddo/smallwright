@@ -134,7 +134,10 @@ public final class ContextFilterTest {
     public void refusesAnOversizedRequestAndAnotherPackage() {
         assertThrows(
                 IllegalArgumentException.class,
-                () -> ContextFilter.firstRequest("x".repeat(8 * 1024 + 1), Map.of(), PACKAGE));
+                () -> ContextFilter.firstRequest(
+                                "x".repeat(ContextFilter.MAX_REQUEST_BYTES + 1),
+                                Map.of(),
+                                PACKAGE));
         assertThrows(
                 IllegalArgumentException.class,
                 () -> ContextFilter.firstRequest("Hi", Map.of(), "com.example.other"));

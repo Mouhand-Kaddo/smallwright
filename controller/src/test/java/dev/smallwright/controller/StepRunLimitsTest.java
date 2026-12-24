@@ -103,7 +103,8 @@ public final class StepRunLimitsTest {
                                         new ArrayList<>(sources.keySet()).indexOf(MAIN),
                                         67108964,
                                         50,
-                                        line)),
+                                        line,
+                                        "")),
                         false);
         return new JavaCompileFailure(CompilerDiagnostics.decode(report.toBytes(), sources));
     }

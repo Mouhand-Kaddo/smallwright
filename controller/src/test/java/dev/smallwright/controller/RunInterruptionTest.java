@@ -100,7 +100,7 @@ public final class RunInterruptionTest {
                                 args("path", NOTES, "content", notes.toString()),
                                 "build",
                                 "{}");
-        for (int read = 0; read < 14; read++) script.calls("read_file", args("path", NOTES));
+        for (int read = 0; read < 14; read++) script.calls("write_file", args("path", NOTES, "content", notes.toString()));
         return script.calls(
                         "edit_file",
                         args(

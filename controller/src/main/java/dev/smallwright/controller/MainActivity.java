@@ -233,6 +233,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     }
 
                     @Override
+                    public void waiting(List<String> notes) {
+                        ui.setWaitingNotes(notes);
+                    }
+
+                    @Override
+                    public void unsent(List<String> notes) {
+                        String typed = modelRequest.getText().toString();
+                        String kept = String.join("\n\n", notes);
+                        modelRequest.setText(typed.isBlank() ? kept : kept + "\n\n" + typed);
+                        setStatus("The builder finished before it read your last message.");
+                    }
+
+                    @Override
                     public void chatSaved(String chatId) {
                         ui.setLive(null);
                         ui.setSending(new ArrayList<>());
@@ -1659,7 +1672,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         stop.setEnabled(
                 (isBusy() || runs.pendingRecovery() != null) && runs.canStop() && !destroyed);
         source.setEnabled(idle && runs.pendingRecovery() == null);
-        modelRequest.setEnabled(idle);
+        boolean addsNote = !destroyed && runs.takesNotes(selectedChat == null ? null : selectedChat.id);
+        modelRequest.setEnabled(idle || addsNote);
         build.setText(
                 runs.pendingRecovery() != null
                         ? Labels.RETRY_SAVED_BUILD
@@ -1671,7 +1685,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 idle
                         && runs.pendingRecovery() == null
                         && BuilderChanges.refusal(false, unsavedEdits(), undoable) == null);
-        generate.setEnabled(idle && worker != null && runs.pendingRecovery() == null);
+        generate.setEnabled(
+                addsNote || idle && worker != null && runs.pendingRecovery() == null);
         previewContext.setEnabled(idle);
         providerKey.setEnabled(idle);
         saveProviderKey.setEnabled(idle);
@@ -2113,6 +2128,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
      * round's answers with the person's words already after them, or null to send the prompt.
      */
     private void sendRequest(String answers) {
+        if (answers == null
+                && selectedChat != null
+                && runs.takesNotes(selectedChat.id)
+                && !destroyed) {
+            addNote();
+            return;
+        }
         if (isBusy()
                 || destroyed
                 || worker == null
@@ -2157,6 +2179,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
+    private void addNote() {
+        String typed = modelRequest.getText().toString();
+        if (typed.isBlank()) return;
+        if (!PersonNotes.fits(typed)) {
+            setStatus("That message is too long to add while the builder works.");
+            return;
+        }
+        if (runs.addNote(selectedChat.id, typed)) {
+            modelRequest.setText("");
+            setStatus("");
+        } else setStatus("The builder can't take that message now. Send it when this is done.");
+    }
+
     /** Shows the first request a Send would make now; it sends nothing. */
     private void showContextPreview() {
         if (isBusy() || destroyed) return;
@@ -2170,7 +2205,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             selectedChat == null ? null : selectedChat.id,
                             modelRequest.getText().toString(),
                             revision,
-                            new AttachedImages(attached));
+                            new AttachedImages(attached),
+                            ui.getModel().contextTokens);
             TextView payload = new TextView(this);
             payload.setText(
                     "This is what the builder sends first: its instructions, your message with"

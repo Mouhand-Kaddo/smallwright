@@ -123,6 +123,7 @@ enum class StepKind {
     /** A question for the person; the run waits for the answer. */
     ASKING,
     CALLED,
+    SAID,
     DONE,
     FAILED,
     /** The run's to-do list; its text is the progress, such as "3 of 7 done". */
@@ -318,6 +319,7 @@ class UiState {
     /** The transcript index of the builder's summary that a small Undo sits under, or -1. */
     var undoUnder by mutableIntStateOf(-1)
     var live by mutableStateOf<LiveRun?>(null)
+    var waitingNotes by mutableStateOf(listOf<String>())
     var screenshot by mutableStateOf<Bitmap?>(null)
     /** Small copies of the pictures attached to the next message, in the order picked. */
     var attachments by mutableStateOf(listOf<Bitmap>())

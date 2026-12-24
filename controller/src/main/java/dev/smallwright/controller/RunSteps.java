@@ -43,7 +43,7 @@ final class RunSteps {
         add(kind, text, detail, "");
     }
 
-    private void add(StepKind kind, String text, String detail, String trace) {
+    void add(StepKind kind, String text, String detail, String trace) {
         steps.add(new Step(kind, text, detail == null ? "" : detail, trace));
         publish.accept(new LiveRun(chatId, request, List.copyOf(steps)));
     }
@@ -114,6 +114,11 @@ final class RunSteps {
         if (!steps.isEmpty()) steps.remove(steps.size() - 1);
         steps.add(new Step(StepKind.DONE, text, "", "", jpeg));
         publish.accept(new LiveRun(chatId, request, List.copyOf(steps)));
+    }
+
+    void said(String words) {
+        if (lastIs(StepKind.THINKING)) steps.remove(steps.size() - 1);
+        add(StepKind.SAID, "You added a message", "", words);
     }
 
     /** Shows a step in place of the thinking line, or after the steps so far. */

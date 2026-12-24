@@ -64,7 +64,7 @@ public final class FailureHelpTest {
         sources.put("java/app/Main.java", "a\nb\nc\n".getBytes(StandardCharsets.UTF_8));
         List<CompilerDiagnostics.Problem> problems = new ArrayList<>();
         for (int line = 1; line <= 3; line++)
-            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line));
+            problems.add(new CompilerDiagnostics.Problem(0, 67108964, 50, line, ""));
         CompilerDiagnostics.Report report =
                 CompilerDiagnostics.create(
                         CompilerDiagnostics.sourceSetSha256(sources), problems, false);

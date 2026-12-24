@@ -74,7 +74,10 @@ public final class CompileDiagnosticsTest {
                                 problem ->
                                         problem.id == 16777218
                                                 && problem.category == 40
-                                                && problem.line == 2));
+                                                && problem.line == 2
+                                                && problem.message.equals(
+                                                        "PRIVATE_MISSING_TYPE cannot be resolved"
+                                                                + " to a type")));
         assertThrows(
                 UnsupportedOperationException.class, () -> failure.diagnostics.problems.clear());
         assertEquals("COMPILE_ERROR", BuildService.failureResult(failure));

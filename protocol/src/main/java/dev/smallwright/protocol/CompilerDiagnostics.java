@@ -5,6 +5,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,24 +17,29 @@ import java.util.Map;
 import java.util.SortedMap;
 
 /**
- * Fixed-size numeric ECJ records for a build's Java sources; never accepts diagnostic prose,
- * identifiers or paths. A problem names its file by index into the sources sorted by path.
+ * Bounded ECJ records for a build's Java sources: numbers and the compiler's one-line message. A
+ * problem names its file by index into the sources sorted by path.
  */
 public final class CompilerDiagnostics {
     private static final int MAGIC = 0x504c4447;
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     public static final int MAX_PROBLEMS = 16;
     public static final int MAX_SOURCES = 500;
-    public static final int MAX_BYTES = 39 + 16 * MAX_PROBLEMS;
+    public static final int MAX_MESSAGE_CHARS = 400;
+    private static final int PROBLEM_BYTES = 18;
+    public static final int MAX_BYTES =
+            39 + (PROBLEM_BYTES + 3 * MAX_MESSAGE_CHARS) * MAX_PROBLEMS;
     private static final int MAX_SOURCE_BYTES = 1024 * 1024;
 
     private CompilerDiagnostics() {}
 
     public static final class Problem {
         public final int file, id, category, line;
+        public final String message;
 
-        public Problem(int file, int id, int category, int line) {
-            if (file < 0
+        public Problem(int file, int id, int category, int line, String message) {
+            if (!oneLine(message).equals(message)
+                    || file < 0
                     || file >= MAX_SOURCES
                     || id == 0
                     || category < 0
@@ -46,7 +53,17 @@ public final class CompilerDiagnostics {
             this.id = id;
             this.category = category;
             this.line = line;
+            this.message = message;
         }
+    }
+
+    public static String oneLine(String message) {
+        if (message == null) return "";
+        String line = message.replaceAll("[\\p{Cntrl}\\p{Zl}\\p{Zp}\\p{Cs}\\s]+", " ").trim();
+        if (line.length() <= MAX_MESSAGE_CHARS) return line;
+        int end = MAX_MESSAGE_CHARS - 1;
+        if (Character.isHighSurrogate(line.charAt(end - 1))) end--;
+        return line.substring(0, end).trim() + "…";
     }
 
     public static final class Report {
@@ -92,6 +109,9 @@ public final class CompilerDiagnostics {
                         out.writeInt(problem.id);
                         out.writeInt(problem.category);
                         out.writeInt(problem.line);
+                        byte[] message = problem.message.getBytes(StandardCharsets.UTF_8);
+                        out.writeShort(message.length);
+                        out.write(message);
                     }
                 }
                 return bytes.toByteArray();
@@ -135,7 +155,7 @@ public final class CompilerDiagnostics {
     /** Caller must supply the actual admitted sources from its still-held build lease. */
     public static Report decode(byte[] wire, SortedMap<String, byte[]> admittedSources)
             throws IOException {
-        if (wire == null || wire.length < 55 || wire.length > MAX_BYTES)
+        if (wire == null || wire.length < 57 || wire.length > MAX_BYTES)
             throw new IOException("Invalid compiler report bounds");
         String expected;
         try {
@@ -157,21 +177,38 @@ public final class CompilerDiagnostics {
             }
             int flag = in.readUnsignedByte();
             int count = in.readUnsignedByte();
-            if (flag > 1 || count < 1 || count > MAX_PROBLEMS || wire.length != 39 + count * 16) {
+            if (flag > 1 || count < 1 || count > MAX_PROBLEMS) {
                 throw new IOException("Invalid compiler report framing");
             }
             List<Problem> problems = new ArrayList<>(count);
             for (int index = 0; index < count; index++) {
                 Problem problem =
-                        new Problem(in.readInt(), in.readInt(), in.readInt(), in.readInt());
+                        new Problem(
+                                in.readInt(),
+                                in.readInt(),
+                                in.readInt(),
+                                in.readInt(),
+                                message(in));
                 if (problem.file >= paths.size() || problem.line > lines.get(problem.file))
                     throw new IOException("Compiler report line exceeds source");
                 problems.add(problem);
             }
+            if (in.read() != -1) throw new IOException("Invalid compiler report framing");
             return new Report(digest, problems, flag == 1, paths);
         } catch (IllegalArgumentException invalid) {
-            throw new IOException("Invalid numeric compiler report", invalid);
+            throw new IOException("Invalid compiler report", invalid);
         }
+    }
+
+    private static String message(DataInputStream in) throws IOException {
+        byte[] bytes = new byte[in.readUnsignedShort()];
+        in.readFully(bytes);
+        return StandardCharsets.UTF_8
+                .newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString();
     }
 
     private static int lineCount(byte[] source) {

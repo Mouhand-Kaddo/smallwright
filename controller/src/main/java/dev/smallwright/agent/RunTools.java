@@ -86,6 +86,8 @@ public final class RunTools {
                     Set.of("offset"),
                     LOOKUP_CODE,
                     Set.of("offset"),
+                    EDIT_FILE,
+                    Set.of("replace_all"),
                     LOOK_AT_APP,
                     Set.of("activity"));
 
@@ -110,6 +112,7 @@ public final class RunTools {
 
         public final int offset, limit;
         public final boolean projectOnly;
+        public final boolean replaceAll;
 
         /**
          * Why this call cannot run, in words for the model, or null when it can. The other fields
@@ -128,6 +131,7 @@ public final class RunTools {
             shape = null;
             offset = limit = 0;
             projectOnly = false;
+            replaceAll = false;
         }
 
         private Call(String id, String name, String arguments, JsonObject args) {
@@ -172,9 +176,15 @@ public final class RunTools {
             if (shapeName != null && shape == null)
                 throw new BadArgument("shape must be square, wide or tall.");
             if (offset < 1 || limit < 1) throw new BadArgument("offset and limit start at 1.");
-            if (args.has("project_only") && !args.getAsJsonPrimitive("project_only").isBoolean())
-                throw new BadArgument("project_only must be true or false.");
-            projectOnly = args.has("project_only") && args.get("project_only").getAsBoolean();
+            projectOnly = flag(args, "project_only");
+            replaceAll = flag(args, "replace_all");
+        }
+
+        private static boolean flag(JsonObject args, String name) {
+            if (!args.has(name)) return false;
+            if (!args.getAsJsonPrimitive(name).isBoolean())
+                throw new BadArgument(name + " must be true or false.");
+            return args.get(name).getAsBoolean();
         }
 
         private static String text(JsonObject args, String name) {
@@ -363,7 +373,8 @@ public final class RunTools {
                 tool(
                         EDIT_FILE,
                         "Replace one exact piece of a file's text. old_text must occur exactly once"
-                            + " in the file; include enough surrounding lines to make it unique.",
+                            + " in the file; include enough surrounding lines to make it unique, or"
+                            + " set replace_all to change every place it occurs.",
                         "path",
                         "string",
                         "Project path",
@@ -372,7 +383,10 @@ public final class RunTools {
                         "The exact text to replace",
                         "new_text",
                         "string",
-                        "The text to put in its place"));
+                        "The text to put in its place",
+                        "replace_all",
+                        "boolean",
+                        "true to replace every occurrence (optional)"));
         tools.add(tool(DELETE_FILE, "Delete a project file.", "path", "string", "Project path"));
         tools.add(
                 tool(

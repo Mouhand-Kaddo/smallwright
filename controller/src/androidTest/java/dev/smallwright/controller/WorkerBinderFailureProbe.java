@@ -58,7 +58,7 @@ final class WorkerBinderFailureProbe {
             if (!bound || !connected.await(15, TimeUnit.SECONDS) || remote.get() == null)
                 throw new AssertionError("Worker unavailable");
             IBuildService worker = remote.get();
-            if (!"worker-ready:dev.smallwright.controller:numeric-diagnostics-v2"
+            if (!"worker-ready:dev.smallwright.controller:diagnostics-v3"
                     .equals(worker.handshake(2)))
                 throw new AssertionError("Diagnostic negotiation failed");
             if (lifecycle) return diagnosticLifecycle(controller, root, worker);

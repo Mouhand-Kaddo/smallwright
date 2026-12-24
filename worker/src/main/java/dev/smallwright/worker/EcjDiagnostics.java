@@ -17,8 +17,7 @@ import org.eclipse.jdt.internal.compiler.ICompilerRequestor;
 import org.eclipse.jdt.internal.compiler.batch.Main;
 
 /**
- * Captures numeric ECJ errors for the admitted project sources, without retaining compiler prose. A
- * problem names its source by index into the admitted paths in sorted order.
+ * Captures ECJ errors, with their messages, for the admitted project sources. A problem names its source by index into the admitted paths in sorted order.
  */
 final class EcjDiagnostics {
     private static final int MAX_PROBLEMS = CompilerDiagnostics.MAX_PROBLEMS;
@@ -29,12 +28,14 @@ final class EcjDiagnostics {
         final int id;
         final int category;
         final int line;
+        final String message;
 
-        private Problem(int file, int id, int category, int line) {
+        private Problem(int file, int id, int category, int line, String message) {
             this.file = file;
             this.id = id;
             this.category = category;
             this.line = line;
+            this.message = message;
         }
     }
 
@@ -125,8 +126,6 @@ final class EcjDiagnostics {
                         for (CategorizedProblem problem : reported) {
                             int category = problem.getCategoryID();
                             int line = problem.getSourceLineNumber();
-                            // ECJ 4.12 categories are 0..170 in increments of ten. No messages or
-                            // arguments.
                             if (!problem.isError()
                                     || problem.getID() == 0
                                     || category < 0
@@ -135,7 +134,15 @@ final class EcjDiagnostics {
                                     || line < 1
                                     || line > lineCounts.get(file)) continue;
                             if (problems.size() == MAX_PROBLEMS) truncated = true;
-                            else problems.add(new Problem(file, problem.getID(), category, line));
+                            else
+                                problems.add(
+                                        new Problem(
+                                                file,
+                                                problem.getID(),
+                                                category,
+                                                line,
+                                                CompilerDiagnostics.oneLine(
+                                                        problem.getMessage())));
                         }
                 }
                 // ECJ's requestor owns error counts, logging and class output as well as

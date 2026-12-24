@@ -53,8 +53,8 @@ To get updates, add `https://github.com/Mouhand-Kaddo/smallwright` in
 ## How it works
 
 - **Builder** (`dev.smallwright.controller`) holds your projects, your model key
-  and the chat. It asks before new apps, plans, edits in steps until the model
-  is done, and can run in the background.
+  and the chat. The model decides when to ask, plan, edit and build, works in steps
+  until it is done, and can run in the background.
 - **Worker** (`dev.smallwright.worker`) compiles each project with ECJ, D8 and
   AAPT2. It is a separate app with its own Android user and no Internet
   permission, and it accepts only the builder signed with the same key.

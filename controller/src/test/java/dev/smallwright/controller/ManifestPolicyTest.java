@@ -49,6 +49,6 @@ public final class ManifestPolicyTest {
         assertTrue(
                 source.indexOf("session.fsync(output);")
                         < source.indexOf("session.commit(sender);"));
-        assertTrue(source.contains("Installation cancelled."));
+        assertTrue(source.contains("FailureHelp.install("));
     }
 }

@@ -4,12 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * The tools a run offers the model and the strict parsing of its calls. A parsed call only names
@@ -109,10 +111,30 @@ public final class RunTools {
         public final int offset, limit;
         public final boolean projectOnly;
 
+        /**
+         * Why this call cannot run, in words for the model, or null when it can. The other fields
+         * are then unset, and {@link #arguments} is an empty object.
+         */
+        public final String problem;
+
+        /** A call that names no tool, or gives a tool arguments it does not take. */
+        private Call(String id, String name, String problem) {
+            this.id = id;
+            this.name = name;
+            this.problem = problem;
+            arguments = "{}";
+            path = query = content = oldText = newText = library = file = link = null;
+            nameArgument = description = url = symbol = activity = brief = null;
+            shape = null;
+            offset = limit = 0;
+            projectOnly = false;
+        }
+
         private Call(String id, String name, String arguments, JsonObject args) {
             this.id = id;
             this.name = name;
             this.arguments = arguments;
+            problem = null;
             path = text(args, "path", MAX_PATH_CHARS * 4);
             query = text(args, "query", MAX_QUERY_CHARS * 4);
             content = text(args, "content");
@@ -133,35 +155,25 @@ public final class RunTools {
                     args.has("limit")
                             ? ModelClient.integer(args, "limit", MAX_READ_LINES)
                             : MAX_READ_LINES;
-            if (path != null && (path.isEmpty() || path.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (query != null && (query.isEmpty() || query.length() > MAX_QUERY_CHARS))
-                throw new IllegalArgumentException();
-            if (library != null && (library.isEmpty() || library.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (nameArgument != null
-                    && (nameArgument.isEmpty() || nameArgument.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (file != null && (file.isEmpty() || file.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (link != null && (link.isEmpty() || link.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (description != null
-                    && (description.trim().isEmpty()
-                            || description.length() > MAX_DESCRIPTION_CHARS))
-                throw new IllegalArgumentException();
+            check("path", path, MAX_PATH_CHARS);
+            check("query", query, MAX_QUERY_CHARS);
+            check("library", library, MAX_PATH_CHARS);
+            check("name", nameArgument, MAX_PATH_CHARS);
+            check("file", file, MAX_PATH_CHARS);
+            check("link", link, MAX_PATH_CHARS);
+            check("description", description, MAX_DESCRIPTION_CHARS);
+            check("symbol", symbol, MAX_QUERY_CHARS);
+            check("url", url, MAX_URL_CHARS);
+            check("activity", activity, MAX_PATH_CHARS);
+            if (description != null && description.isBlank() || url != null && url.isBlank())
+                throw new BadArgument("description and url cannot be blank.");
             String shapeName = text(args, "shape", MAX_QUERY_CHARS);
             shape = shapeName == null ? null : ImageClient.Shape.named(shapeName);
-            if (shapeName != null && shape == null) throw new IllegalArgumentException();
-            if (symbol != null && (symbol.isEmpty() || symbol.length() > MAX_QUERY_CHARS))
-                throw new IllegalArgumentException();
-            if (url != null && (url.isBlank() || url.length() > MAX_URL_CHARS))
-                throw new IllegalArgumentException();
-            if (activity != null && (activity.isEmpty() || activity.length() > MAX_PATH_CHARS))
-                throw new IllegalArgumentException();
-            if (offset < 1 || limit < 1) throw new IllegalArgumentException();
+            if (shapeName != null && shape == null)
+                throw new BadArgument("shape must be square, wide or tall.");
+            if (offset < 1 || limit < 1) throw new BadArgument("offset and limit start at 1.");
             if (args.has("project_only") && !args.getAsJsonPrimitive("project_only").isBoolean())
-                throw new IllegalArgumentException();
+                throw new BadArgument("project_only must be true or false.");
             projectOnly = args.has("project_only") && args.get("project_only").getAsBoolean();
         }
 
@@ -172,8 +184,13 @@ public final class RunTools {
         private static String text(JsonObject args, String name, int maxBytes) {
             String value = text(args, name);
             if (value != null && value.getBytes(StandardCharsets.UTF_8).length > maxBytes)
-                throw new IllegalArgumentException();
+                throw new BadArgument(name + " is too long.");
             return value;
+        }
+
+        private static void check(String name, String value, int maxChars) {
+            if (value != null && (value.isEmpty() || value.length() > maxChars))
+                throw new BadArgument(name + " must hold 1 to " + maxChars + " characters.");
         }
 
         /** The call as the assistant message the conversation repeats back to the model. */
@@ -186,6 +203,13 @@ public final class RunTools {
             call.addProperty("type", "function");
             call.add("function", function);
             return call;
+        }
+    }
+
+    /** An argument the tool does not take; the message is for the model and quotes no value. */
+    private static final class BadArgument extends IllegalArgumentException {
+        BadArgument(String message) {
+            super(message);
         }
     }
 
@@ -229,7 +253,7 @@ public final class RunTools {
                 throw new IllegalArgumentException();
             category = "name";
             String name = ModelClient.string(function, "name");
-            if (!REQUIRED.containsKey(name)) throw new IllegalArgumentException();
+            if (!name.matches("[A-Za-z0-9_-]{1,64}")) throw new IllegalArgumentException();
             category = "arguments type";
             String arguments = ModelClient.string(function, "arguments");
             category = "arguments json";
@@ -242,19 +266,57 @@ public final class RunTools {
             } catch (IOException malformed) {
                 throw new IllegalArgumentException(malformed);
             }
-            category = "arguments fields";
-            Set<String> allowed = new java.util.HashSet<>(REQUIRED.get(name));
-            allowed.addAll(OPTIONAL.getOrDefault(name, Set.of()));
-            if (!args.keySet().containsAll(REQUIRED.get(name))
-                    || !allowed.containsAll(args.keySet())) throw new IllegalArgumentException();
-            category = "arguments values";
-            if (!ASK.equals(name) && !UPDATE_PLAN.equals(name))
-                for (JsonElement value : args.asMap().values())
-                    if (!(value instanceof JsonPrimitive)) throw new IllegalArgumentException();
-            return new Call(id, name, arguments.trim().isEmpty() ? "{}" : arguments, args);
+            return checked(id, name, arguments.trim().isEmpty() ? "{}" : arguments, args);
         } catch (RuntimeException malformed) {
             throw new InvalidCall(category);
         }
+    }
+
+    /**
+     * The call, or one whose {@link Call#problem} tells the model what to correct: a wrong tool
+     * name or argument is the model's to fix, so it does not end the run.
+     */
+    private static Call checked(String id, String name, String arguments, JsonObject args) {
+        if (!REQUIRED.containsKey(name))
+            return new Call(
+                    id,
+                    name,
+                    "There is no tool named "
+                            + name
+                            + ". The tools are "
+                            + String.join(", ", new TreeSet<>(REQUIRED.keySet()))
+                            + ".");
+        try {
+            Set<String> allowed = new java.util.HashSet<>(REQUIRED.get(name));
+            allowed.addAll(OPTIONAL.getOrDefault(name, Set.of()));
+            if (!args.keySet().containsAll(REQUIRED.get(name))
+                    || !allowed.containsAll(args.keySet()))
+                throw new BadArgument("Its arguments are not the ones it takes.");
+            if (!ASK.equals(name) && !UPDATE_PLAN.equals(name))
+                for (JsonElement value : args.asMap().values())
+                    if (!(value instanceof JsonPrimitive))
+                        throw new BadArgument("Each argument must be a single value.");
+            return new Call(id, name, arguments, args);
+        } catch (RuntimeException wrong) {
+            Set<String> optional = OPTIONAL.getOrDefault(name, Set.of());
+            return new Call(
+                    id,
+                    name,
+                    name
+                            + " did not run. "
+                            + (wrong instanceof BadArgument
+                                    ? wrong.getMessage()
+                                    : "An argument has the wrong type or is out of range.")
+                            + " Required: "
+                            + listed(REQUIRED.get(name))
+                            + ". Optional: "
+                            + listed(optional)
+                            + ". Correct the call and send it again.");
+        }
+    }
+
+    private static String listed(Set<String> names) {
+        return names.isEmpty() ? "none" : String.join(", ", new TreeSet<>(names));
     }
 
     /** The tool definitions sent with every request of a run. */
@@ -301,7 +363,7 @@ public final class RunTools {
                 tool(
                         EDIT_FILE,
                         "Replace one exact piece of a file's text. old_text must occur exactly once"
-                                + " in the file; include enough surrounding lines to make it unique.",
+                            + " in the file; include enough surrounding lines to make it unique.",
                         "path",
                         "string",
                         "Project path",
@@ -538,6 +600,7 @@ public final class RunTools {
         return tool(
                 UPDATE_PLAN,
                 "Show the person your plan for a big job as a checklist they watch while you work."
+                        + " Word each step as what the app gains, in everyday words."
                         + " Each call replaces the whole list: send every step again with where it"
                         + " stands.",
                 properties);

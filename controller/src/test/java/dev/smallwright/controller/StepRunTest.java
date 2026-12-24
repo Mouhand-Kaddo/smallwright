@@ -1,19 +1,23 @@
 package dev.smallwright.controller;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.*;
+
+import static java.nio.charset.StandardCharsets.UTF_8;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.controller.ui.StepLog;
-import java.util.ArrayList;
-import java.util.List;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /** A run driven by scripted model replies against a real project store; builds are simulated. */
 public final class StepRunTest {
@@ -156,6 +160,30 @@ public final class StepRunTest {
         assertEquals("Read MainActivity.java", shown.get(1).getText());
         assertEquals(StepKind.DONE, shown.get(1).getKind());
         assertEquals(0, source.revision());
+        assertEquals(RunJournal.State.ANSWERED, state());
+    }
+
+    @Test
+    public void aWrongToolCallComesBackToTheModelAndKeepsItsEarlierEdits() throws Exception {
+        source();
+        ScriptedModel model =
+                new ScriptedModel()
+                        .calls("write_file", args("path", "assets/note.txt", "content", "kept"))
+                        .calls("run_shell", args("command", "ls"), "list_files", "{}")
+                        .calls("ask", args("title", "x"))
+                        .calls("read_file", args("file", "assets/note.txt"))
+                        .calls("read_file", args("path", "assets/note.txt"))
+                        .answer("Done.");
+        StepRun.Outcome outcome = run(model, noBuild());
+        assertEquals("Done.", outcome.reply);
+        assertEquals(6, outcome.requests);
+        assertNull(outcome.round);
+        String sent = model.messages(5).toString();
+        assertTrue(sent, sent.contains("There is no tool named run_shell"));
+        assertTrue(sent, sent.contains("Required: questions."));
+        assertTrue(sent, sent.contains("Required: path. Optional: limit, offset."));
+        assertTrue(model.lastToolResult(5).contains("kept"));
+        assertEquals("kept", stored("assets/note.txt"));
         assertEquals(RunJournal.State.ANSWERED, state());
     }
 
@@ -678,6 +706,19 @@ public final class StepRunTest {
     }
 
     @Test
+    public void aBuildThatFailsOutsideTheJavaCodeShowsWhyInItsStep() throws Exception {
+        source();
+        ScriptedModel script =
+                new ScriptedModel().calls("build", "{}").answer("The app is too large.");
+        run(script, builds(new java.io.IOException("ERROR: Generated APK exceeds size limit")));
+        Step failedBuild = shown().get(0);
+        assertEquals("The build failed", failedBuild.getText());
+        assertEquals(
+                "The app or one of its files is too large. An app may be at most 32 MB.",
+                failedBuild.getDetail());
+    }
+
+    @Test
     public void aRunWhoseLastBuildFailedEndsWithoutAnApp() throws Exception {
         source();
         ScriptedModel script =
@@ -813,7 +854,10 @@ public final class StepRunTest {
     public void errorsInAnyJavaFileComeBackWithTheirPathAndLine() throws Exception {
         source();
         String screen =
-                "package dev.smallwright.generated.counter.ui;\n\nclass ListScreen {\n  int size() { return itms.size(); }\n}\n";
+                "package dev.smallwright.generated.counter.ui;\n\n"
+                        + "class ListScreen {\n"
+                        + "  int size() { return itms.size(); }\n"
+                        + "}\n";
         ScriptedModel script =
                 new ScriptedModel()
                         .calls("write_file", args("path", SCREEN, "content", screen), "build", "{}")
@@ -861,7 +905,8 @@ public final class StepRunTest {
                                         DETAIL,
                                         "content",
                                         "package dev.smallwright.generated.counter;\n"
-                                                + "class DetailActivity extends android.app.Activity {}\n"))
+                                            + "class DetailActivity extends android.app.Activity"
+                                            + " {}\n"))
                         .calls("build", "{}")
                         .answer("Added a second screen.");
         StepRun.Outcome outcome = run(script, builds(OK));

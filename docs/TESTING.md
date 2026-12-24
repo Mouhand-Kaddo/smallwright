@@ -164,7 +164,7 @@ emulators: `./scripts/run-portable-signer-store-test.sh 31` (or `36`) checks
 Android Keystore wrapping, tamper/missing-key failure and a valid public
 lineage with test-only identities.
 
-Backups ([ADR 0011](adr/0011-one-encrypted-backup-of-every-project.md)) have
+Backups ([ADR 0012](adr/0012-one-encrypted-backup-of-every-project.md)) have
 host tests in `BackupArchiveTest` and `BackupRestoreTest`. After assembling the
 controller debug and androidTest APKs, `./scripts/run-backup-test.sh SERIAL`
 backs up a disposable project with its real Keystore-wrapped signer, deletes

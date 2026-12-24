@@ -97,6 +97,7 @@ private fun Home(ui: UiState, transcriptScroll: ScrollState, covered: Boolean) {
     ) {
         TopBar(ui)
         StatusLine(ui)
+        FixNeeded(ui)
         WorkerNeeded(ui)
         PlatformNeeded(ui)
         Rule()

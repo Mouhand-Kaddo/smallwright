@@ -75,5 +75,3 @@ Updated 2026-11-02. The app is renamed Smallwright (`dev.smallwright.*`).
   origin.
 - Tested on one phone only.
 - No licenses screen in the app.
-- When a reinstall meets an app built with the old project keys, the build is
-  refused at signing, but the screen only says "Local build failed".

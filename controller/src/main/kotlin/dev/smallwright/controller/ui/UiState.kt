@@ -336,6 +336,8 @@ class UiState {
     var platformMessage by mutableStateOf("")
     var platformNeededNote by mutableStateOf(false)
     var worker by mutableStateOf(WorkerState.READY)
+    /** The one tap that fixes the failure in the status message, or null. */
+    var fix by mutableStateOf<Fix?>(null)
 
     var model by mutableStateOf(ModelChoice.DEFAULT, referentialEqualityPolicy())
     var models by mutableStateOf(listOf<ModelChoice>())
@@ -351,6 +353,7 @@ class UiState {
     var onFinishOnboarding: Runnable = Runnable {}
     var onGetPlatform: Runnable = Runnable {}
     var onInstallWorker: Runnable = Runnable {}
+    var onFix: Consumer<Fix> = Consumer {}
     var onToggleStopWhenStuck: Runnable = Runnable {}
     var onToggleAskBeforeLibraries: Runnable = Runnable {}
     var onToggleAskBeforeSkills: Runnable = Runnable {}

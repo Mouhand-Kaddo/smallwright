@@ -2,24 +2,28 @@ package dev.smallwright.controller;
 
 import static dev.smallwright.libraries.MavenFixture.dependencies;
 import static dev.smallwright.libraries.MavenFixture.dependency;
+
 import static org.junit.Assert.*;
 
 import com.google.gson.JsonObject;
+
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.controller.ui.StepLog;
 import dev.smallwright.libraries.MavenFixture;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
+
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 /** The library tools in a run, against a local fixture of the two Maven repositories. */
 public final class LibraryRunTest {
@@ -124,14 +128,7 @@ public final class LibraryRunTest {
         assertEquals("Also com.google.errorprone:error_prone_annotations 2.48.0", step.getDetail());
         assertEquals(1, outcome.revision);
         assertEquals("com.google.code.gson:gson:2.14.0\n", list());
-        assertTrue(
-                model.messages(0).get(0).getAsJsonObject().get("content").getAsString(),
-                model.messages(0)
-                        .get(0)
-                        .getAsJsonObject()
-                        .get("content")
-                        .getAsString()
-                        .contains("add_library"));
+        assertTrue(model.sent.get(0).getAsJsonArray("tools").toString().contains("add_library"));
     }
 
     @Test
@@ -237,8 +234,8 @@ public final class LibraryRunTest {
         fixture.putRaw(
                 "search",
                 "select?q=gson&rows=10&wt=json",
-                ("{\"response\":{\"docs\":[{\"g\":\"com.google.code.gson\",\"a\":\"gson\","
-                                + "\"latestVersion\":\"2.14.0\"},{\"g\":\"bad group\",\"a\":\"x\"}]}}")
+                ("{\"response\":{\"docs\":[{\"g\":\"com.google.code.gson\",\"a\":\"gson\",\"latestVersion\":\"2.14.0\"},{\"g\":\"bad"
+                     + " group\",\"a\":\"x\"}]}}")
                         .getBytes(StandardCharsets.UTF_8));
         fixture.putRaw(
                 "google",

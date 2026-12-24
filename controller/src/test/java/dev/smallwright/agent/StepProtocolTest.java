@@ -5,11 +5,13 @@ import static org.junit.Assert.*;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+
+import org.junit.Test;
+
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import org.junit.Test;
 
 /** One request of a run over a fake connection: tool calls parsed, bad replies refused. */
 public final class StepProtocolTest {
@@ -189,23 +191,21 @@ public final class StepProtocolTest {
         assertEquals("https://example.com/a", parsed.calls.get(0).url);
         assertEquals(1, parsed.calls.get(0).offset);
         assertEquals(16001, parsed.calls.get(1).offset);
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "fetch_web", "{}"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(
+        assertCorrected("not the ones it takes", problem(calls(call("a", "fetch_web", "{}"))));
+        assertCorrected(
+                "not the ones it takes",
+                problem(
                         calls(
                                 call(
                                         "a",
                                         "fetch_web",
                                         "{\"url\":\"https://example.com\",\"headers\":\"x\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "fetch_web", "{\"url\":\" \"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "fetch_web", "{\"url\":\" \"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
@@ -213,9 +213,9 @@ public final class StepProtocolTest {
                                         "{\"url\":\"https://example.com/"
                                                 + "a".repeat(RunTools.MAX_URL_CHARS)
                                                 + "\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
@@ -341,6 +341,20 @@ public final class StepProtocolTest {
                 bounded.getBytes(StandardCharsets.UTF_8).length <= ModelClient.MAX_REASONING_BYTES);
     }
 
+    private static void assertCorrected(String why, String problem) {
+        assertTrue(problem, problem.contains(why));
+        assertFalse(problem, problem.contains("argument-marker"));
+    }
+
+    /** What the model is told about its first call, which must not be able to run. */
+    private static String problem(JsonObject reply) throws Exception {
+        RunTools.Call call = send(reply).calls.get(0);
+        assertNotNull(call.problem);
+        assertEquals("{}", call.arguments);
+        assertNull(call.path);
+        return call.problem;
+    }
+
     private static JsonObject message(JsonObject reply) {
         return reply.getAsJsonArray("choices").get(0).getAsJsonObject().getAsJsonObject("message");
     }
@@ -393,47 +407,48 @@ public final class StepProtocolTest {
     }
 
     @Test
-    public void refusesWrongToolsAndMalformedCallsWithoutEchoingThem() {
-        assertEquals(
-                "Invalid model response (tool name)",
-                refusal(calls(call("a", "replace_source", "{\"content\":\"argument-marker\"}"))));
-        assertEquals(
-                "Invalid model response (tool name)",
-                refusal(calls(call("a", "run_shell", "{\"command\":\"argument-marker\"}"))));
+    public void wrongToolsAndArgumentsComeBackToTheModelAndBrokenCallsAreRefused()
+            throws Exception {
+        assertCorrected(
+                "There is no tool named",
+                problem(calls(call("a", "replace_source", "{\"content\":\"argument-marker\"}"))));
+        assertCorrected(
+                "There is no tool named",
+                problem(calls(call("a", "run_shell", "{\"command\":\"argument-marker\"}"))));
         assertEquals(
                 "Invalid model response (tool arguments json)",
                 refusal(calls(call("a", "write_file", "{\"path\":\"argument-marker"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(
+        assertCorrected(
+                "not the ones it takes",
+                problem(
                         calls(
                                 call(
                                         "a",
                                         "read_file",
                                         "{\"path\":\"x\",\"extra\":\"argument-marker\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "edit_file", "{\"path\":\"argument-marker\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "delete_file", "{\"path\":7}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "read_file", "{\"path\":\"x\",\"limit\":5000}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "read_file", "{\"path\":\"x\",\"offset\":0}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected(
+                "not the ones it takes",
+                problem(calls(call("a", "edit_file", "{\"path\":\"argument-marker\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "delete_file", "{\"path\":7}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "read_file", "{\"path\":\"x\",\"limit\":5000}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "read_file", "{\"path\":\"x\",\"offset\":0}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
                                         "read_file",
                                         "{\"path\":{\"nested\":\"argument-marker\"}}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "read_file", "{\"path\":\"\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "read_file", "{\"path\":\"\"}"))));
         assertEquals(
                 "Invalid model response (tool id)",
                 refusal(calls(call("a", "list_files", "{}"), call("a", "build", "{}"))));
@@ -451,15 +466,13 @@ public final class StepProtocolTest {
                 send(calls(call("a", "make_app_icon", "{\"description\":\"A green leaf\"}")));
         assertEquals("make_app_icon", parsed.calls.get(0).name);
         assertEquals("A green leaf", parsed.calls.get(0).description);
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "make_app_icon", "{}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "make_app_icon", "{\"description\":\"\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected("not the ones it takes", problem(calls(call("a", "make_app_icon", "{}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "make_app_icon", "{\"description\":\"\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
@@ -491,21 +504,19 @@ public final class StepProtocolTest {
         assertEquals("Paint#setFlags", parsed.calls.get(0).symbol);
         assertEquals(1, parsed.calls.get(0).offset);
         assertEquals(151, parsed.calls.get(1).offset);
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "lookup_code", "{}"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "lookup_code", "{\"symbol\":\"Paint\",\"path\":\"x\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "lookup_code", "{\"symbol\":\"\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "lookup_code", "{\"symbol\":\"Paint\",\"offset\":0}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected("not the ones it takes", problem(calls(call("a", "lookup_code", "{}"))));
+        assertCorrected(
+                "not the ones it takes",
+                problem(calls(call("a", "lookup_code", "{\"symbol\":\"Paint\",\"path\":\"x\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "lookup_code", "{\"symbol\":\"\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "lookup_code", "{\"symbol\":\"Paint\",\"offset\":0}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
@@ -556,18 +567,18 @@ public final class StepProtocolTest {
         assertEquals(ImageClient.Shape.WIDE, parsed.calls.get(0).shape);
         assertEquals(ImageClient.Shape.TALL, parsed.calls.get(1).shape);
         assertEquals(ImageClient.Shape.SQUARE, parsed.calls.get(2).shape);
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(
                         calls(
                                 call(
                                         "a",
                                         "make_image",
                                         "{\"name\":\"beach\",\"description\":\"A beach\","
                                                 + "\"shape\":\"round\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(
+        assertCorrected(
+                "not the ones it takes",
+                problem(
                         calls(
                                 call(
                                         "a",
@@ -708,18 +719,17 @@ public final class StepProtocolTest {
                                 call(
                                         "b",
                                         "update_plan",
-                                        "{\"steps\":[{\"text\":\"Make it\",\"status\":\"doing\"}]}")));
+                                        "{\"steps\":[{\"text\":\"Make"
+                                                + " it\",\"status\":\"doing\"}]}")));
         assertEquals("For: me.\n- Dark", parsed.calls.get(0).brief);
         assertEquals("update_plan", parsed.calls.get(1).name);
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "update_plan", "{}"))));
-        assertEquals(
-                "Invalid model response (tool arguments fields)",
-                refusal(calls(call("a", "write_brief", "{\"text\":\"x\",\"title\":\"y\"}"))));
-        assertEquals(
-                "Invalid model response (tool arguments values)",
-                refusal(calls(call("a", "write_brief", "{\"text\":{\"a\":1}}"))));
+        assertCorrected("not the ones it takes", problem(calls(call("a", "update_plan", "{}"))));
+        assertCorrected(
+                "not the ones it takes",
+                problem(calls(call("a", "write_brief", "{\"text\":\"x\",\"title\":\"y\"}"))));
+        assertCorrected(
+                "Correct the call and send it again.",
+                problem(calls(call("a", "write_brief", "{\"text\":{\"a\":1}}"))));
 
         JsonObject brief = null;
         JsonObject plan = null;

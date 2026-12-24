@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-12-24 Dubai. The full history up to 2026-10-25 is in
+Updated 2026-12-24. The full history up to 2026-10-25 is in
 [STATUS-2026-10-25.md](STATUS-2026-10-25.md) and, before that,
 [STATUS-2026-10-02.md](STATUS-2026-10-02.md). Execution boundaries are in
 [AGENTS.md](../AGENTS.md); standing approvals in
@@ -18,8 +18,10 @@ Updated 2026-12-24 Dubai. The full history up to 2026-10-25 is in
   ([ADR 0009](adr/0009-openai-compatible-model-servers.md)).
 - The phone builds ordinary multi-file Java/XML Android apps on the Galaxy A33,
   in a separate worker app without Internet access, against Google's Android
-  platform files downloaded at setup. The builder (Kotlin/Compose) interviews
-  first for new apps, plans, works in steps until the model is done, runs in
+  platform files downloaded at setup. The builder (Kotlin/Compose) leaves
+  asking, planning and checking to the model
+  ([ADR 0011](adr/0011-the-model-decides-how-to-work.md)), works in steps until
+  the model is done, runs in
   the background with notifications, can make icons and pictures, look things
   up, read crash reports, look at the running app, and undo its last change.
 - The user did hands-on testing of the current builder on the A33 and reported
@@ -30,11 +32,18 @@ Updated 2026-12-24 Dubai. The full history up to 2026-10-25 is in
 ## Latest verification
 
 - 2026-12-24, host only: one encrypted backup of every project replaces the
-  recovery file ([ADR 0011](adr/0011-one-encrypted-backup-of-every-project.md)).
-  769 controller and 91 worker tests pass, lint has 0 errors, and the debug and
+  recovery file ([ADR 0012](adr/0012-one-encrypted-backup-of-every-project.md)).
+  781 controller and 91 worker tests pass with main merged in, lint has 0 errors, and the debug and
   androidTest APKs build. It has not run on a phone or emulator yet: the
   Keystore probe (`scripts/run-backup-test.sh`), the file pickers and an update
   over an installed app after a restore are still to be checked on the A33.
+
+- 2026-12-24, host only, not yet on a phone: a failed build or install shows a
+  short reason and one button that fixes it (`FailureHelp`, `Fix`), and a build
+  the worker dropped is retried by itself (`BuildRetry`). Replacing an app or
+  worker signed with another key uses Android's uninstall prompt, which needs
+  the new `REQUEST_DELETE_PACKAGES` permission. 794 controller tests pass; lint
+  and the format check were not run.
 
 - 2026-11-09, A33, debug builds beside the release app: presses show, folded
   steps open in place, the menu keeps the finger's speed, and right-to-left

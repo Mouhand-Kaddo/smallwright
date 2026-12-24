@@ -79,7 +79,7 @@ final class ActiveWorkerStopProbe {
             if ("prepare".equals(phase)) {
                 mark(inst, "CREATE_PROJECT");
                 String title = "Active worker Stop fixture";
-                Ui.openMenu(inst, activity);
+                Ui.openApps(inst, activity);
                 visible(inst, activity, Labels.NEW_PROJECT);
                 android.view.accessibility.AccessibilityNodeInfo input =
                         PhoneAlphaCounterProbe.waitNode(

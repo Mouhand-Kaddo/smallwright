@@ -371,7 +371,7 @@ final class BackupSettings {
                                 if (!activity.isDestroyed()) host.projectsRestored();
                             });
                 },
-                "Could not restore the backup. Projects that were restored are in the menu.");
+                "Could not restore the backup. Projects that were restored are in your list of apps.");
     }
 
     /** Tells when the last backup was made and which projects it does not hold. */

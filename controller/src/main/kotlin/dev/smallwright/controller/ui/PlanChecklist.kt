@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,9 +22,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.smallwright.agent.RunPlan
 
@@ -33,7 +29,7 @@ import dev.smallwright.agent.RunPlan
 internal fun withoutPlan(steps: List<Step>): List<Step> = steps.filter { it.kind != StepKind.PLAN }
 
 /**
- * The newest plan among [steps] as one line, a cell per step and how many are done; tapping it
+ * The newest plan among [steps] as one line, a block per step and how many are done; tapping it
  * lists the steps with their marks. Shows nothing when the run made no plan.
  */
 @Composable
@@ -43,7 +39,8 @@ internal fun PlanChecklist(steps: List<Step>) {
     var open by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth()
+            Modifier.snug()
+                .fillMaxWidth()
                 .semantics {
                     contentDescription = planDescription(plan)
                     stateDescription = if (open) "expanded" else "collapsed"
@@ -54,33 +51,24 @@ internal fun PlanChecklist(steps: List<Step>) {
                 ) {
                     open = !open
                 }
-                .heightIn(min = 48.dp)
-                .padding(vertical = 14.dp),
+                .heightIn(min = 48.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Blocks(plan.items.size, Modifier.weight(1f)) { index ->
+                val status = plan.items[index].status
+                if (status == RunPlan.Status.TODO) Ink.panel else tone(status)
+            }
             BasicText(
-                if (open) "▾" else foldedMark(),
-                Modifier.width(20.dp).clearAndSetSemantics {},
-                style = Type.body.copy(color = Ink.dim),
-            )
-            BasicText(
-                buildAnnotatedString {
-                    for (item in plan.items) {
-                        val todo = item.status == RunPlan.Status.TODO
-                        withStyle(SpanStyle(color = if (todo) Ink.rule else tone(item.status))) {
-                            append(if (todo) "░" else "█")
-                        }
-                    }
-                    append("  ")
-                    withStyle(SpanStyle(color = Ink.text)) { append(plan.progress()) }
-                },
+                plan.progress(),
                 Modifier.clearAndSetSemantics {},
-                style = Type.body,
+                style = Type.code.copy(color = Ink.dim),
             )
+            FoldMark(open)
         }
         AnimatedVisibility(open, enter = Reveal, exit = Fold) {
             Column(
-                Modifier.padding(start = 20.dp, bottom = 8.dp),
+                Modifier.padding(top = 4.dp, bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 for (item in plan.items) {
@@ -92,12 +80,12 @@ internal fun PlanChecklist(steps: List<Step>) {
                         BasicText(
                             item.status.mark,
                             Modifier.padding(end = 8.dp),
-                            style = Type.body.copy(color = tone(item.status)),
+                            style = Type.code.copy(color = tone(item.status)),
                         )
                         BasicText(
                             item.text,
                             style =
-                                Type.body.copy(
+                                Type.code.copy(
                                     color =
                                         if (item.status == RunPlan.Status.DONE) Ink.dim
                                         else Ink.text,

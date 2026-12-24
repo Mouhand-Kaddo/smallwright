@@ -67,7 +67,7 @@ final class ReceiptWriteRecoveryProbe {
             awaitWorker(inst, ui);
             if ("prepare".equals(phase)) {
                 stage = "CREATE_PROJECT";
-                Ui.openMenu(inst, ui);
+                Ui.openApps(inst, ui);
                 visible(inst, ui, Labels.NEW_PROJECT);
                 android.view.accessibility.AccessibilityNodeInfo input =
                         PhoneAlphaCounterProbe.waitNode(inst, ui, "android.widget.EditText", null);

@@ -31,6 +31,17 @@ Updated 2026-12-24. The full history up to 2026-10-25 is in
 
 ## Latest verification
 
+- 2026-12-24, host only, not yet on a phone: the controller has a new look with
+  an apps list in place of the sidebar
+  ([ADR 0001, last update](adr/0001-terminal-controller-ui-in-compose.md)).
+  Every screen was drawn on the host from fixed data, also right to left and on
+  a small screen with large text, and the real activity was tapped through its
+  apps, chats and tools. 795 controller, 91 worker and 5 protocol tests pass
+  and lint has 0 errors. Formatting was checked against `main`, because the
+  Spotless ratchet commit is no longer in the history. The phone probes were
+  changed to match and only compiled. The README pictures and GIF still show
+  the old look.
+
 - 2026-12-24, host only: one encrypted backup of every project replaces the
   recovery file ([ADR 0012](adr/0012-one-encrypted-backup-of-every-project.md)).
   781 controller and 91 worker tests pass with main merged in, lint has 0 errors, and the debug and

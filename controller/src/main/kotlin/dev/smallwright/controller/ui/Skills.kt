@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun SkillsSection(ui: UiState) {
     LaunchedEffect(Unit) { ui.onShowSkills.run() }
-    Heading("skills")
+    Heading("Skills")
     BasicText(
         "Skills are instructions for the builder. Steps that need tools the builder doesn't " +
             "have are skipped.",
@@ -51,7 +51,7 @@ internal fun SkillsSection(ui: UiState) {
     )
     TerminalButton(
         ui.findSkills,
-        tone = Ink.prompt,
+        tone = Ink.bright,
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
     )
     val message = remember { BringIntoViewRequester() }
@@ -90,7 +90,7 @@ internal fun SkillsSection(ui: UiState) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 TerminalButton(ui.replaceSkills, tone = Ink.prompt)
-                TerminalButton(ui.cancelSkills, tone = Ink.dim)
+                TerminalButton(ui.cancelSkills, tone = Ink.text)
             }
         }
     }
@@ -108,7 +108,7 @@ internal fun SkillsSection(ui: UiState) {
     }
     if (ui.skills.isNotEmpty()) {
         BasicText(
-            "added",
+            "Added",
             Modifier.padding(top = 20.dp),
             style = Type.small.copy(color = Ink.dim),
         )
@@ -140,10 +140,10 @@ private fun SkillLine(
             BasicText(
                 if (skill.on) "[x]" else "[ ]",
                 Modifier.padding(end = 12.dp),
-                style = Type.body.copy(color = if (skill.on) Ink.done else Ink.dim),
+                style = Type.line.copy(color = if (skill.on) Ink.prompt else Ink.dim),
             )
             Column {
-                BasicText(skill.name, style = Type.body.copy(color = Ink.text))
+                BasicText(skill.name, style = Type.line.copy(color = Ink.text))
                 BasicText(
                     skill.description,
                     style = Type.small.copy(color = Ink.dim),
@@ -172,7 +172,7 @@ private fun SkillLine(
                     .clickable(role = Role.Button, onClick = onRemove)
                     .heightIn(min = 48.dp)
                     .padding(start = 16.dp, top = 4.dp),
-                style = Type.body.copy(color = Ink.failed),
+                style = Type.line.copy(color = Ink.failed),
             )
         }
     }

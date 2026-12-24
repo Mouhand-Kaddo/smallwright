@@ -91,7 +91,7 @@ final class ManualBuildOriginProbe {
                 String captured =
                         value(instrumentation, activity, "selectedChat", ChatStore.Chat.class).id;
                 stage = "NEW_CHAT_UI";
-                Ui.openMenu(instrumentation, activity);
+                Ui.openChats(instrumentation, activity);
                 ActiveWorkerStopProbe.visible(instrumentation, activity, Labels.NEW_CHAT);
                 String browsed =
                         value(instrumentation, activity, "selectedChat", ChatStore.Chat.class).id;

@@ -1,19 +1,21 @@
 package dev.smallwright.controller.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +27,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -32,35 +35,37 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dev.smallwright.agent.ReasoningLevel
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun ControllerScreen(ui: UiState) {
@@ -73,99 +78,162 @@ fun ControllerScreen(ui: UiState) {
                 ui.modelPageOpen -> ModelPage(ui)
                 ui.toolsOpen -> ToolsPage(ui)
                 ui.settingsOpen -> SettingsPage(ui)
-                else -> {
-                    Home(ui, transcriptScroll, covered = ui.menuOpen)
-                    if (ui.menuOpen) Sidebar(ui)
-                }
+                else -> AppsOrChat(ui, transcriptScroll)
             }
         }
     }
 }
 
 /**
- * The home screen. It is not composed while a page is open; its scroll position is kept outside so
- * coming back lands where the person left. While the menu [covered] it, it stays in sight but is
- * not read out.
+ * The list of apps, or the chat of the open one. The chat comes in from the end edge over a few
+ * points and leaves the same way, unless the phone has animations turned off.
  */
 @Composable
-private fun Home(ui: UiState, transcriptScroll: ScrollState, covered: Boolean) {
-    Column(
-        Modifier.fillMaxSize()
-            .then(if (covered) Modifier.clearAndSetSemantics {} else Modifier)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding(),
-    ) {
-        TopBar(ui)
-        StatusLine(ui)
-        FixNeeded(ui)
-        WorkerNeeded(ui)
-        PlatformNeeded(ui)
-        Rule()
-        Conversation(ui, transcriptScroll, Modifier.weight(1f))
-        Rule()
-        PromptLine(ui)
+private fun AppsOrChat(ui: UiState, transcriptScroll: ScrollState) {
+    if (!animationsOn()) {
+        if (ui.appsOpen) AppsPage(ui) else ChatPage(ui, transcriptScroll)
+        return
+    }
+    AnimatedContent(
+        ui.appsOpen,
+        transitionSpec = {
+            val apart = { width: Int -> width / 12 }
+            val towards =
+                if (targetState) AnimatedContentTransitionScope.SlideDirection.End
+                else AnimatedContentTransitionScope.SlideDirection.Start
+            (slideIntoContainer(towards, tween(220, easing = EaseOut), apart) +
+                    fadeIn(tween(160, easing = EaseOut)))
+                .togetherWith(fadeOut(tween(90, easing = LinearEasing)))
+        },
+        label = "page",
+    ) { apps ->
+        if (apps) AppsPage(ui) else ChatPage(ui, transcriptScroll)
     }
 }
 
 /**
- * The menu icon, then the project name. Tapping the name opens the menu; a long press opens the
- * project tools.
+ * One app's chat. It is not composed while a page is open; its scroll position is kept outside so
+ * coming back lands where the person left. While the list of chats covers it, it stays in sight but
+ * is not read out.
  */
 @Composable
-private fun TopBar(ui: UiState) {
-    val picker = ui.projectPicker
-    val name = picker.items.getOrNull(picker.selectedItemPosition) ?: "no project"
-    Row(
-        Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MenuIcon { ui.menuOpen = true }
+private fun ChatPage(ui: UiState, transcriptScroll: ScrollState) {
+    BackHandler { ui.appsOpen = true }
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
+        Column(
+            Modifier.fillMaxSize()
+                .then(if (ui.chatsOpen) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            ChatHeader(ui)
+            if (ui.fix == null) StatusLine(ui)
+            WorkerNeeded(ui)
+            if (
+                ui.platformNeededNote &&
+                    ui.platform != PlatformState.DONE &&
+                    ui.fix != Fix.GET_PLATFORM
+            )
+                GetPlatform(ui)
+            if (nothingSaid(ui)) {
+                FirstQuestion(ui, Modifier.weight(1f))
+                ModelLine(ui, Modifier.padding(start = 18.dp))
+            } else {
+                Conversation(ui, transcriptScroll, Modifier.weight(1f))
+            }
+            FixNeeded(ui)
+            PromptLine(ui)
+        }
+        if (ui.chatsOpen) ChatSwitcher(ui)
+    }
+}
+
+/** True in a chat with no messages yet and no run going on. */
+internal fun nothingSaid(ui: UiState): Boolean =
+    ui.transcript.isEmpty() && ui.live == null && !ui.openingProject
+
+/** The one line of an empty chat, in the middle of it. */
+@Composable
+private fun FirstQuestion(ui: UiState, modifier: Modifier) {
+    Box(modifier.fillMaxWidth().padding(horizontal = 24.dp), Alignment.CenterStart) {
         BasicText(
-            name,
-            Modifier.weight(1f)
-                .combinedClickable(
-                    role = Role.Button,
-                    onLongClickLabel = Labels.TOOLS,
-                    onLongClick = { ui.toolsOpen = true },
-                    onClick = { ui.menuOpen = true },
-                )
-                .padding(vertical = 8.dp),
-            style = Type.title.copy(color = Ink.text),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            if (ui.chatPicker.items.size > 1) "What should\nwe change?"
+            else "What should\nwe build?",
+            Modifier.padding(bottom = 40.dp).semantics { heading() },
+            style = Type.display.copy(color = Ink.bright),
         )
     }
 }
 
-/** Three bars, read out as Menu. */
+/** Back to the apps, the app's name over its chat's, which lists its chats, and its tools. */
 @Composable
-private fun MenuIcon(onClick: () -> Unit) {
-    Column(
-        Modifier.size(48.dp).clickable(role = Role.Button, onClick = onClick).semantics {
-            contentDescription = Labels.MENU
-        },
-        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun ChatHeader(ui: UiState) {
+    val picker = ui.projectPicker
+    val name = picker.items.getOrNull(picker.selectedItemPosition) ?: "no project"
+    val chats = ui.chatPicker
+    val chat = if (ui.openingProject) null else chats.items.getOrNull(chats.selectedItemPosition)
+    Row(
+        Modifier.fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 6.dp)
+            .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        repeat(3) { Box(Modifier.size(20.dp, 2.dp).background(Ink.text)) }
+        IconKey(Icon.BACK, Labels.APPS) { ui.appsOpen = true }
+        Column(
+            Modifier.weight(1f)
+                .clip(Corner.row)
+                .clickable(role = Role.Button, onClickLabel = Labels.SWITCH_CHAT) {
+                    ui.chatsOpen = true
+                }
+                .heightIn(min = 48.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BasicText(
+                    name,
+                    Modifier.weight(1f, fill = false),
+                    style = Type.title.copy(color = Ink.bright),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Mark(Icon.OPEN, 16.dp, Ink.dim, Modifier.padding(start = 6.dp))
+            }
+            if (chat != null)
+                BasicText(
+                    chat,
+                    style = Type.code.copy(color = Ink.dim),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+        }
+        IconKey(Icon.MORE, Labels.TOOLS, stroke = 3.6f) { ui.toolsOpen = true }
     }
 }
 
-/** The harness message, word for word, under the project name. */
+/** The harness message, word for word, or nothing while it only says that all is well. */
 @Composable
-private fun StatusLine(ui: UiState) {
+internal fun StatusLine(ui: UiState) {
     val message = ui.status.getText().substringAfter('\n', "")
-    if (message.isBlank()) return
+    if (message.isBlank() || isRoutine(message)) return
     BasicText(
         message,
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 12.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 12.dp),
         style = Type.small.copy(color = Ink.dim),
     )
 }
 
+/**
+ * Whether a harness message only reports a project opening or open and ready. The project tools
+ * show it with the rest; over the chat it would say nothing the person needs.
+ */
+fun isRoutine(message: String): Boolean =
+    message == "Opening saved project and checking recovery..." ||
+        message == "Connecting to isolated compiler worker..." ||
+        message.startsWith("Project: ") &&
+            (message.endsWith(" ready.") || message.endsWith("; connecting to compiler."))
+
 /** Offers the build worker this app carries while it is missing or older than this app. */
 @Composable
-private fun WorkerNeeded(ui: UiState) {
+internal fun WorkerNeeded(ui: UiState) {
     val label =
         when (ui.worker) {
             WorkerState.MISSING -> Labels.INSTALL_WORKER
@@ -173,111 +241,112 @@ private fun WorkerNeeded(ui: UiState) {
             WorkerState.READY,
             WorkerState.OTHER_KEY -> return
         }
-    BasicText(
-        "$label  >",
-        Modifier.fillMaxWidth()
-            .clickable(role = Role.Button) { ui.onInstallWorker.run() }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        style = Type.body.copy(color = Ink.waiting),
-    )
+    Needed(label) { ui.onInstallWorker.run() }
 }
 
-/** Shown after a Send that needed the Android platform files, until they are on the phone. */
+/** Offers the Android platform files, without which nothing can be built. */
 @Composable
-private fun PlatformNeeded(ui: UiState) {
-    if (!ui.platformNeededNote || ui.platform == PlatformState.DONE) return
-    BasicText(
-        Labels.GET_PLATFORM + "  >",
-        Modifier.fillMaxWidth()
-            .clickable(role = Role.Button) { ui.onboarding = OnboardingStep.PLATFORM }
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        style = Type.body.copy(color = Ink.waiting),
-    )
+internal fun GetPlatform(ui: UiState) {
+    Needed(Labels.GET_PLATFORM) { ui.onboarding = OnboardingStep.PLATFORM }
 }
 
+/** Something the person has to do before an app can be built. */
 @Composable
-internal fun Rule() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.rule))
+private fun Needed(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Dot(Ink.waiting)
+        BasicText(label, Modifier.weight(1f, false), style = Type.line.copy(color = Ink.waiting))
+        Mark(Icon.FOLDED, 16.dp, Ink.waiting)
+    }
+}
+
+/** The mark of a folded row, pointing the way the screen reads, or of an open one. */
+@Composable
+internal fun FoldMark(open: Boolean, modifier: Modifier = Modifier) {
+    Mark(if (open) Icon.OPEN else Icon.FOLDED, 14.dp, Ink.dim, modifier)
 }
 
 /**
- * [x] from the start edge: from the left, or from the right when the screen reads right to left.
- */
-internal fun DrawScope.fromStart(x: Float) =
-    if (layoutDirection == LayoutDirection.Rtl) size.width - x else x
-
-/** The mark of a folded row, pointing the way the screen reads: right, or left in Arabic. */
-@Composable
-internal fun foldedMark(): String =
-    if (LocalLayoutDirection.current == LayoutDirection.Rtl) "◂" else "▸"
-
-/**
- * The prompt. The pictures attached so far, a blue chevron and the person's words, then one row of
- * keys: add pictures, how much the model thinks, the model that will answer, and Send or Stop.
+ * The prompt, one line until the words need more: the pictures attached so far, a blue `>`, the
+ * person's words, a key that adds pictures, and Send or Stop.
  */
 @Composable
 private fun PromptLine(ui: UiState) {
-    Attachments(ui)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
-        verticalAlignment = Alignment.Top,
+    val hint = if (nothingSaid(ui)) FIRST_HINT else HINT
+    SideEffect { ui.modelRequest.hint = hint }
+    Column(
+        Modifier.fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, bottom = 16.dp)
+            .clip(Corner.panel)
+            .background(Ink.panel),
     ) {
-        BasicText(
-            ">",
-            Modifier.padding(end = 10.dp, top = 2.dp),
-            style = Type.title.copy(color = Ink.prompt),
-        )
-        Box(Modifier.weight(1f)) { TerminalField(ui.modelRequest, minLines = 1, prompt = true) }
-    }
-    Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, end = 12.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PictureKey(ui.attachImages)
-        if (ui.model.reasoning)
-            Box(
-                Modifier.size(48.dp)
-                    .clickable(role = Role.Button, onClickLabel = "Change thinking") {
-                        ui.reasoningOpen = !ui.reasoningOpen
-                    }
-                    .semantics { contentDescription = "Thinking: " + ui.reasoning.label() },
-                contentAlignment = Alignment.Center,
-            ) {
-                ThinkingMeter(ui.reasoning, Ink.prompt)
+        Attachments(ui)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 5.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Row(Modifier.weight(1f).padding(vertical = 13.dp)) {
+                BasicText(
+                    ">",
+                    Modifier.padding(top = 1.dp, end = 10.dp).clearAndSetSemantics {},
+                    style =
+                        Type.title.copy(
+                            color = Ink.prompt,
+                            fontSize = 18.sp,
+                            lineHeight = 30.sp,
+                        ),
+                )
+                Box(Modifier.weight(1f)) {
+                    TerminalField(ui.modelRequest, minLines = 1, prompt = true)
+                }
             }
-        ModelKey(ui, Modifier.weight(1f))
-        if (ui.stop.isEnabled) BlockKey(ui.stop, Ink.failed, solid = false, mark = StopSquare)
-        else
-            BlockKey(
-                ui.generate,
-                Ink.prompt,
-                solid = sendIsNext(ui),
-                mark = ArrowUp,
-            )
-    }
-    AnimatedVisibility(ui.reasoningOpen && ui.model.reasoning, enter = Reveal, exit = Fold) {
-        ThinkingChoice(ui)
+            IconKey(
+                Icon.PLUS,
+                ui.attachImages.label,
+                Modifier.padding(bottom = 4.dp),
+                size = 21.dp,
+                color = Ink.dim,
+                enabled = ui.attachImages.isEnabled,
+                stroke = 1.75f,
+            ) {
+                ui.attachImages.onClick.run()
+            }
+            Box(Modifier.padding(bottom = 4.dp)) {
+                if (ui.stop.isEnabled) StopKey(ui.stop)
+                else SendKey(ui.generate, ready = typing(ui))
+            }
+        }
     }
 }
 
+private const val HINT = "Message"
+private const val FIRST_HINT = "Describe your app"
+
 /**
- * The model that will answer. A long name is cut short, but never the mark that says it is free,
- * which tells it from a paid model of the same name. The name and its mark keep their English order
- * when the screen reads right to left.
+ * The model that will answer and how much it thinks, which open the model page. A long name is cut
+ * short, but never the mark that says it is free, which tells it from a paid model of the same
+ * name. The name and its mark keep their English order when the screen reads right to left.
  */
 @Composable
-private fun ModelKey(ui: UiState, modifier: Modifier) {
-    val style = Type.small.copy(color = Ink.dim)
+internal fun ModelLine(ui: UiState, modifier: Modifier = Modifier) {
+    val style = Type.code.copy(color = Ink.dim)
     Row(
         modifier
+            .clip(Corner.row)
             .clickable(role = Role.Button, onClickLabel = "Change model") {
                 ui.modelPageOpen = true
             }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 8.dp, vertical = 15.dp),
+            .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.Absolute.Left,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(
             ui.model.shortName(),
@@ -286,16 +355,11 @@ private fun ModelKey(ui: UiState, modifier: Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        if (ui.model.isFree()) BasicText(" (free)", style = style, maxLines = 1)
-    }
-}
-
-/** The four thinking levels in a row; picking one keeps it for the next Send. */
-@Composable
-private fun ThinkingChoice(ui: UiState) {
-    BackHandler { ui.reasoningOpen = false }
-    ChoiceRow(ReasoningLevel.entries.map { it.label() }, ui.reasoning.ordinal) {
-        ui.onPickReasoning.accept(ReasoningLevel.entries[it])
+        val rest =
+            (if (ui.model.isFree()) " (free)" else "") +
+                if (ui.model.reasoning) ", " + ui.reasoning.label() else ""
+        if (rest.isNotEmpty()) BasicText(rest, style = style, maxLines = 1)
+        Mark(Icon.OPEN, 14.dp, Ink.dim, Modifier.padding(start = 5.dp))
     }
 }
 
@@ -303,24 +367,35 @@ private fun ThinkingChoice(ui: UiState) {
 @Composable
 internal fun ChoiceRow(labels: List<String>, picked: Int, onPick: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        Modifier.fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .clip(Corner.button)
+            .background(Ink.panel)
+            .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         labels.forEachIndexed { index, label ->
             val current = index == picked
-            BasicText(
-                label,
+            Box(
                 Modifier.weight(1f)
+                    .clip(Corner.row)
+                    .then(if (current) Modifier.background(Ink.raised) else Modifier)
                     .selectable(selected = current, role = Role.RadioButton) { onPick(index) }
-                    .then(if (current) Modifier.background(Ink.panel) else Modifier)
                     .heightIn(min = 48.dp)
-                    .padding(vertical = 14.dp),
-                style =
-                    Type.small.copy(
-                        color = if (current) Ink.prompt else Ink.text,
-                        textAlign = TextAlign.Center,
-                    ),
-            )
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                BasicText(
+                    label,
+                    style =
+                        Type.code.copy(
+                            color = if (current) Ink.bright else Ink.text,
+                            textAlign = TextAlign.Center,
+                        ),
+                    maxLines = 1,
+                    autoSize = TextAutoSize.StepBased(8.sp, Type.code.fontSize, 0.5.sp),
+                )
+            }
         }
     }
 }
@@ -330,7 +405,7 @@ internal fun ChoiceRow(labels: List<String>, picked: Int, onPick: (Int) -> Unit)
 private fun Attachments(ui: UiState) {
     if (ui.attachments.isEmpty()) return
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
+        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         ui.attachments.forEachIndexed { index, image ->
@@ -342,14 +417,16 @@ private fun Attachments(ui: UiState) {
                         .clickable(enabled = ui.modelRequest.isEnabled, role = Role.Button) {
                             ui.onRemoveAttachment.accept(index)
                         }
-                        .semantics { contentDescription = Labels.REMOVE_PICTURE + " ${index + 1}" },
+                        .semantics { contentDescription = Labels.REMOVE_PICTURE + " ${index + 1}" }
+                        .padding(4.dp),
                     contentAlignment = Alignment.TopEnd,
                 ) {
-                    BasicText(
-                        "×",
-                        Modifier.background(Ink.background).border(1.dp, Ink.rule).size(24.dp),
-                        style = Type.small.copy(color = Ink.text, textAlign = TextAlign.Center),
-                    )
+                    Box(
+                        Modifier.size(22.dp).clip(CircleShape).background(Ink.background),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Mark(Icon.CROSS, 16.dp, Ink.text)
+                    }
                 }
             }
         }
@@ -357,8 +434,9 @@ private fun Attachments(ui: UiState) {
 }
 
 /**
- * A rectangle with a one-pixel rule, in the hue of what it does. [square] draws a small filled
- * square before the label, which is not read out.
+ * A button. In the prompt's hue it is the next step, filled; in any other it is quieter, its words
+ * in that hue. [Ink.bright] stands out from the fields of a form. Without an outline it is words
+ * alone.
  */
 @Composable
 fun TerminalButton(
@@ -366,22 +444,26 @@ fun TerminalButton(
     tone: Color,
     modifier: Modifier = Modifier,
     outlined: Boolean = true,
-    square: Boolean = false,
 ) {
     Rendered(control)
-    val color = if (control.isEnabled) tone else Ink.dim.copy(alpha = 0.5f)
+    val next = tone == Ink.prompt && outlined
+    val fill =
+        if (!control.isEnabled) Ink.panel
+        else if (next) Ink.prompt else if (tone == Ink.bright) Ink.raised else Ink.panel
+    val color = if (!control.isEnabled) Ink.off else if (next) Ink.background else tone
     Box(
         modifier
-            .then(if (outlined) Modifier.border(1.dp, color) else Modifier)
+            .clip(Corner.button)
+            .then(if (outlined) Modifier.background(fill) else Modifier)
             .clickable(enabled = control.isEnabled, role = Role.Button) { control.onClick.run() }
             .heightIn(min = 48.dp)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (square) Box(Modifier.padding(end = 8.dp).size(8.dp).background(color))
-            BasicText(control.label, style = Type.action.copy(color = color))
-        }
+        BasicText(
+            control.label,
+            style = Type.action.copy(color = color, textAlign = TextAlign.Center),
+        )
     }
 }
 
@@ -395,17 +477,22 @@ fun TerminalField(
     secret: Boolean = false,
     keyboard: KeyboardType = KeyboardType.Text,
 ) {
-    val style = Type.body.copy(color = if (field.isEnabled) Ink.text else Ink.dim)
+    val style = Type.line.copy(color = if (field.isEnabled) Ink.text else Ink.dim)
     val decorator =
         androidx.compose.foundation.text.input.TextFieldDecorator { inner ->
             Box(
                 if (prompt) modifier.padding(vertical = 4.dp)
-                else modifier.border(1.dp, Ink.rule).padding(12.dp),
+                else
+                    modifier
+                        .clip(Corner.button)
+                        .background(Ink.panel)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 13.dp),
             ) {
                 if (field.getText().isEmpty()) {
                     Row {
-                        BasicText(field.hint, style = style.copy(color = Ink.dim))
                         if (prompt) BlockCursor(blink = field.isEnabled)
+                        BasicText(field.hint, style = style.copy(color = Ink.dim))
                     }
                 }
                 inner()
@@ -456,7 +543,7 @@ private fun BlockCursor(blink: Boolean) {
                 )
         } else null
     Box(
-        Modifier.padding(start = 2.dp, top = 3.dp)
+        Modifier.padding(end = 4.dp, top = 1.dp)
             .size(9.dp, 18.dp)
             .graphicsLayer { this.alpha = alpha?.value ?: 1f }
             .background(Ink.prompt),
@@ -472,7 +559,7 @@ internal fun Rendered(control: Control) {
 }
 
 @Composable
-private fun Overlay(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
+private fun Page(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize()
             .background(Ink.background)
@@ -480,12 +567,12 @@ private fun Overlay(title: String, onClose: () -> Unit, content: @Composable () 
             .imePadding(),
     ) {
         PageHeader(title, onClose)
-        Rule()
         Column(
             Modifier.fillMaxWidth()
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp),
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 32.dp),
         ) {
             content()
         }
@@ -495,56 +582,65 @@ private fun Overlay(title: String, onClose: () -> Unit, content: @Composable () 
 @Composable
 internal fun PageHeader(title: String, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 6.dp)
+            .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(title, Modifier.weight(1f), style = Type.title.copy(color = Ink.text))
-        val back = remember { Control(Labels.CLOSE).apply { isEnabled = true } }
-        back.onClick = Runnable(onClose)
-        TerminalButton(back, tone = Ink.dim, outlined = false)
+        IconKey(Icon.BACK, Labels.CLOSE, onClick = onClose)
+        BasicText(
+            title,
+            Modifier.weight(1f).semantics { heading() },
+            style = Type.title.copy(color = Ink.bright),
+        )
     }
 }
 
-/** The source editor and the rarely needed actions, out of the way of the main flow. */
+/** The model, the rarely needed actions and the source editor, out of the way of the chat. */
 @Composable
 private fun ToolsPage(ui: UiState) {
     BackHandler { ui.toolsOpen = false }
-    Overlay(title = "project tools", onClose = { ui.toolsOpen = false }) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            BasicText(
-                "source",
-                Modifier.padding(top = 18.dp, bottom = 6.dp),
-                style = Type.small.copy(color = Ink.dim),
+    Page(title = "Project tools", onClose = { ui.toolsOpen = false }) {
+        Heading("Model")
+        ModelLine(ui, Modifier.offset(x = (-10).dp))
+        Heading("App")
+        BriefEntry(ui.projectBrief)
+        projectTools(ui).forEach { ToolRow(it) }
+        ui.screenshot?.let { bitmap ->
+            Image(
+                bitmap.asImageBitmap(),
+                "selected screenshot",
+                Modifier.fillMaxWidth().padding(top = 8.dp).clip(Corner.row),
             )
-            TerminalField(ui.source, Modifier.fillMaxWidth(), minLines = 8, maxLines = 24)
-            TerminalButton(
-                ui.build,
-                tone = Ink.text,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-            )
-            BriefEntry(ui.projectBrief)
-            projectTools(ui).forEach { ToolRow(it) }
-            BasicText(
-                "Selected screenshots stay on this phone for preview. They are not included in model requests.",
-                Modifier.padding(top = 12.dp),
-                style = Type.small.copy(color = Ink.dim),
-            )
-            ui.screenshot?.let { bitmap ->
-                Image(
-                    bitmap.asImageBitmap(),
-                    "selected screenshot",
-                    Modifier.fillMaxWidth().padding(top = 8.dp),
-                )
-            }
-            Spacer(Modifier.height(24.dp))
-            ToolRow(ui.deleteProject, tone = Ink.failed)
         }
+        BasicText(
+            "Selected screenshots stay on this phone for preview. They are not included in model requests.",
+            Modifier.padding(top = 4.dp),
+            style = Type.small.copy(color = Ink.dim),
+        )
+        Heading("Source")
+        TerminalField(
+            ui.source,
+            Modifier.fillMaxWidth().padding(top = 8.dp),
+            minLines = 8,
+            maxLines = 24,
+        )
+        TerminalButton(
+            ui.build,
+            tone = Ink.bright,
+            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        )
+        val status = ui.status.getText().substringAfter('\n', "")
+        if (status.isNotBlank()) BasicText(status, style = Type.small.copy(color = Ink.dim))
+        Spacer(Modifier.height(24.dp))
+        ToolRow(ui.deleteProject, tone = Ink.failed)
     }
 }
 
 /**
- * The project tools under the source editor. Install is here, not only beside Send, because once
- * the app is installed and untested, It works, keep it takes that place.
+ * The project tools over the source editor. Install is here, not only beside Send, because once the
+ * app is installed and untested, It works, keep it takes that place.
  */
 internal fun projectTools(ui: UiState): List<Control> =
     listOf(
@@ -561,7 +657,7 @@ internal fun projectTools(ui: UiState): List<Control> =
 @Composable
 internal fun ToolRow(control: Control, tone: Color = Ink.text) {
     Rendered(control)
-    val color = if (control.isEnabled) tone else Ink.dim.copy(alpha = 0.5f)
+    val color = if (control.isEnabled) tone else Ink.off
     Box(
         Modifier.fillMaxWidth()
             .clickable(enabled = control.isEnabled, role = Role.Button) { control.onClick.run() }
@@ -569,7 +665,7 @@ internal fun ToolRow(control: Control, tone: Color = Ink.text) {
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        BasicText(control.label, style = Type.body.copy(color = color))
+        BasicText(control.label, style = Type.line.copy(color = color))
     }
 }
 
@@ -597,9 +693,14 @@ private fun SettingsPage(ui: UiState) {
         }
     }
     BackHandler(onBack = close)
-    Overlay(title = "settings", onClose = close) {
-        Column(Modifier.padding(horizontal = 20.dp)) {
-            Heading("openrouter key")
+    val howItWorks = remember { Control(Labels.HOW_IT_WORKS).apply { isEnabled = true } }
+    howItWorks.onClick = Runnable {
+        close()
+        ui.onboarding = OnboardingStep.WELCOME
+    }
+    Page(title = "Settings", onClose = close) {
+        Column {
+            Heading("OpenRouter key")
             BasicText(
                 "Your OpenRouter key lets this app use AI models. It is stored on this phone " +
                     "with Android Keystore and sent only to OpenRouter.",
@@ -624,7 +725,7 @@ private fun SettingsPage(ui: UiState) {
             )
             TerminalButton(
                 ui.saveProviderKey,
-                tone = Ink.prompt,
+                tone = Ink.bright,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
             )
             if (ui.keyResult.isNotEmpty()) {
@@ -634,7 +735,7 @@ private fun SettingsPage(ui: UiState) {
 
             ServerSection(ui)
 
-            Heading("limits for each run")
+            Heading("Limits for each run")
             BasicText(
                 "A run goes on until it is done. You can stop it sooner. Nothing is limited " +
                     "unless you fill it in.",
@@ -660,7 +761,7 @@ private fun SettingsPage(ui: UiState) {
             TerminalField(ui.costLimit, Modifier.fillMaxWidth(), keyboard = KeyboardType.Decimal)
             TerminalButton(
                 ui.saveLimits,
-                tone = Ink.prompt,
+                tone = Ink.bright,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             )
             if (ui.limitsResult.isNotEmpty()) {
@@ -692,7 +793,7 @@ private fun SettingsPage(ui: UiState) {
 
             BackupSection(ui)
 
-            Heading("notifications")
+            Heading("Notifications")
             BasicText(
                 if (ui.notificationsAllowed) "Run notifications are on."
                 else
@@ -705,6 +806,9 @@ private fun SettingsPage(ui: UiState) {
             if (!ui.notificationsAllowed) ToolRow(ui.openNotificationSettings, tone = Ink.prompt)
 
             SkillsSection(ui)
+
+            Heading("About")
+            ToolRow(howItWorks)
         }
     }
 }
@@ -712,7 +816,7 @@ private fun SettingsPage(ui: UiState) {
 /** The OpenAI-compatible server: its address and key, saved together. */
 @Composable
 private fun ServerSection(ui: UiState) {
-    Heading("openai-compatible server")
+    Heading("OpenAI-compatible server")
     BasicText(
         if (ui.hasServerKey) "A key is saved for " + ui.serverSaved + "."
         else "No server key is saved yet.",
@@ -728,7 +832,7 @@ private fun ServerSection(ui: UiState) {
     TerminalField(ui.serverKey, Modifier.fillMaxWidth().padding(top = 8.dp), secret = true)
     TerminalButton(
         ui.saveServer,
-        tone = Ink.prompt,
+        tone = Ink.bright,
         modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
     )
     if (ui.serverResult.isNotEmpty()) {
@@ -739,7 +843,11 @@ private fun ServerSection(ui: UiState) {
 
 @Composable
 internal fun Heading(name: String) {
-    BasicText(name, Modifier.padding(top = 28.dp), style = Type.small.copy(color = Ink.dim))
+    BasicText(
+        name,
+        Modifier.padding(top = 28.dp).semantics { heading() },
+        style = Type.strong.copy(color = Ink.bright),
+    )
 }
 
 /** A box that is filled when on, read out as a switch. */
@@ -755,8 +863,8 @@ private fun SwitchRow(label: String, on: Boolean, onToggle: () -> Unit) {
         BasicText(
             if (on) "[x]" else "[ ]",
             Modifier.padding(end = 12.dp),
-            style = Type.body.copy(color = if (on) Ink.done else Ink.dim),
+            style = Type.line.copy(color = if (on) Ink.prompt else Ink.dim),
         )
-        BasicText(label, style = Type.body.copy(color = Ink.text))
+        BasicText(label, style = Type.line.copy(color = Ink.text))
     }
 }

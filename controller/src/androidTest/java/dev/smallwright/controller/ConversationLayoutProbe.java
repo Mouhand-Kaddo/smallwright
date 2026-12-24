@@ -35,46 +35,53 @@ final class ConversationLayoutProbe {
             Ui.closePages(instrumentation, activity);
             if (shown(instrumentation, manualBuild))
                 throw new AssertionError("Project tools did not collapse");
-            checkMenu(instrumentation, activity, manualBuild);
+            checkAppsAndChats(instrumentation, activity, manualBuild);
             return "Conversation layout: request and Generate visible; source tools expandable;"
-                    + " menu tree, close and Back work\n";
+                    + " chats, apps list, close and Back work\n";
         } finally {
             instrumentation.runOnMainSync(activity::finish);
         }
     }
 
-    private static void checkMenu(Instrumentation in, Activity activity, Control manualBuild)
-            throws Exception {
+    private static void checkAppsAndChats(
+            Instrumentation in, Activity activity, Control manualBuild) throws Exception {
         Picker chats = Ui.picker(activity, "chatPicker");
+        Picker projects = Ui.picker(activity, "projectPicker");
         String current =
                 PhoneAlphaCounterProbe.mainValue(
                         in, () -> chats.getItems().get(chats.getSelectedItemPosition()));
-        Ui.openMenu(in, activity);
-        for (String label : new String[] {Labels.NEW_PROJECT, Labels.NEW_CHAT, Labels.TOOLS})
-            if (!Ui.node(in, activity, "android.widget.Button", label).isVisibleToUser())
-                throw new AssertionError("Menu action not visible: " + label);
+        String name =
+                PhoneAlphaCounterProbe.mainValue(
+                        in, () -> projects.getItems().get(projects.getSelectedItemPosition()));
+        Ui.openChats(in, activity);
+        if (!Ui.node(in, activity, "android.widget.Button", Labels.NEW_CHAT).isVisibleToUser())
+            throw new AssertionError("New chat is not visible in the list of chats");
         AccessibilityNodeInfo chat = Ui.node(in, activity, "android.widget.Button", current);
         if (!chat.isVisibleToUser() || !chat.isSelected())
-            throw new AssertionError("Current chat is not shown as selected in the menu");
-        if (Ui.shown(in, activity, Labels.INSTALL))
-            throw new AssertionError("Install is in the menu; it belongs beside Send and in tools");
+            throw new AssertionError("Current chat is not shown as selected in the list");
         if (Ui.shown(in, activity, Labels.GENERATE))
-            throw new AssertionError("The chat behind the menu is still read out");
-        Ui.tap(in, activity, Labels.CLOSE_MENU);
-        awaitMenuClosed(in, activity);
-        Ui.openMenu(in, activity);
+            throw new AssertionError("The chat behind the list is still read out");
+        Ui.tap(in, activity, Labels.CLOSE_CHATS);
+        awaitChatsClosed(in, activity);
+        Ui.openChats(in, activity);
         in.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
-        awaitMenuClosed(in, activity);
-        Ui.openMenu(in, activity);
+        awaitChatsClosed(in, activity);
+        in.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        for (String label : new String[] {Labels.NEW_PROJECT, Labels.SETTINGS, name})
+            if (!Ui.node(in, activity, "android.widget.Button", label).isVisibleToUser())
+                throw new AssertionError("Not visible in the list of apps: " + label);
+        if (Ui.shown(in, activity, Labels.GENERATE))
+            throw new AssertionError("Send is still on the screen with the list of apps");
+        Ui.tap(in, activity, name);
         Ui.tap(in, activity, Labels.TOOLS);
         if (!shown(in, manualBuild)) throw new AssertionError("Project tools did not open");
         Ui.closePages(in, activity);
     }
 
-    private static void awaitMenuClosed(Instrumentation in, Activity activity) throws Exception {
+    private static void awaitChatsClosed(Instrumentation in, Activity activity) throws Exception {
         long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
-        while (PhoneAlphaCounterProbe.mainValue(in, () -> Ui.state(activity).getMenuOpen())) {
-            if (System.nanoTime() >= deadline) throw new AssertionError("Menu did not close");
+        while (PhoneAlphaCounterProbe.mainValue(in, () -> Ui.state(activity).getChatsOpen())) {
+            if (System.nanoTime() >= deadline) throw new AssertionError("Chats did not close");
             Thread.sleep(50);
         }
         in.waitForIdleSync();

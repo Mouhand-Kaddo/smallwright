@@ -3,20 +3,17 @@ package dev.smallwright.controller.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -28,19 +25,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.smallwright.agent.ModelChoice
 import dev.smallwright.agent.ModelSections
+import dev.smallwright.agent.ReasoningLevel
 
 /**
  * The model page: pick the model that writes your apps from OpenRouter's models or from the
- * OpenAI-compatible server's.
+ * OpenAI-compatible server's, and how much it thinks. A thinking level counts from the next Send.
  */
 @Composable
 internal fun ModelPage(ui: UiState) {
@@ -52,10 +48,21 @@ internal fun ModelPage(ui: UiState) {
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding(),
     ) {
-        PageHeader("model") { ui.modelPageOpen = false }
-        Rule()
-        ChoiceRow(listOf("openrouter", "openai-compatible"), if (atServer) 1 else 0) {
+        PageHeader("Model") { ui.modelPageOpen = false }
+        ChoiceRow(listOf("OpenRouter", "OpenAI-compatible"), if (atServer) 1 else 0) {
             atServer = it == 1
+        }
+        if (ui.model.reasoning) {
+            BasicText(
+                "Thinking",
+                Modifier.padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 8.dp).semantics {
+                    heading()
+                },
+                style = Type.strong.copy(color = Ink.bright),
+            )
+            ChoiceRow(ReasoningLevel.entries.map { it.label() }, ui.reasoning.ordinal) {
+                ui.onPickReasoning.accept(ReasoningLevel.entries[it])
+            }
         }
         if (atServer) ServerModels(ui) else ModelPicker(ui) { ui.modelPageOpen = false }
     }
@@ -169,12 +176,12 @@ internal fun ColumnScope.ModelPicker(ui: UiState, onPicked: () -> Unit) {
 @Composable
 private fun SectionTitle(title: String) {
     BasicText(
-        title,
+        title.replaceFirstChar { it.uppercaseChar() },
         Modifier.fillMaxWidth()
             .padding(horizontal = 20.dp)
             .padding(top = 16.dp, bottom = 4.dp)
             .semantics { heading() },
-        style = Type.small.copy(color = Ink.prompt),
+        style = Type.strong.copy(color = Ink.bright),
     )
 }
 
@@ -186,16 +193,14 @@ private fun ModelRow(model: ModelChoice, current: Boolean, onClick: () -> Unit) 
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
             .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(
-            Modifier.width(3.dp)
-                .height(32.dp)
-                .background(if (current) Ink.prompt else Color.Transparent),
-        )
-        Spacer(Modifier.width(14.dp))
+        PickedMark(current)
         Column {
-            BasicText(model.nameMarkedFree(), style = Type.body.copy(color = Ink.text))
+            BasicText(
+                model.nameMarkedFree(),
+                style = Type.line.copy(color = if (current) Ink.bright else Ink.text),
+            )
             val detail =
                 listOf(model.maker(), model.priceLabel())
                     .filter { it.isNotEmpty() }

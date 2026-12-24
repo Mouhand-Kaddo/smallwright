@@ -18,7 +18,7 @@ internal fun OpenRouterSignIn(ui: UiState) {
     TerminalField(ui.signInCode, Modifier.fillMaxWidth().padding(top = 12.dp))
     TerminalButton(
         ui.useSignInCode,
-        tone = Ink.prompt,
+        tone = Ink.bright,
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
     )
 }

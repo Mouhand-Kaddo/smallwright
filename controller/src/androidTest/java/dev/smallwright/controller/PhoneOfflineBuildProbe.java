@@ -66,7 +66,7 @@ final class PhoneOfflineBuildProbe {
                             PhoneAlphaCounterProbe.reveal(create);
                         });
                 instrumentation.waitForIdleSync();
-                Ui.openMenu(instrumentation, activity);
+                Ui.openApps(instrumentation, activity);
                 waitNode(instrumentation, target, "android.widget.Button", Labels.NEW_PROJECT);
                 onMain(
                         instrumentation,

@@ -77,14 +77,19 @@ or their own words, go back as an ordinary chat message.
 _Avoid_: form, quiz, survey
 
 **Primary action**:
-The one button the controller shows beside Send for the project's current
-state: Install on this phone, or It works, keep it.
+The one filled button under the chat for the project's current state: Install
+on this phone, or It works, keep it. It steps back while the prompt holds words
+or a failure has its own button.
 
-**Menu**:
-The panel that slides in from the left over the chat, opened from the icon at
-the top left or a tap on the project name. It shows projects as folders, the
-current one open with its chats, and leads to Project tools, Settings and How
-it works.
+**Apps list**:
+The screen the controller opens on: every project with its latest chat and
+where it stands (working, ready to install, installed, or when it last
+changed). New app and Settings are here.
+_Avoid_: menu, sidebar
+
+**Chat switcher**:
+The list of the open project's chats, opened by a tap on its name over the
+chat. New chat is here.
 
 **Compiler**:
 The part of the worker that turns a project's source into an app. It stays the

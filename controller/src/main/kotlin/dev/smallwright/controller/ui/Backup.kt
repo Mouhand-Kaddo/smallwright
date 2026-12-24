@@ -1,5 +1,6 @@
 package dev.smallwright.controller.ui
 
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -11,7 +12,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun BackupSection(ui: UiState) {
     LaunchedEffect(Unit) { ui.onShowBackup.run() }
-    Heading("backup")
+    Heading("Backup")
     BasicText(
         "One encrypted file with every project's source and the key that lets you update its app. " +
             "Keep it somewhere other than this phone.",
@@ -25,9 +26,13 @@ internal fun BackupSection(ui: UiState) {
             style = Type.body.copy(color = Ink.text),
         )
     }
-    ToolRow(ui.backUp, tone = Ink.prompt)
+    TerminalButton(
+        ui.backUp,
+        tone = Ink.bright,
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+    )
     ToolRow(ui.restoreBackup)
     if (ui.backupResult.isNotEmpty()) {
-        BasicText(ui.backupResult, style = Type.small.copy(color = Ink.dim))
+        BasicText(ui.backupResult, style = Type.small.copy(color = Ink.text))
     }
 }

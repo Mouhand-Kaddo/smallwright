@@ -108,8 +108,23 @@ final class SignedArtifactReceipt {
         return record;
     }
 
-    /** The project's one receipt, for whichever revision was built last. */
-    static Record read(File project, String projectId, String packageName) throws IOException {
+    /** What a receipt says was built last. It was not checked against the APK. */
+    record Claim(int revision, int versionCode) {}
+
+    /** Reads a receipt without reading its APK: enough to describe a project, not to install it. */
+    static Claim claim(ProjectIdentity identity) throws IOException {
+        Properties properties = load(identity.directory(), identity.id(), identity.packageName());
+        try {
+            return new Claim(
+                    Integer.parseInt(properties.getProperty("revision")),
+                    Integer.parseInt(properties.getProperty("version")));
+        } catch (RuntimeException invalid) {
+            throw new IOException("Invalid receipt numbers", invalid);
+        }
+    }
+
+    private static Properties load(File project, String projectId, String packageName)
+            throws IOException {
         File artifacts = new File(project, "artifacts");
         if (Files.isSymbolicLink(project.getParentFile().toPath())
                 || Files.isSymbolicLink(project.toPath())
@@ -130,6 +145,12 @@ final class SignedArtifactReceipt {
                 || !packageName.equals(properties.getProperty("package"))
                 || !properties.getProperty("revision", "").matches("0|[1-9][0-9]{0,9}"))
             throw new IOException("Receipt belongs to another project revision");
+        return properties;
+    }
+
+    /** The project's one receipt, for whichever revision was built last. */
+    static Record read(File project, String projectId, String packageName) throws IOException {
+        Properties properties = load(project, projectId, packageName);
         int revision;
         int version;
         long size;
@@ -145,7 +166,9 @@ final class SignedArtifactReceipt {
         String sha = properties.getProperty("sha256");
         if (sha == null || !sha.matches("[0-9a-f]{64}") || size < 1 || size > 32 * 1024 * 1024)
             throw new IOException("Invalid receipt artifact identity");
-        File apk = checkedApk(artifacts, properties.getProperty("path"), projectId);
+        File apk =
+                checkedApk(
+                        new File(project, "artifacts"), properties.getProperty("path"), projectId);
         VerifiedArtifact artifact = VerifiedArtifact.capture(apk);
         if (artifact.length() != size || !artifact.sha256().equals(sha))
             throw new IOException("Signed APK differs from receipt");

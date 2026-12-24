@@ -8,7 +8,6 @@ import java.util.List;
 import kotlin.Unit;
 import org.junit.Test;
 
-/** The question card's picks: the recommended answers preselected, an own answer typed. */
 public final class RoundAnswersTest {
     private static QuestionRound round() throws Exception {
         return QuestionRound.fromCall(

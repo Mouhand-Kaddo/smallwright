@@ -28,7 +28,6 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Observe real production HTTPS cancellation; never reads credentials or changes transport. */
 final class ProviderCancellationProbe {
     private static final String PREFS = "provider-cancellation-fixture-v2";
     private static final String TITLE = "A33 live provider cancellation fixture";
@@ -37,7 +36,6 @@ final class ProviderCancellationProbe {
                     + "the same visible Counter label. Preserve Increment and stored count behavior. "
                     + "Use only existing Android framework APIs and no new permissions or dependencies.";
     private static String stage = "GUARD";
-    // Predeclared evidence freshness cap, not a provider/UI performance measurement.
     private static final long MAX_OBSERVATION_TO_STOP_NANOS = 5_000_000;
 
     static String failureStage() {

@@ -64,7 +64,6 @@ final class ProjectSourceStore {
         return projectId;
     }
 
-    /** The name the person gave the project, or null for the first sample project. */
     String projectTitle() {
         return projectTitle;
     }
@@ -73,12 +72,10 @@ final class ProjectSourceStore {
         return packageName;
     }
 
-    /** The project's brief, kept beside its source. */
     ProjectBrief brief() {
         return new ProjectBrief(projectDirectory);
     }
 
-    /** The project's own folder: its revisions, builds and receipts. */
     File directory() {
         return projectDirectory;
     }
@@ -95,7 +92,6 @@ final class ProjectSourceStore {
                         generatedManifest().getBytes(StandardCharsets.UTF_8)));
     }
 
-    /** Starts a restored project from its backed-up files instead of the starter app. */
     void initialize(Map<String, byte[]> files) throws IOException {
         if (store.isInitialized()) throw new IOException("Project already has source");
         store.initialize(files);
@@ -109,9 +105,6 @@ final class ProjectSourceStore {
         return ProjectStore.isEditablePath(path, packageName);
     }
 
-    /**
-     * Writes and deletes files as one new revision; refused unless the head is expectedRevision.
-     */
     int commit(int expectedRevision, Map<String, byte[]> writes, java.util.Set<String> deletions)
             throws IOException {
         return store.applyPatch(expectedRevision, writes, deletions);
@@ -125,7 +118,6 @@ final class ProjectSourceStore {
         }
     }
 
-    /** The manifest the builder starts every project with, and builds old projects with. */
     String generatedManifest() {
         return exportManifest(packageName);
     }
@@ -145,14 +137,10 @@ final class ProjectSourceStore {
         return store.readCurrentSourceBytes(expectedRevision);
     }
 
-    /** The exact files of a revision committed at or before the current one. */
     Map<String, byte[]> readRevision(int revision) throws IOException {
         return store.readRevisionBytes(revision);
     }
 
-    /**
-     * Commits a new revision with an earlier revision's files; refused unless the head is expected.
-     */
     int restore(int expectedRevision, int earlierRevision) throws IOException {
         return store.restore(expectedRevision, earlierRevision);
     }
@@ -195,7 +183,6 @@ final class ProjectSourceStore {
                 expectedRevision, Map.of(LAYOUT_PATH, layout.getBytes(StandardCharsets.UTF_8)));
     }
 
-    /** Save captured chat provenance before promoting these exact staged source bytes. */
     int writeSource(
             int expectedRevision,
             String source,
@@ -247,7 +234,6 @@ final class ProjectSourceStore {
         return origin;
     }
 
-    /** Candidate bytes alone never claim success; the signed receipt must be published last. */
     void pinManualBuildArtifact(int revision, VerifiedArtifact artifact, ChatStore chats)
             throws IOException {
         ManualBuildOriginStore.Origin origin = manualBuildOrigin(revision, chats);
@@ -284,7 +270,6 @@ final class ProjectSourceStore {
         return beginBuild(expectedRevision, output, versionCode, Map.of());
     }
 
-    /** Builds with the project's Android library manifests (name to text) merged into the app's. */
     ProjectStore.BuildLease beginBuild(
             int expectedRevision, File output, int versionCode, Map<String, String> libraries)
             throws IOException {
@@ -293,10 +278,6 @@ final class ProjectSourceStore {
                 expectedRevision, output, buildManifest(expectedRevision, versionCode, libraries));
     }
 
-    /**
-     * As above, with the builder's own code and its manifest entries added (ADR 0008), signed to
-     * talk only to the controller whose signing certificate has this SHA-256.
-     */
     ProjectStore.BuildLease beginBuild(
             int expectedRevision,
             File output,
@@ -317,7 +298,6 @@ final class ProjectSourceStore {
                 builderFiles);
     }
 
-    /** The project's own manifest, checked and normalized; old projects use the generated one. */
     String buildManifest(int revision, int versionCode, Map<String, String> libraries)
             throws IOException {
         try {
@@ -394,7 +374,6 @@ final class ProjectSourceStore {
                 + "</intent-filter></activity></application></manifest>\n";
     }
 
-    /** Editable source bundle manifest; installation versions are assigned when building. */
     static String exportManifest() {
         return manifest(1);
     }

@@ -5,7 +5,6 @@
 #include <string.h>
 #include <unistd.h>
 
-/* Fixed compiler launcher; no shell interpretation, generated code or fallback. */
 int main(int argc, char **argv) {
     if (argc < 2) return 124;
     char self[PATH_MAX], target[PATH_MAX], expected[PATH_MAX];

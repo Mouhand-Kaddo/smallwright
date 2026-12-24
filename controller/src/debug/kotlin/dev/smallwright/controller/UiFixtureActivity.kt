@@ -21,14 +21,6 @@ import dev.smallwright.controller.ui.WorkerState
 import dev.smallwright.project.ChatStore
 import java.math.BigDecimal
 
-/**
- * Debug only: the controller screen filled with fixed data through [UiState], the same boundary the
- * controller writes, for checking layout and motion without a model or a worker.
- *
- * `adb shell am start -n dev.smallwright.controller/.UiFixtureActivity --es data worst --es open
- * apps`, where data is demo, new, question, building, ready, installed, failed, oldcopy, worst,
- * empty or huge, and open is apps, chats, tools, settings or model; without it the chat shows.
- */
 class UiFixtureActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

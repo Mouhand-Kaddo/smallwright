@@ -1,9 +1,4 @@
 #!/usr/bin/env python3
-"""Opt-in whole framework-opengl-sources experiment; never a worker input.
-
-The exact upstream 52-file module is isolated. Public source-built resolution
-substitutes for canonical Soong dependencies; no SDK definition feeds tools.
-"""
 import json
 import os
 from pathlib import Path
@@ -101,8 +96,6 @@ HELPERS = [
 ]
 PREFIXES = ("android/opengl/", "javax/microedition/khronos/egl/", "javax/microedition/khronos/opengles/")
 WARNING_POLICY = "+*:-android.*:+android.icu.*:-dalvik.*"
-# Independently read actual declarations: EGL*.equals at line30,
-# EGLObjectHandle.hashCode at61; GLSurfaceView.finalize at227 and lifecycle at610/630.
 OVERRIDES = {
     **{"android/opengl/" + n + ".class": {("equals", "(Ljava/lang/Object;)Z"): (1, {})}
        for n in ("EGLConfig", "EGLContext", "EGLDisplay", "EGLImage", "EGLSurface", "EGLSync")},
@@ -124,7 +117,6 @@ def pin_inputs():
     actual = {p.relative_to(PROBE).as_posix() for p in (PROBE / RAW_ROOT).rglob("*.java")}
     if actual != set(RAW_PINS) or len(actual) != 52:
         raise AssertionError("Upstream 52-file glob inventory changed")
-    # This is independently the framework's own policy, not borrowed from libcore.
     framework_bp = (PROBE / "base-r2-sparse/api/Android.bp").read_text()
     defaults = framework_bp.split('name: "android-non-updatable-stubs-defaults",', 1)[1]
     defaults = defaults.split('soong_config_module_type {', 1)[0]
@@ -133,11 +125,6 @@ def pin_inputs():
 
 
 def native_declarations():
-    """Read native descriptors independently from raw binding declarations.
-
-    These bindings have nongeneric Java types. Reject unsupported syntax rather
-    than approximating or learning expected modifiers from emitted stubs/SDK.
-    """
     primitive = {"void": "V", "boolean": "Z", "byte": "B", "char": "C", "short": "S",
                  "int": "I", "long": "J", "float": "F", "double": "D"}
     result = {}
@@ -239,7 +226,7 @@ class OpenGlModuleSourceIntegrationTest(unittest.TestCase):
             helper_sources.append(target_path)
             receipt['source_copies'].append({'original': name, 'path': str(target_path),
                                             'sha256': digest(target_path)})
-        save()  # Source, helper and actual installed tool identity precede the first launch.
+        save()
         print('OPENGL_EXPERIMENT=' + str(output), flush=True)
         def run(name, command):
             command = [str(v) for v in command]
@@ -281,7 +268,6 @@ class OpenGlModuleSourceIntegrationTest(unittest.TestCase):
         emitted = sorted(stubs.rglob('*.java'))
         receipt['emitted_sources'] = [p.relative_to(stubs).as_posix() for p in emitted]
         save()
-        # Preserve every error/warning; no hidden implementation or unresolved helper is suppressed.
         compiler = compile_java('module-classes', cp, emitted)
         actual = {p.relative_to(compiler).as_posix(): ClassFile(p.read_bytes(), p.relative_to(compiler).as_posix())
                   for p in compiler.rglob('*.class')}
@@ -315,7 +301,6 @@ class OpenGlModuleSourceIntegrationTest(unittest.TestCase):
         self.assertTrue(all(baseline[n] == revised[n] for n in baseline.keys() - actual.keys()))
         receipt['output'] = {'path': str(candidate), 'sha256': digest(candidate)}
         save()
-        # SDK opens only after source-only extraction/compilation/inventory GREEN.
         sdk = ROOT / 'toolchains/android-sdk/platforms/android-36/android.jar'
         sdk_classes = classes(sdk)
         self.assertEqual([], [n for n in actual if ClassFile(sdk_classes[n], n).abi() != actual[n].abi()])

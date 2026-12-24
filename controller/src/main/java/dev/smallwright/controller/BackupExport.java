@@ -12,14 +12,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/** Writes every project into one encrypted backup file. */
 final class BackupExport {
-    /** The project facts that need Android. */
     interface Phone {
-        /** The project's movable signing key, made now if it has none; future builds use it. */
         Signer signer(ProjectIdentity project) throws Exception;
 
-        /** The highest version the project's app was built with, at least 1. */
         int lastVersion(ProjectIdentity project) throws Exception;
     }
 
@@ -29,15 +25,10 @@ final class BackupExport {
         void at(int number, int total);
     }
 
-    /** The projects in the file, and those left out because they could not be read or signed. */
     record Result(List<ProjectIdentity> saved, List<ProjectIdentity> failed) {}
 
     private BackupExport() {}
 
-    /**
-     * Writes and reads back the file. A project that fails is left out and reported, so one broken
-     * project never keeps the others from being saved.
-     */
     static Result write(
             List<ProjectIdentity> projects,
             Phone phone,
@@ -103,7 +94,6 @@ final class BackupExport {
         return record;
     }
 
-    /** Opens the finished file with the phrase, as a restore would. */
     private static void check(File file, char[] phrase, List<ProjectIdentity> expected)
             throws IOException, GeneralSecurityException {
         BackupArchive.Key key;

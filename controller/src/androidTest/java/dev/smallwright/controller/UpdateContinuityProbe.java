@@ -23,7 +23,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipFile;
 import org.json.JSONObject;
 
-/** Builds two revisions through the real worker; does not install either generated APK. */
 final class UpdateContinuityProbe {
     static String run(Context controller) throws Exception {
         File root =

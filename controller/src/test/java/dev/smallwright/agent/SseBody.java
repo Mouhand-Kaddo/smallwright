@@ -5,11 +5,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
-/**
- * A non-streaming OpenRouter reply sent again as the server-sent events OpenRouter sends with
- * {@code stream: true}: a heartbeat, the words, reasoning and tool arguments split in two fragments
- * each, the finish chunk, the usage chunk that repeats the finish, and {@code [DONE]}.
- */
 public final class SseBody {
     public static final String HEARTBEAT = ": OPENROUTER PROCESSING\n\n";
 
@@ -91,7 +86,6 @@ public final class SseBody {
         return out.append("data: [DONE]\n\n").toString();
     }
 
-    /** One {@code data:} event holding {@code chunk} as it is. */
     public static String event(JsonObject chunk) {
         return "data: " + chunk + "\n\n";
     }

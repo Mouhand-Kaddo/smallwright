@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** A library JAR on the compiler's class path is dexed into the app with D8. */
 public final class LibraryCompileTest {
     private static final String PACKAGE = "dev.smallwright.generated.counter";
 

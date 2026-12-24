@@ -1,8 +1,7 @@
 # API 36 compile definitions: redistribution research
 
 Historical. Neither APK bundles Android platform files or stubs built from
-them any more. Setup downloads Google's platform files on the phone
-([ADR 0002](adr/0002-android-platform-files-downloaded-from-google.md)).
+them any more. Setup downloads Google's platform files on the phone.
 This record is kept as research evidence only.
 
 2026-09-27. Scope: the exact API 36 revision 2 platform JARs in the ignored local SDK, and a usable path for phone-local Java compilation. This is an evidence and implementation audit, not a legal clearance decision. No JAR was changed or built for this research.

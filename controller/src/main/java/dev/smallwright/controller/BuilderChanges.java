@@ -12,19 +12,9 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The project's history of runs that changed its files, and of undoing them. Undo commits a new
- * revision with the files from before the latest change; every revision is kept. Revisions are
- * matched by their files, so rebuilding the same files does not hide a change from Undo.
- */
 final class BuilderChanges {
-    /** One line of the history. */
     sealed interface Entry permits Change, Undo {}
 
-    /**
-     * A run that changed the files from revision {@code before} to {@code after}; {@code messageId}
-     * is null when the run's summary could not be saved in the chat.
-     */
     record Change(
             int before,
             int after,
@@ -35,16 +25,12 @@ final class BuilderChanges {
             String request)
             implements Entry {}
 
-    /** An undo of the change that ended at {@code undid}, committed as {@code revision}. */
     record Undo(int revision, String digest, int undid) implements Entry {}
 
-    /** The change Undo would undo now; {@code newest} when no later run or undo followed it. */
     record Undoable(Change change, boolean newest) {}
 
-    /** {@code noted} is false when the chat was too full for the note. */
     record Undone(int revision, Change change, boolean noted, boolean artifactKept) {}
 
-    /** Why nothing was undone, in plain words. */
     static final class Refused extends Exception {
         Refused(String message) {
             super(message);
@@ -68,7 +54,6 @@ final class BuilderChanges {
         this.file = new File(source.directory(), FILE).toPath();
     }
 
-    /** Why Undo cannot run now, or null when it can. */
     static String refusal(boolean running, boolean unsavedEdits, Undoable undoable) {
         if (running) return "Wait for the builder to finish, or stop it, then undo.";
         if (unsavedEdits) return "Save your source edits with Build first, then undo.";
@@ -76,7 +61,6 @@ final class BuilderChanges {
         return null;
     }
 
-    /** Remembers a run that ended at {@code after}, having started at {@code before}. */
     void recordRun(
             int before, int after, String chatId, String messageId, String request, long atMillis)
             throws IOException {
@@ -97,7 +81,6 @@ final class BuilderChanges {
         }
     }
 
-    /** The change Undo would undo at revision {@code head}, or null when there is none. */
     Undoable undoable(int head) throws IOException {
         String current = digest(source.readRecoverySources(head));
         synchronized (LOCK) {
@@ -117,11 +100,6 @@ final class BuilderChanges {
         }
     }
 
-    /**
-     * Undoes the latest change at revision {@code expectedRevision}, which must be {@code shown}:
-     * commits the files from before it, notes that in the change's chat, and keeps the last signed
-     * app when it was built from those same files. A stale revision is refused and nothing changes.
-     */
     Undone undo(int expectedRevision, Change shown) throws IOException, Refused {
         Undoable undoable = undoable(expectedRevision);
         String refused = refusal(false, false, undoable);
@@ -148,7 +126,6 @@ final class BuilderChanges {
         return new Undone(revision, change, noted, keepSignedApp(revision, restored));
     }
 
-    /** Whether revision {@code head} is one an undo committed. */
     boolean undidAt(int head) throws IOException {
         synchronized (LOCK) {
             for (Entry entry : read())
@@ -157,14 +134,12 @@ final class BuilderChanges {
         return false;
     }
 
-    /** The chat note: what the person and the model read after an undo. */
     static String note(Change change) {
         return "Undid the last change. The app's files are back to how they were before \""
                 + quoted(change)
                 + "\".";
     }
 
-    /** The message that caused a change, shortened to fit in a sentence. */
     static String quoted(Change change) {
         String request = change.request;
         return request.length() <= QUOTED_CHARS
@@ -212,7 +187,6 @@ final class BuilderChanges {
         return line.length() <= maximum ? line : line.substring(0, maximum);
     }
 
-    /** The saved history; one that is not valid is kept aside and a new one starts. */
     private List<Entry> read() throws IOException {
         try {
             return parse();

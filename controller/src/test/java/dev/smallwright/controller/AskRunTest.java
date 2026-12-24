@@ -13,7 +13,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** A run that ends on the ask tool: the round is the outcome, and nothing is built. */
 public final class AskRunTest {
     private static final String MAIN = "java/dev/smallwright/generated/counter/MainActivity.java";
 

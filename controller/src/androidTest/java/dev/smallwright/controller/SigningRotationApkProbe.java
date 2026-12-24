@@ -37,11 +37,9 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Produces phone-compiled rotation APKs for a preflight-clean, disposable emulator. */
 final class SigningRotationApkProbe {
     private static final String INSTALLED_STATE = "rotation-installed-state.txt";
 
-    /** Phase one ends before installation so phase two can migrate an installed v1 signer. */
     static String prepareInstalledProductV1(Context controller) throws Exception {
         File state = new File(controller.getNoBackupFilesDir(), INSTALLED_STATE);
         if (state.exists()) throw new AssertionError("Installed migration already started");
@@ -49,7 +47,6 @@ final class SigningRotationApkProbe {
             controller.getPackageManager().getPackageInfo(ProjectSourceStore.PACKAGE_NAME, 0);
             throw new AssertionError("Generated package already installed");
         } catch (PackageManager.NameNotFoundException expected) {
-            // The runner independently checks both installed and retained package settings.
         }
         String nonce = UUID.randomUUID().toString();
         File root = new File(controller.getNoBackupFilesDir(), "rotation-installed-" + nonce);
@@ -93,12 +90,10 @@ final class SigningRotationApkProbe {
         }
     }
 
-    /** Phase two proves that activation accepts exactly the installed v1 certificate. */
     static String prepareInstalledProductV2(Context controller) throws Exception {
         return prepareInstalledProductV2(controller, false);
     }
 
-    /** Opt-in variant retains only the disposable fixture identity for a post-install export. */
     static String prepareInstalledProductV2ForRecovery(Context controller) throws Exception {
         return prepareInstalledProductV2(controller, true);
     }
@@ -175,7 +170,6 @@ final class SigningRotationApkProbe {
                 + "\n";
     }
 
-    /** Exports the disposable v2 snapshot while installed v1 can still prove lineage migration. */
     static String exportInstalledRecovery(Context controller) throws Exception {
         File state = new File(controller.getNoBackupFilesDir(), INSTALLED_STATE);
         String marker = new String(Files.readAllBytes(state.toPath()), StandardCharsets.US_ASCII);
@@ -445,13 +439,11 @@ final class SigningRotationApkProbe {
         return prepare(controller, true);
     }
 
-    /** Builds through the real ProjectSigner path with disposable old/wrapping aliases. */
     static String prepareProduct(Context controller) throws Exception {
         try {
             controller.getPackageManager().getPackageInfo(ProjectSourceStore.PACKAGE_NAME, 0);
             throw new AssertionError("Generated package already installed; refusing rotation test");
         } catch (PackageManager.NameNotFoundException expected) {
-            // The runner also requires a fresh dedicated emulator.
         }
         File root =
                 Files.createTempDirectory(
@@ -583,7 +575,6 @@ final class SigningRotationApkProbe {
         }
     }
 
-    /** An installed app may not be migrated from an absent or unrelated old signer. */
     static String rejectUnsafeProductActivation(Context controller) throws Exception {
         controller
                 .getPackageManager()
@@ -616,7 +607,6 @@ final class SigningRotationApkProbe {
         }
     }
 
-    /** A build must reject an installed-app signer conflict before opening unsigned input. */
     static String rejectUnsafeProductSigning(Context controller) throws Exception {
         controller
                 .getPackageManager()
@@ -708,7 +698,6 @@ final class SigningRotationApkProbe {
             controller.getPackageManager().getPackageInfo(ProjectSourceStore.PACKAGE_NAME, 0);
             throw new AssertionError("Generated package already installed; refusing rotation test");
         } catch (PackageManager.NameNotFoundException expected) {
-            // The runner must check this too, before any test APK is installed.
         }
         File root =
                 Files.createTempDirectory(
@@ -810,9 +799,7 @@ final class SigningRotationApkProbe {
             sign(unsigned2, signed2, newApkSigner, lineage);
             verify(controller, signed2, 2, true);
 
-            // Export the new test key before the old signer is removed.
-            byte[] savedLineage =
-                    lineage.getBytes(); // Public certificate proof; no private-key bytes.
+            byte[] savedLineage = lineage.getBytes();
             byte[] sealedKey = null;
             byte[] portableCertificate = null;
             if (portable) {

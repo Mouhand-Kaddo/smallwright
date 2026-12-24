@@ -15,10 +15,8 @@ import java.io.OutputStream;
 
 final class InstallCoordinator {
     interface Listener {
-        /** What the status now says, and the tap that fixes a failure, or null. */
         void onInstallStatus(String status, Fix fix);
 
-        /** The person let Android remove the app or, for {@code worker}, the build worker. */
         void onRemoved(boolean worker);
     }
 
@@ -89,20 +87,17 @@ final class InstallCoordinator {
         install(apk, identity.packageName());
     }
 
-    /** Installs or updates the build worker from the copy inside this app. */
     void installWorker() throws Exception {
         try (InputStream apk = context.getAssets().open(BuildWorker.BUNDLED_APK)) {
             commit(BuildWorker.SERVICE.getPackageName(), -1, output -> FileUtils.copy(apk, output));
         }
     }
 
-    /** Asks Android to remove the project's app; the person confirms in Android's own prompt. */
     void removeApp(ProjectIdentity identity) {
         requireGenerated(identity.packageName());
         remove(identity.packageName(), false);
     }
 
-    /** Asks Android to remove the build worker, which holds no projects. */
     void removeWorker() {
         remove(BuildWorker.SERVICE.getPackageName(), true);
     }
@@ -149,10 +144,6 @@ final class InstallCoordinator {
                 android.app.PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    /**
-     * Hands the APK to Android's installer, which always asks the person, and has it broadcast
-     * {@code status}.
-     */
     static void commit(
             Context context,
             String packageName,
@@ -190,7 +181,7 @@ final class InstallCoordinator {
         }
     }
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag") // API 31-32 lack receiver export flags.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     void register() {
         IntentFilter filter = new IntentFilter(ACTION_STATUS);
         if (Build.VERSION.SDK_INT >= 33)

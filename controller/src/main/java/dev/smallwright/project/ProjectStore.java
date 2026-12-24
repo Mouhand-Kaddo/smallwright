@@ -22,15 +22,12 @@ import java.util.TreeMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 public final class ProjectStore {
-    /** The most bytes one project file may hold; the worker checks each snapshot file the same. */
     public static final int MAX_FILE_BYTES = PatchApplier.MAX_FILE_BYTES;
 
-    /** The most bytes all of a project's files may hold together. */
     public static final int MAX_PROJECT_BYTES = PatchApplier.MAX_CONTENT_BYTES;
 
     public static final int MAX_PROJECT_FILES = PatchApplier.MAX_FILES;
 
-    /** The sub-package of the app's package that holds the builder's own code; never editable. */
     public static final String BUILDER_SUBPACKAGE = "builderlink";
 
     private static final String REQUIRED_LAYOUT = "res/layout/empty.xml";
@@ -75,7 +72,6 @@ public final class ProjectStore {
         }
     }
 
-    /** Whether the path policy lets a project hold this path. */
     public static boolean isEditablePath(String path, String packageName) {
         try {
             PatchApplier.validatePath(path, packageName);
@@ -136,7 +132,6 @@ public final class ProjectStore {
         return decoded;
     }
 
-    /** A complete, exact-byte source snapshot from one validated committed revision. */
     public Map<String, byte[]> readCurrentSourceBytes(int expectedRevision) throws IOException {
         enter();
         try {
@@ -149,7 +144,6 @@ public final class ProjectStore {
         }
     }
 
-    /** The exact bytes of a revision committed at or before the current one. */
     public Map<String, byte[]> readRevisionBytes(int revision) throws IOException {
         enter();
         try {
@@ -190,7 +184,6 @@ public final class ProjectStore {
         return applyPatch(expectedRevision, changes, java.util.Set.of());
     }
 
-    /** Writes and deletes files as one new revision, refused unless HEAD is expectedRevision. */
     public int applyPatch(
             int expectedRevision, Map<String, byte[]> changes, java.util.Set<String> deletions)
             throws IOException {
@@ -220,10 +213,6 @@ public final class ProjectStore {
         }
     }
 
-    /**
-     * Commits a new revision whose files equal an earlier revision's, refused unless HEAD is
-     * expectedRevision. Every revision in between is kept.
-     */
     public int restore(int expectedRevision, int earlierRevision) throws IOException {
         enter();
         try {
@@ -260,7 +249,6 @@ public final class ProjectStore {
         return next;
     }
 
-    /** Reserves a complete source revision for recovery without moving HEAD. */
     public int stageExactSnapshot(int expectedRevision, Map<String, byte[]> files)
             throws IOException {
         enter();
@@ -291,7 +279,6 @@ public final class ProjectStore {
         }
     }
 
-    /** Promotes only the bytes staged against expectedRevision; safe to retry after HEAD moves. */
     public int promoteStagedSnapshot(int expectedRevision, int stagedRevision) throws IOException {
         enter();
         try {
@@ -304,7 +291,6 @@ public final class ProjectStore {
         }
     }
 
-    /** Returns the exact staged source digest after checking its durable record and bytes. */
     public byte[] validatedStagedSnapshotDigest(int expectedRevision, int stagedRevision)
             throws IOException {
         enter();
@@ -490,7 +476,6 @@ public final class ProjectStore {
         return beginBuild(expectedRevision, output, manifest, Map.of());
     }
 
-    /** As above, with the builder's own Java files, under {@link #BUILDER_SUBPACKAGE}, added. */
     public BuildLease beginBuild(
             int expectedRevision, File output, String manifest, Map<String, byte[]> builderFiles)
             throws IOException {
@@ -600,7 +585,6 @@ public final class ProjectStore {
                 });
     }
 
-    /** Deletes a directory tree without following symlinks inside it. */
     public static void deleteTree(Path directory) throws IOException {
         Files.walkFileTree(
                 directory,

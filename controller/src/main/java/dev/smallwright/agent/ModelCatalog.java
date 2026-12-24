@@ -18,10 +18,6 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 
-/**
- * OpenRouter's public model list, reduced to the models the builder can use, which needs no key; or
- * the models a model server lists, asked for with its key.
- */
 public final class ModelCatalog {
     public static final String ENDPOINT = "https://openrouter.ai/api/v1/models";
     static final int MAX_BYTES = 8 * 1024 * 1024;
@@ -30,7 +26,6 @@ public final class ModelCatalog {
 
     private ModelCatalog() {}
 
-    /** Call off the UI thread. */
     public static List<ModelChoice> fetch() throws IOException {
         java.net.HttpURLConnection connection =
                 ModelProvider.OPENROUTER.open(new java.net.URL(ENDPOINT));
@@ -43,10 +38,6 @@ public final class ModelCatalog {
         }
     }
 
-    /**
-     * The models {@code server} lists at {@code /models}, by name, with the person's key. Call off
-     * the UI thread.
-     */
     public static List<ModelChoice> fetch(ModelProvider server, byte[] key) throws IOException {
         return fetch(server, key, server::open);
     }
@@ -103,11 +94,6 @@ public final class ModelCatalog {
         return data;
     }
 
-    /**
-     * Every model the server names, once, by name; the context it lists as {@code context_length}
-     * or {@code context_window}, else {@link ModelChoice#UNKNOWN_CONTEXT_TOKENS}. A standard list
-     * says nothing about tools, so all are kept and the person picks.
-     */
     static List<ModelChoice> parse(ModelProvider server, String json) throws IOException {
         List<ModelChoice> models = new ArrayList<>();
         java.util.Set<String> seen = new java.util.HashSet<>();
@@ -177,7 +163,6 @@ public final class ModelCatalog {
                 maxCompletionTokens(entry));
     }
 
-    /** The top provider's listed reply ceiling, or 0 when it lists none or a broken one. */
     private static int maxCompletionTokens(JsonObject entry) {
         try {
             int tokens =
@@ -195,7 +180,6 @@ public final class ModelCatalog {
                 && strings(inputs.getAsJsonArray()).contains("image");
     }
 
-    /** The listed context length, or the top provider's when it is smaller. */
     private static int contextTokens(JsonObject entry) {
         JsonElement listed = entry.get("context_length");
         if (listed == null || listed.isJsonNull()) return ModelChoice.UNKNOWN_CONTEXT_TOKENS;
@@ -209,7 +193,6 @@ public final class ModelCatalog {
         return tokens;
     }
 
-    /** The base price or the highest time-of-day override, per token. */
     private static BigDecimal highest(JsonObject pricing, String kind) {
         BigDecimal price = new BigDecimal(pricing.get(kind).getAsString());
         JsonArray overrides = pricing.getAsJsonArray("overrides");

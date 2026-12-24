@@ -1,7 +1,7 @@
 # Terminal-style controller screen on the Galaxy A33, 2026-10-17
 
 The controller screen moved from programmatic Views to Jetpack Compose in a
-terminal style ([ADR 0001](../adr/0001-terminal-controller-ui-in-compose.md)).
+terminal style (ADR 0001).
 This record shows that the harness still drives the real screen on the phone
 and that a person can reach every action.
 

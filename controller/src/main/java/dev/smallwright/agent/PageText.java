@@ -6,11 +6,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The readable text of a web page: HTML reduced to its headings, paragraphs, list items, links with
- * their address and code blocks, without scripts, styles, navigation or footers; plain text,
- * Markdown, JSON and XML as they are.
- */
 final class PageText {
     private static final Set<String> RAW = Set.of("script", "style", "textarea", "title");
     private static final Set<String> DROPPED =
@@ -92,7 +87,6 @@ final class PageText {
         this.page = page;
     }
 
-    /** The page's readable text, or null when its type is not text. */
     static String of(String contentType, String body, String url) {
         String type =
                 contentType == null
@@ -114,10 +108,6 @@ final class PageText {
         return readable ? body : null;
     }
 
-    /**
-     * Reads the page. An element skipped to the end of the page was never closed, so the page is
-     * read again from just after it with that kind of element kept.
-     */
     private void read() {
         int at = 0;
         while (true) {
@@ -135,7 +125,6 @@ final class PageText {
         }
     }
 
-    /** Reads the markup at {@code open}, a '<', and returns where the text after it starts. */
     private int tag(int open) {
         if (html.startsWith("<!--", open)) return after(html.indexOf("-->", open + 4), 3);
         char next = open + 1 < html.length() ? html.charAt(open + 1) : ' ';

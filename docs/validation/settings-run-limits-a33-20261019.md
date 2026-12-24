@@ -5,7 +5,7 @@ run limits, all off by default: most steps, most to spend, and Stop when stuck.
 It also says whether run notifications can show, with a button to Android's
 notification settings when they cannot. A run that reaches a limit ends with a
 builder message naming it, and the run notification ends as "needs your input".
-Decisions: [ADR 0003](../adr/0003-a-run-works-in-steps-until-the-model-is-done-with-no-default-limits.md).
+Decisions: ADR 0003.
 
 ## Design
 

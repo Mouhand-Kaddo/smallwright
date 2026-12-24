@@ -13,18 +13,12 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 
-/**
- * The project libraries the controller gave for the next build, kept unchanged in worker-private
- * storage by SHA-256. They are compile and dex inputs only and are never class-loaded. The
- * controller gives them before every build; the build takes the selection once.
- */
 final class LibraryInputs {
     static final int MAX_LIBRARIES = 300;
     static final long MAX_LIBRARY_BYTES = 16L * 1024 * 1024;
     static final long MAX_TOTAL_BYTES = 64L * 1024 * 1024;
     private static final String SELECTED = "selected";
 
-    /** Opens the transferred bytes of library number {@code index}. */
     interface Opener {
         InputStream open(int index) throws IOException;
     }
@@ -35,10 +29,6 @@ final class LibraryInputs {
         this.directory = directory;
     }
 
-    /**
-     * Checks each library's bytes against its SHA-256 and the size limits, keeps a copy, and
-     * selects them for the next build. Anything wrong refuses the whole set and selects nothing.
-     */
     void accept(List<String> sha256, Opener opener) throws IOException {
         Files.createDirectories(directory.toPath());
         Files.deleteIfExists(new File(directory, SELECTED).toPath());
@@ -65,7 +55,6 @@ final class LibraryInputs {
                 StandardCopyOption.REPLACE_EXISTING);
     }
 
-    /** The selected libraries, each checked again, and clears the selection. */
     List<File> takeSelected() throws IOException {
         File selected = new File(directory, SELECTED);
         List<File> libraries = new ArrayList<>();

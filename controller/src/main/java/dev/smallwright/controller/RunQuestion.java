@@ -8,10 +8,6 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-/**
- * Asks the person a yes-or-no question in the chat and holds the run until they answer: before a
- * library or a skill is added. There is no time limit; Stop ends the wait.
- */
 final class RunQuestion implements LibraryTools.Permission, SkillAdding.Permission {
     private static final long CHECK_STOP_MILLIS = 200;
 
@@ -62,7 +58,6 @@ final class RunQuestion implements LibraryTools.Permission, SkillAdding.Permissi
         }
     }
 
-    /** The person's answer; one that comes when no question is waiting is ignored. */
     void answer(boolean yes) {
         if (waiting) answers.offer(yes);
     }

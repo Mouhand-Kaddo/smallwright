@@ -10,7 +10,6 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Observes real ECJ stacks; never pauses, modifies or invokes a compiler. */
 final class EcjStopObserver {
     static String run(Instrumentation inst, Context context, String id) throws Exception {
         if (id == null || !id.matches("[0-9a-f]{32}"))
@@ -72,11 +71,7 @@ final class EcjStopObserver {
                             + " category="
                             + invalid.getClass().getSimpleName());
         }
-        // Finishing instrumentation can end the worker: keep it alive through real D8/output.
         File release = new File(root, "release.ack");
-        // Observation bounds must never terminate the target. Only the host, after the
-        // ORIGINAL controller handle is terminal, can release this owned test helper.
-        // A host observation timeout leaves this handle live for explicit inspection.
         while (!release.isFile()) Thread.sleep(50);
         if (failure != null) throw new AssertionError("Actual ECJ observation was invalid");
         return "ECJ observer PASS id=" + id + "; actual stack timestamps only; no compiler delay\n";

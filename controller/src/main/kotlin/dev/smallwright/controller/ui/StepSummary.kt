@@ -1,15 +1,10 @@
 package dev.smallwright.controller.ui
 
-/**
- * One line saying what a group of builder steps did: [done] in plain words, then [failure] when the
- * group ended badly. Either part may be empty; [line] joins them.
- */
 data class StepSummary(val done: String, val failure: String) {
     val line: String
         get() = listOf(done, failure).filter { it.isNotEmpty() }.joinToString(", ")
 }
 
-/** Counts a group of builder steps by what each one did, from the texts the run gives them. */
 object StepSummaries {
     private val BUILDS =
         listOf(
@@ -40,10 +35,6 @@ object StepSummaries {
             "Reading ",
         )
 
-    /**
-     * The summary of [steps]. A group that [ended] says so when its last build failed or its last
-     * step went wrong; a group still working never does.
-     */
     @JvmStatic
     fun of(steps: List<Step>, ended: Boolean): StepSummary {
         val usedSkills = mutableSetOf<String>()

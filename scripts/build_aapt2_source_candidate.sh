@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# Replay the pinned local ARM64 AAPT2 source build without fetching inputs.
 set -euo pipefail
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -67,8 +66,6 @@ host="$output/host"
 mkdir -p "$sysroot" "$build" "$host" "$output/sources/zlib"
 if [[ $resume != --resume ]]; then
   printf '%s\n' 'Pinned local AAPT2 source-build replay' > "$output/.aapt2-replay"
-# The pinned zlib CMake build renames zconf.h. Archive a clean committed copy
-# so the original checkout is neither modified nor relied on for that header.
   git -C "$sources/zlib" archive HEAD | tar -xf - -C "$output/sources/zlib"
 fi
 
@@ -120,7 +117,6 @@ configure_android libpng "$sources/libpng" \
   -Dprotobuf_BUILD_SHARED_LIBS=OFF
 "$cmake" --build "$host/protobuf" --target protoc --parallel 1
 
-# pkg-config may be present on the host, but it must see only ARM64 metadata.
 PKG_CONFIG_LIBDIR="$sysroot/lib/pkgconfig:$sysroot/share/pkgconfig" \
 "$cmake" -S "$wrapper" -B "$build/aapt2" "${android[@]}" \
   -DANDROID_BUILD_TOOLS_PATCH_VENDOR=OFF \

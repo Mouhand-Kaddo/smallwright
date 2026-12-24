@@ -13,11 +13,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Library JARs dexed once and kept by SHA-256 in worker-private storage, so a build dexes the app
- * and merges the kept library dex files. Each entry is the worker's own D8 output, written whole or
- * not at all, and the cache is trimmed to a size limit, least recently used first.
- */
 final class LibraryDex {
     static final long MAX_CACHE_BYTES = 512L * 1024 * 1024;
 
@@ -27,7 +22,6 @@ final class LibraryDex {
         this.directory = directory;
     }
 
-    /** The dex files of each JAR, in order, dexing those not kept yet. */
     List<File> dexFiles(List<File> jars, File platform) throws Exception {
         Files.createDirectories(directory.toPath());
         List<File> dexFiles = new ArrayList<>();

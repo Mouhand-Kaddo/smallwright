@@ -6,10 +6,6 @@ import dev.smallwright.agent.ImageClient;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-/**
- * Android's own decoder turns a checked PNG, JPEG or WebP into the square PNG an app icon is made
- * of, or into the WebP picture an app shows.
- */
 final class LauncherIcon {
     private static final int PICTURE_QUALITY = 85;
     private static final java.util.Set<String> READABLE =
@@ -17,11 +13,6 @@ final class LauncherIcon {
 
     private LauncherIcon() {}
 
-    /**
-     * Reads the size first and refuses anything but a PNG, JPEG or WebP within {@link
-     * ImageClient}'s limits, then decodes no more pixels than needed, crops the centred square and
-     * scales it to {@code side}.
-     */
     static byte[] square(byte[] image, int side) throws IOException {
         Bitmap decoded = decode(image, side);
         Bitmap cropped = null;
@@ -44,11 +35,6 @@ final class LauncherIcon {
         }
     }
 
-    /**
-     * Refuses anything but a PNG, JPEG or WebP within {@link ImageClient}'s limits, then shrinks
-     * it, keeping its shape, until neither side is longer than {@code maxSide}, and writes it as a
-     * lossy WebP.
-     */
     static AppIcons.Picture picture(byte[] image, int maxSide) throws IOException {
         Bitmap decoded = decode(image, maxSide / 2);
         Bitmap scaled = null;
@@ -73,10 +59,6 @@ final class LauncherIcon {
         }
     }
 
-    /**
-     * Decodes a checked image at the smallest power-of-two sample that keeps both sides over {@code
-     * wanted * 2}.
-     */
     private static Bitmap decode(byte[] image, int wanted) throws IOException {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;

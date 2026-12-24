@@ -9,7 +9,6 @@ import dev.smallwright.agent.UsageBudget;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
-/** Each reply is bounded; a run as a whole has no token cap. */
 public final class GenerationLimitsTest {
     private static int tokens(String response) throws Exception {
         ScriptedConnection connection = new ScriptedConnection(SseBody.of(response));

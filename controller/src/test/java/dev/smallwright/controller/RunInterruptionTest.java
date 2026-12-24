@@ -19,10 +19,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/**
- * A run killed at each step boundary, then reopened as the controller does at startup: the journal
- * closes the run at the project's revision and the chat is told what happened.
- */
 public final class RunInterruptionTest {
     private static final String PROJECT = "counter-alpha";
     private static final String MAIN = "java/dev/smallwright/generated/counter/MainActivity.java";
@@ -33,7 +29,6 @@ public final class RunInterruptionTest {
 
     @Rule public TemporaryFolder temporary = new TemporaryFolder();
 
-    /** What process death does to the run's thread: nothing after it runs. */
     private static final class ProcessDeath extends Error {}
 
     private File files;
@@ -173,10 +168,6 @@ public final class RunInterruptionTest {
                                 List.of(new Step(StepKind.THINKING, "Thinking", ""))));
     }
 
-    /**
-     * One Send as the coordinator runs it: the run, then its chat messages, then the progress is
-     * forgotten. Returns false when the process died first.
-     */
     private boolean send(Supplier<ScriptedModel> script, StepRun.Build build) throws Exception {
         ScriptedModel model = script.get();
         StepRun.Model asks = before(model.model(this::boundary), this::boundary);
@@ -226,7 +217,6 @@ public final class RunInterruptionTest {
         }
     }
 
-    /** The same model, with something happening before each request. */
     private static StepRun.Model before(StepRun.Model model, Runnable beforeEachRequest) {
         return new StepRun.Model() {
             @Override
@@ -263,7 +253,6 @@ public final class RunInterruptionTest {
                         "http://127.0.0.1:9/search/select"));
     }
 
-    /** What the controller does when it opens the project again after process death. */
     private RunJournal.Snapshot reopen() throws Exception {
         RunJournal.Snapshot reopened = latest().recover(source.revision());
         if (reopened != latest()) journal.add(reopened);

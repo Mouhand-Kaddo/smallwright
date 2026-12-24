@@ -7,11 +7,9 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Builds a run's first model request and redacts known secrets from anything sent. */
 public final class ContextFilter {
     private static final int MAX_REQUEST_BYTES = 8 * 1024;
 
-    /** The most bytes a project brief may hold. */
     public static final int MAX_BRIEF_BYTES = 4096;
 
     private static final Pattern SECRET_ASSIGNMENT =
@@ -33,11 +31,6 @@ public final class ContextFilter {
             Pattern.compile(
                     "\\b(?:gh[pousr])_[A-Za-z0-9]{20,}\\b|\\bgithub_pat_[A-Za-z0-9_]{20,}\\b");
 
-    /**
-     * What the model is told in every run: the goal, how a run works, the limits that protect the
-     * person, and facts about this phone that it cannot know. How to work is the model's decision
-     * (ADR 0011), and what a tool does is in that tool's own description.
-     */
     static final String BUILD_CONTRACT =
             "You are the builder. You make and change the person's Android app, which lives on"
                 + " their phone. The person has probably never made an app: talk with them in plain"
@@ -110,21 +103,12 @@ public final class ContextFilter {
 
     private ContextFilter() {}
 
-    /**
-     * The first request of a run: the build contract, the person's message with its chat history,
-     * and the project's file listing without contents. Known secrets are redacted.
-     */
     public static String firstRequest(
             String userRequest, Map<String, Integer> fileSizes, String packageName) {
         return firstRequest(
                 userRequest, fileSizes, packageName, null, null, Map.of(), null, null, null);
     }
 
-    /**
-     * The first request, with the project's brief, the skills that are on, by name and description,
-     * the text of the skill the person started with {@code /name}, if any, or the name they started
-     * that is not on this phone.
-     */
     public static String firstRequest(
             String userRequest,
             Map<String, Integer> fileSizes,

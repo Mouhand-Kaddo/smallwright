@@ -12,10 +12,6 @@ import dev.smallwright.project.ChatStore;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
-/**
- * One picture from the photo picker, decoded at its shrunk size and saved again as a JPEG that fits
- * {@link AttachedImages}. The picture never leaves the phone here.
- */
 public final class PictureShrink {
     private static final int MAX_SOURCE_SIDE = 16384;
     private static final long MAX_SOURCE_PIXELS = 100_000_000L;
@@ -36,7 +32,6 @@ public final class PictureShrink {
         return jpeg(ImageDecoder.createSource(resolver, uri));
     }
 
-    /** The same for a picture's bytes, such as a generated app's PNG (ADR 0008). */
     static byte[] jpeg(byte[] picture) throws IOException {
         if (picture == null || picture.length == 0) throw new IOException("Invalid picture");
         return jpeg(ImageDecoder.createSource(java.nio.ByteBuffer.wrap(picture.clone())));
@@ -88,7 +83,6 @@ public final class PictureShrink {
         }
     }
 
-    /** A small copy for the screen, or null when the bytes do not decode. */
     public static Bitmap thumbnail(byte[] jpeg) {
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;

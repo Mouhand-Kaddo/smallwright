@@ -65,7 +65,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
     private static final ExecutorService PICTURE_TASKS = Executors.newSingleThreadExecutor();
 
-    /** Serialized across Activity recreation; committed recovery must outlive one screen. */
     private static final ExecutorService RECOVERY_TASKS = Executors.newSingleThreadExecutor();
 
     private static final int SCREENSHOT_PICK_REQUEST = 7101;
@@ -74,7 +73,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int CRASH_IMPORT_REQUEST = 7104;
     private static final int NOTIFICATIONS_REQUEST = 7107;
 
-    /** Shared by every screen, so work a screen started can finish after it is gone. */
     private static final ExecutorService TASKS = Executors.newSingleThreadExecutor();
 
     private static final String NOTIFICATIONS_ASKED = "notifications-asked";
@@ -159,7 +157,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private SourceExport pendingSourceExport;
     private InstallCoordinator installs;
 
-    /** The project whose old installed copy the person agreed to replace. */
     private ProjectIdentity replacing;
 
     private boolean startupBlocked;
@@ -209,7 +206,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
 
                     @Override
                     public void projectsRestored() {
-                        // The first project is filled in place, so it is opened again.
                         if (isLegacyProject()) bindProject(activeProject);
                         else restoreProjectPicker();
                         refreshControls();
@@ -315,7 +311,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             sentToChat |= openCrashProject(getIntent()) != null;
         }
         setUpModelAndOnboarding();
-        // Someone new starts in an empty chat, where they can say what to build.
         ui.setAppsOpen(
                 !sentToChat
                         && (state == null
@@ -487,7 +482,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 });
     }
 
-    /** One tap on the button under a failure. */
     private void applyFix(Fix fix) {
         if (destroyed || isBusy()) return;
         String failure = status.getText().substring(status.getText().indexOf('\n') + 1);
@@ -515,7 +509,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Sends the failure as an ordinary message; the tap stands for Send. A typed draft stays. */
     private void askBuilderToFix(String failure) {
         String draft = modelRequest.getText().toString();
         sendRequest(failure + "\n\nPlease fix this and build the app again.");
@@ -531,7 +524,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         startBuild();
     }
 
-    /** Leaves for an Android settings page; the button then offers the next step. */
     private void openSettingsForFix(Intent settings) {
         try {
             startActivity(settings);
@@ -565,7 +557,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 .show();
     }
 
-    /** Whether a backup could still fill in this project; see {@link BackupRestore}. */
     private boolean restorable(ProjectIdentity project) {
         try {
             return isLegacyProject()
@@ -583,7 +574,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Carries on with what the removed copy was blocking. */
     private void afterRemoval(boolean removedWorker) {
         if (destroyed) return;
         if (removedWorker) {
@@ -599,7 +589,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         buildAgain();
     }
 
-    /** Opens Android's setting when this app may not install apps yet; then it needs a new tap. */
     private boolean installsAllowed(String retryLabel) {
         if (getPackageManager().canRequestPackageInstalls()) return true;
         setStatus(
@@ -621,7 +610,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         return activeProject != null && LEGACY_PROJECT.equals(activeProject.id());
     }
 
-    /** Disk and recovery work remain serialized while the activity thread stays responsive. */
     private void bindProject(ProjectIdentity requested) {
         bindProject(requested, null);
     }
@@ -745,7 +733,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Opens a project; a project whose run is still working keeps its run history as it is. */
     private PreparedProject prepareProject(ProjectIdentity identity, boolean working)
             throws Exception {
         ProjectSourceStore nextSource = new ProjectSourceStore(identity);
@@ -964,7 +951,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         state.putBoolean(APPS_OPEN, ui.getAppsOpen());
     }
 
-    /** Reads what the list of apps says; a later read replaces one still going on. */
     private void readApps() {
         int sequence = ++appsSequence;
         List<ProjectIdentity> listed = List.copyOf(projectList);
@@ -984,7 +970,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Opens the installed app as its icon would. */
     private void openInstalledApp() {
         if (activeProject == null || destroyed) return;
         Intent launch = getPackageManager().getLaunchIntentForPackage(activeProject.packageName());
@@ -1050,10 +1035,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /**
-     * Makes the project whose app sent a crash report the one that opens next, with the message
-     * that asks the builder to fix it typed in; returns its id, or null for other intents.
-     */
     private String openCrashProject(Intent intent) {
         String projectId = intent.getStringExtra(AppReportActivity.EXTRA_PROJECT);
         if (projectId == null) return null;
@@ -1076,10 +1057,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             modelRequest.setText(AppReportActivity.DRAFT);
     }
 
-    /**
-     * Makes the chat a run notification names the one that opens next; returns its project's id, or
-     * null when the intent came from elsewhere.
-     */
     private String openNoticeChat(Intent intent) {
         String projectId = intent.getStringExtra(RunService.EXTRA_PROJECT);
         String chatId = intent.getStringExtra(RunService.EXTRA_CHAT);
@@ -1239,7 +1216,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                             if (accept) record.accept(artifact.sha256(), installedHash);
                             next = record.observe(artifact.sha256(), installedHash);
                         } catch (Exception unavailable) {
-                            // Unknown identity or unreadable self-report never grants acceptance.
                         }
                         AppTestStatus.State observed = next;
                         runOnUiThread(
@@ -1603,12 +1579,9 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                         }
                                     });
                         } catch (Exception invalidOrMissing) {
-                            // No receipt, or it no longer authorizes an APK. Install/export stay
-                            // disabled.
                         }
                     });
         } catch (RuntimeException ignored) {
-            // Startup remains usable without a restored artifact.
         }
     }
 
@@ -1626,7 +1599,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 || undoInProgress;
     }
 
-    /** Backups hold saved source, so unsaved edits are saved with Build first. */
     private boolean canBackUp() {
         return !isBusy()
                 && !destroyed
@@ -1713,7 +1685,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                 && attached.size() + picturesPending < AttachedImages.MAX_COUNT);
     }
 
-    /** Opens Android's photo picker; it needs no storage permission. */
     private void choosePictures() {
         int room = AttachedImages.MAX_COUNT - attached.size() - picturesPending;
         if (isBusy() || destroyed || room < 1) return;
@@ -1728,9 +1699,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /**
-     * Shrinks the picked pictures off the screen's thread, keeping as many as there is room for.
-     */
     private void attachPicked(List<Uri> picked) {
         if (destroyed || picked == null || picked.isEmpty()) return;
         int room = AttachedImages.MAX_COUNT - attached.size() - picturesPending;
@@ -1786,7 +1754,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 });
     }
 
-    /** Takes every picture off the next message, including ones still being shrunk. */
     private void clearAttachments() {
         attachSequence++;
         picturesPending = 0;
@@ -1794,7 +1761,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         ui.setAttachments(new ArrayList<>());
     }
 
-    /** Small copies of the pictures saved with a message; none when they cannot be read. */
     private List<Bitmap> thumbnails(ChatStore.Message message) {
         if (!"user".equals(message.role)) return List.of();
         String key = activeProject.id() + "/" + selectedChat.id + "/" + message.id;
@@ -1871,7 +1837,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         showTranscript();
     }
 
-    /** Redraws the chat; a run's end leaves the undo check to the revision it reports next. */
     private void showTranscript() {
         if (selectedChat == null) return;
         ui.setSelectedChatId(selectedChat.id);
@@ -1925,7 +1890,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         return !source.getText().toString().equals(savedSource());
     }
 
-    /** Finds what Undo would undo now, and which summary in this chat shows a small Undo. */
     private void refreshUndo() {
         ProjectIdentity project = activeProject;
         ProjectSourceStore projectSource = sourceStore;
@@ -1974,7 +1938,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Asks before undoing, because the app on the phone changes only at the next install. */
     private void confirmUndo() {
         String refused =
                 BuilderChanges.refusal(
@@ -2095,7 +2058,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Opens the key page instead of starting a run that cannot reach the model. */
     private boolean needsKey() {
         if (ui.getModel().provider.isOpenRouter()) {
             if (ui.getHasKey()) return false;
@@ -2108,10 +2070,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         return true;
     }
 
-    /**
-     * The one send: the model answers, builds, or changes the app. {@code answers} is a question
-     * round's answers with the person's words already after them, or null to send the prompt.
-     */
     private void sendRequest(String answers) {
         if (isBusy()
                 || destroyed
@@ -2157,7 +2115,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    /** Shows the first request a Send would make now; it sends nothing. */
     private void showContextPreview() {
         if (isBusy() || destroyed) return;
         try {
@@ -2238,7 +2195,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             ui.setOnboarding(dev.smallwright.controller.ui.OnboardingStep.MODEL);
     }
 
-    /** Opens OpenRouter's sign-in page; the code it shows is pasted back here. */
     private void startOpenRouterSignIn() {
         OpenRouterSignIn started = OpenRouterSignIn.start();
         try {
@@ -2389,7 +2345,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         ui.setOnLoadServerModels(this::loadServerModels);
     }
 
-    /** Setup asks once whether runs may notify; a refusal changes nothing else. */
     private void askForNotificationsOnce() {
         SharedPreferences onboarding = getSharedPreferences(ONBOARDING, MODE_PRIVATE);
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU
@@ -2482,10 +2437,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 });
     }
 
-    /**
-     * Saves the server's address and key together. A new address first removes the old key, so a
-     * key is never sent to an address it was not saved for.
-     */
     private void saveServer() {
         ModelProvider server;
         try {
@@ -2609,7 +2560,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 });
     }
 
-    /** Uses the model named in the field: the listed one, or else by that name. */
     private void useServerModel() {
         ModelProvider server = modelChoices.server();
         String typed = ui.getServerModel().getText().trim();
@@ -2739,7 +2689,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         showFailure(help.reason, help.fix);
     }
 
-    /** A status message with the one tap that fixes what it says, if there is one. */
     private void showFailure(String message, Fix fix) {
         setStatus(message);
         ui.setFix(fix);
@@ -2753,7 +2702,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                     try {
                         String workerStatus = worker.handshake(1);
                         if (ui.getFix() != null) {
-                            // The failure and its button stay on screen after a reconnection.
                         } else if (startupRecoveryMessage == null)
                             setStatus(
                                     workerStatus
@@ -2788,7 +2736,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                         + "\nCompiler worker disconnected; reconnecting.");
                 }
 
-                /** Android ends a binding for good when the worker is updated or removed. */
                 @Override
                 public void onBindingDied(ComponentName name) {
                     worker = null;

@@ -6,7 +6,6 @@ import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import dev.smallwright.project.ProjectIdentity;
 
-/** The Android side of backups: signing keys, installed apps and version numbers. */
 final class BackupPhone implements BackupExport.Phone, BackupRestore.Phone {
     interface Discard {
         void discard(String projectId) throws Exception;

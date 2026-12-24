@@ -29,14 +29,6 @@ import java.io.FileOutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Kills the controller in the middle of a real run, through the normal screen, then reopens it.
- * {@code start} creates a disposable project, sends one message with the saved model (DeepSeek V4.1
- * Flash or a free model only) and kills its own process once the run has built at least once and is
- * working again. {@code reopen} starts the controller fresh and checks the run ended at the last
- * committed revision, its chat tells what happened, and nothing was sent again. {@code cleanup}
- * deletes the disposable project and selects the person's previous project, or the one named.
- */
 final class RunInterruptionProbe {
     private static final String TITLE = "Run interruption test 44";
     private static final String REQUEST =

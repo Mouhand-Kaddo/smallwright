@@ -25,7 +25,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Backs projects up on one phone and restores them on another, or on the same one when wiped. */
 public final class BackupRestoreTest {
     private static final char[] PHRASE = "disposable backup phrase 42".toCharArray();
     private static final String ORIGINAL = "counter-alpha";
@@ -246,7 +245,6 @@ public final class BackupRestoreTest {
         return new BackupRestore(phone.registry, phone).restore(file, key());
     }
 
-    /** The projects whose restore would overwrite work. */
     private List<String> replaced(FakePhone phone) throws Exception {
         return new BackupRestore(phone.registry, phone)
                 .inspect(file, key()).stream()

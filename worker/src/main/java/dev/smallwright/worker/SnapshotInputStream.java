@@ -9,7 +9,6 @@ import android.system.StructPollfd;
 import java.io.IOException;
 import java.io.InputStream;
 
-/** Owns one transferred descriptor; the absolute deadline never resets on incoming bytes. */
 final class SnapshotInputStream extends InputStream {
     static final class Timeout extends IOException {
         Timeout() {

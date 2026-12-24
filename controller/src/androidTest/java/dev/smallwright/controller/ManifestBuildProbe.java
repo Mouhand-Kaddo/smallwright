@@ -23,10 +23,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Disposable project in an isolated registry whose own manifest declares a second activity and the
- * Internet permission, built by the real worker; no model request is made.
- */
 final class ManifestBuildProbe {
     private ManifestBuildProbe() {}
 

@@ -20,7 +20,6 @@ import java.util.Random;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Physical keyguard/noninteractive transition during real admitted input; no model. */
 final class ScreenLockRecoveryProbe {
     private static final String PREFS = "screen-lock-recovery-fixture-v1";
     private static final String TITLE = "Screen lock recovery fixture";
@@ -91,10 +90,7 @@ final class ScreenLockRecoveryProbe {
             PhoneAlphaCounterProbe.onMain(
                     inst,
                     () -> {
-                        TextBox editor =
-                                (TextBox)
-                                        field(ui, "source"); // Display assistance only, full source
-                        // preserved.
+                        TextBox editor = (TextBox) field(ui, "source");
                     });
             if ("prepare".equals(phase)) {
                 stage = "EXACT_SOURCE";
@@ -251,8 +247,7 @@ final class ScreenLockRecoveryProbe {
                         inst,
                         () -> {
                             Control stop = (Control) field(ui, "stop");
-                            if (stop.isEnabled())
-                                Ui.click(stop); // Failure cleanup before EOF only.
+                            if (stop.isEnabled()) Ui.click(stop);
                         });
             if (relay != null) relay.release.countDown();
             PhoneAlphaCounterProbe.onMain(inst, ui::finish);

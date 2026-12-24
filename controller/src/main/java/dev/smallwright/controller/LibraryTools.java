@@ -16,20 +16,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/**
- * The run's library tools. They change only the project's library list in the run's working copy,
- * after the controller has resolved, downloaded and checked every file the change needs.
- */
 final class LibraryTools {
     private static final int MAX_SEARCH_RESULTS = 10;
     private static final int MAX_MESSAGE_CHARS = 500;
 
-    /** Whether the person agrees to add this library, asked before anything is downloaded. */
     interface Permission {
         boolean allows(Library library);
     }
 
-    /** The checked Android platform jar; throws when it is not on this phone. */
     interface PlatformJar {
         File verifiedJar() throws IOException;
     }
@@ -57,20 +51,17 @@ final class LibraryTools {
         this.platform = platform;
     }
 
-    /** Google's Maven repository and Maven Central, cached in controller-private storage. */
     static MavenRepositories repositories(Context context) {
         return new MavenRepositories(
                 new File(context.getApplicationContext().getNoBackupFilesDir(), "libraries"),
                 MavenRepositories.PUBLIC);
     }
 
-    /** The checked JAR and AAR files a library list needs, downloading any not kept yet. */
     static List<LibraryResolver.Resolved> resolve(MavenRepositories repositories, byte[] list)
             throws IOException {
         return new LibraryResolver(repositories).resolve(LibraryList.libraries(list));
     }
 
-    /** The manifests of the Android libraries among {@code resolved}, by library, in order. */
     static Map<String, String> manifests(List<LibraryResolver.Resolved> resolved) {
         Map<String, String> manifests = new LinkedHashMap<>();
         for (LibraryResolver.Resolved library : resolved)
@@ -79,7 +70,6 @@ final class LibraryTools {
         return manifests;
     }
 
-    /** The Android library manifests a library list brings, for checking the merged manifest. */
     Map<String, String> manifests(byte[] list) throws IOException {
         try {
             return manifests(resolve(repositories, list));
@@ -219,7 +209,6 @@ final class LibraryTools {
         return "Removed " + wanted.key() + ". It is saved when you build.";
     }
 
-    /** Looks a class or member up in the platform jar and the run's current libraries. */
     String lookUp(
             String symbol,
             int offset,

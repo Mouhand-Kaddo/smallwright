@@ -8,7 +8,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** Backup in Settings: when the last one was made, making one, and restoring one. */
 @Composable
 internal fun BackupSection(ui: UiState) {
     LaunchedEffect(Unit) { ui.onShowBackup.run() }

@@ -13,7 +13,6 @@ import java.util.Arrays;
 import java.util.List;
 
 final class ArtifactValidator {
-    /** The built APK breaks a rule; the message names which one. */
     static final class Refused extends IOException {
         Refused(String message) {
             super(message);

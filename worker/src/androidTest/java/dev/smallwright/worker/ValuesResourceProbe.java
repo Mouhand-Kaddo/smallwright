@@ -22,7 +22,6 @@ import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.json.JSONObject;
 
-/** Disposable actual guarded AAPT2 differential and normal-pipeline values regression. */
 final class ValuesResourceProbe {
     private static final String LAYOUT_SHA =
             "23ae78adc6d88761f1c4cb40f648916c6bb68a783c5550851c845de1908fa9c6";

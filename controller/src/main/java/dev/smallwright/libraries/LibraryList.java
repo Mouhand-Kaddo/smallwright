@@ -7,17 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * The project file listing the project's libraries, one exact {@code group:artifact:version} per
- * line. Only the library tools change it.
- */
 public final class LibraryList {
     public static final String PATH = "libraries.txt";
     private static final int MAX_LIBRARIES = 100;
 
     private LibraryList() {}
 
-    /** The listed libraries by {@code group:artifact}; a missing file lists none. */
     public static Map<String, Library> read(byte[] bytes) throws IOException {
         Map<String, Library> libraries = new TreeMap<>();
         if (bytes == null) return libraries;
@@ -34,7 +29,6 @@ public final class LibraryList {
         return libraries;
     }
 
-    /** The file's bytes, or null when no library is listed and the file should not exist. */
     public static byte[] write(Map<String, Library> libraries) {
         if (libraries.isEmpty()) return null;
         StringBuilder text = new StringBuilder();

@@ -12,13 +12,10 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 
-/** The parts of a Maven POM that dependency resolution reads, as written (not interpolated). */
 final class Pom {
-    /** One {@code <dependency>} entry. Absent fields are null. */
     static final class Dependency {
         final String group, artifact, version, scope, type, classifier, optional;
 
-        /** {@code group:artifact} patterns, where either side may be {@code *}. */
         final List<String> exclusions;
 
         private Dependency(Element element) {
@@ -54,7 +51,6 @@ final class Pom {
             }
         }
 
-        /** This entry with its properties replaced by {@code value}. */
         Dependency with(java.util.function.UnaryOperator<String> value) {
             return new Dependency(this, value);
         }
@@ -89,7 +85,6 @@ final class Pom {
         if (management != null) addDependencies(child(management, "dependencies"), managed);
     }
 
-    /** Reads a POM; files with a document type declaration are refused unread. */
     static Pom parse(byte[] bytes, String what) throws IOException {
         refuseDocumentType(bytes, what + " declares a document type, which a POM never needs");
         try {
@@ -107,7 +102,6 @@ final class Pom {
         }
     }
 
-    /** Reads a {@code maven-metadata.xml} file's version list. */
     static List<String> versions(byte[] bytes, String what) throws IOException {
         refuseDocumentType(bytes, what + " declares a document type");
         try {
@@ -160,7 +154,6 @@ final class Pom {
         return value.isEmpty() ? null : value;
     }
 
-    /** Refuses a declaration the parser would act on, including in encodings other than UTF-8. */
     private static void refuseDocumentType(byte[] bytes, String refusal) throws IOException {
         String text = new String(bytes, StandardCharsets.UTF_8);
         if (text.indexOf('\u0000') >= 0 || text.contains("<!DOCTYPE") || text.contains("<!ENTITY"))

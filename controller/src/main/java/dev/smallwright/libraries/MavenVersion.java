@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Maven version order, as Maven compares versions, and which versions count as stable. */
 final class MavenVersion {
     private static final List<String> QUALIFIERS =
             List.of("alpha", "beta", "milestone", "rc", "snapshot", "", "sp");

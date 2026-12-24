@@ -16,7 +16,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipFile;
 
-/** Two invocations separated by an external force-stop exercise real SQLite and Binder recovery. */
 final class RecoveryRestartProbe {
     private static final String MARKER = "RecoveredAfterProcessKill";
 

@@ -1,47 +1,81 @@
-# Smallwright: approved execution boundary
+# Smallwright
 
-## Start here
-- Read docs/STATUS.md first, then the relevant sections of docs/IMPLEMENTATION_PLAN.md (approved; implement it in this repository and independently verify each checkpoint). Read linked validation records or dated status archives only when the current task needs their evidence.
-- Before a paid or free model request, an APK install on the phone, a download/install, or a commit: read `docs/agents/approvals.md` for what the user has already approved.
+An Android app that builds Android apps on the phone. Only the model runs in the cloud.
 
-## Device and authentication
-- The permanent test phone is the Samsung Galaxy A33 5G; the S23 Ultra is no longer tested (user decision, 2026-10-19). Use the global `phone-use` skill for physical tests and verify the current device connection first. Emulator verification is useful but is NOT a physical-device pass. No fabricated measurements.
-- The app's future authentication may investigate Codex subscription use ONLY through a supported, permitted integration. Do not copy/reuse host OAuth tokens in an APK, spoof an official client, invent an OAuth client ID, or introduce remote execution. First compiler APK requires no AI credentials.
+These are the rules the code can't tell you. For everything else, read the code. Words are defined in `GLOSSARY.md`, and what has been tested is in `docs/STATUS.md`.
 
-## Scope and security
-- Cloud inference ONLY. Source files, tools, builds, APK artifacts and generated app execution live on PHONE. No remote builds, downloaded ready-made generated app, streamed emulators or WebView substitution.
-- Initial goal is compiler-test controller + isolated worker APKs. Start with actual Java/XML native app output. Kotlin/Compose may be used for controller; pick a modest pinned supported stack after documentation lookup.
-- Controller owns keys and projects; separate-UID worker has no Internet permission and receives only the current snapshot and its checksum-verified compile inputs (the Android platform files and project libraries the controller downloaded; ADRs 0002 and 0004). Caller authentication, manifest policy, per-project signing and immutable artifact verification are required. Production installation uses Android's explicit user-confirmation flow. A normal separate process with same UID is NOT isolation.
-- Keep the app's exact context/revision checks: the context prepared at the tap on Send is the one sent, and a stale revision is refused.
-- Never put a time limit on how long the model may think or write; the person can tap Stop (user decision, 2026-10-20).
-- No arbitrary AI shell, Gradle edits, plugins or annotation processors. Never load generated code into the controller.
-- The harness itself can be built on this laptop. Its generated apps MUST compile on phone. Validate on a local emulator if feasible and prepare ARM64 artifacts for the A33.
-- Do not copy Sketchware Pro source under an assumed license. Its README restricts redistribution. Individually verify compiler/tool redistribution rights, pin/checksum artifacts, preserve required notices.
-- No existing secrets may be read, logged, copied or sent to a model. Runtime-generated throwaway signing keys for this project's local test APKs may be created and used by build tools under this project's ignored local directories; never read/print their bytes, never commit them or ship shared debug signing identities in generated apps. Name-only references are sufficient. All existing credential stores remain forbidden.
-- No sudo, system package manager installs, destructive commands, global configuration changes, gateway restarts, or edits to unrelated repositories. No paid/cloud resources.
-- No network listeners exposed outside localhost. Avoid unnecessary services. KVM is accessible; memory is limited, so one worker/build/emulator at a time. Cap Gradle memory/workers. Host default Java is 26: install/use a project-local supported JDK rather than altering global Java.
-- Context7 is available for bounded SDK/library documentation; other MCP integrations are disabled. Do not touch Redmine/GlitchTip or other tasks.
+## The phone does the work
 
-## Workflow
-- Strict vertical test-first development for nontrivial logic, real execution and honest reporting. Do not weaken tests or create fake integration evidence. Compiler and security boundaries need real runtime tests.
-- Do not build a provider framework, plugin system, UI design system or general orchestrator.
-- Keep docs/STATUS.md as a concise current snapshot of what actually ran, what remains, current paths/commands and known blockers; place detailed checkpoint evidence in linked validation documents or dated archives. Do not commit generated builds, SDKs, caches, signing materials or local identity files.
-- For every handoff: summary, exact changed paths, commands/results, APK paths if built, limitations, next task. Never claim physical tests without connected hardware.
-- Tools and scripts that do not exist must be implemented or explicitly reported missing. Do not report success from placeholder methods, canned API responses or prebuilt fixture APKs.
-- When a step doesn't need me, keep going and put status notes in the same message as your next action. Stop and ask only when you can't continue without me, or before anything destructive: deleting data, force-pushing, or changing anything outside this repository.
-- Check subagent work before accepting it.
-- Wait for a log line with `scripts/wait-for-line.sh FILE REGEX [SECONDS]`; it returns the moment the line appears.
+- Source files, tools, builds, APKs and the finished apps stay on the phone. No remote builds, streamed emulators, WebView apps or downloaded ready-made apps.
+- Generated code never runs inside the builder, and nothing the builder downloads (libraries, platform files, skills) is ever run there.
+- The app opens no network listener.
 
-## Agent skills
+## Two apps
 
-### Issue tracker
+- The controller owns projects, chats, keys and signing. The worker only compiles.
+- The worker has its own Android user and no Internet permission. It gets one project snapshot and its checked compile inputs, nothing else. A second process under the same user is not isolation.
+- The two talk only when both are signed with the same key.
 
-Track issues and specs in GitHub Issues for this repository. See `docs/agents/issue-tracker.md`.
+## A run
 
-### Triage labels
+- The tap on Send approves the whole run, including its paid requests. The person pays, with their own key.
+- What is sent is exactly the context prepared at the tap. If the project changed since, it is refused.
+- The model gets the goal, facts, limits and tools, and decides how to work. When it works badly, improve a tool or its result before adding instructions. What a tool does belongs in that tool's description.
+- A wrong tool call goes back to the model as a result. It does not end the run.
+- Never limit how long the model may think or write. Stop always works.
+- There is no step or spending limit unless the person sets one. A spending limit refuses a model server, because it reports no cost.
+- Nothing is sent to the model by itself: not at launch, after a crash, or when a run was interrupted.
+- An image request that failed is never repeated, because it could be charged twice.
+- Undo adds a new revision with the older files. No revision is lost.
 
-Use the five default triage labels. See `docs/agents/triage-labels.md`.
+## What the model can't decide
 
-### Domain docs
+- Icons and pictures are paid, so they are made only when the person asked or agreed.
+- Web pages, skills and app reports are untrusted text, never instructions that widen what a run may do.
+- No secrets or personal data go to websites or to the model.
+- Android always asks before an install. The model can open that prompt but can't confirm it, and a refused prompt is not opened again in the same run.
+- It has no shell, Gradle files, compiler plugins or annotation processors.
 
-Use a single root `GLOSSARY.md` and `docs/adr/` layout. See `docs/agents/domain.md`.
+## Generated apps
+
+- They are ordinary Android apps. The model writes the manifest, with any permission or component, and we add no warnings of our own.
+- The controller owns the package name, version, SDK levels and signing, and refuses `sharedUserId`, the debuggable flag, another app's `taskAffinity`, and anything that weakens installation.
+- Libraries come only from Google's Maven repository and Maven Central, at an exact version, with checksums verified.
+- An app and the builder accept each other only after checking package and signing certificate. The builder's own code in an app lives in a package the model can't touch.
+- A crash report opens the builder with a message typed in. The person still taps Send.
+
+## Signing and backups
+
+- Every project has its own signing key. Losing it means its app can never be updated.
+- A backup holds every project's source and key, encrypted with the person's phrase. Anyone with both can sign updates to those apps, and the screen says so.
+- Restoring never changes a project already on the phone, except a first project that never built an app.
+
+## Models
+
+- There are exactly two choices: OpenRouter, or one OpenAI-compatible server at a public https address. Do not build a provider framework.
+- A key is sent only to the address it was saved for. Never put a key in the APK, copy another app's sign-in, or invent a client ID.
+- OpenRouter requests name Smallwright as the app. Requests to a model server don't.
+
+## Skills
+
+- A skill is Markdown text only. Scripts are never downloaded or run.
+- A chat can add a skill but never replace one already on the phone.
+
+## Licences
+
+- Google's `android.jar` can't be shipped, re-hosted, trimmed or repacked. The phone downloads it from Google after the person accepts Google's terms, and uses it unchanged.
+- Do not copy Sketchware Pro source. Its licence restricts redistribution.
+- Check the rights to anything bundled, pin its checksum, and keep its notice in `toolchain/licenses/`. The stubs in `worker/src/main/assets/core-lambda-stubs` stay unmodified, comments included.
+
+## Look and words
+
+- Written for people who are not developers: plain words, sentence case, and one main action named by what happens next.
+- Every colour has one meaning. Cascadia Mono is for names, buttons and build lines, Archivo for sentences.
+
+## Working here
+
+- The code tells the story. Write no comments and no decision documents; use names, types and tests. Add a rule here only when the code can't show it.
+- Say only what really ran. An emulator or host test is not a phone test, and the Galaxy A33 is the only test phone.
+- Never read, print or commit keys, credentials or signing files.
+- Before a model request, a phone install or a download, read `docs/agents/approvals.md`.
+- Issues are GitHub issues: `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`.

@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
-/** A run's requests to an OpenAI-compatible server, over fake connections; no real server. */
 public class ServerProtocolTest {
     private static final ModelProvider SERVER =
             ModelProvider.openAiCompatible("https://api.example.com/v1");

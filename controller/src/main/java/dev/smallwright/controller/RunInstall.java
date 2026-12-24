@@ -13,11 +13,6 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
-/**
- * One install_app (ADR 0012): hands a verified app to Android's installer, opens Android's own
- * prompt and waits for the person's answer. Its status comes on an action of its own, so the
- * Install button's receiver never sees it.
- */
 final class RunInstall {
     private static final String ACTION = "dev.smallwright.controller.RUN_INSTALL_STATUS.";
     private static final long UNANSWERED_MILLIS = 60_000;
@@ -25,7 +20,7 @@ final class RunInstall {
 
     private RunInstall() {}
 
-    @SuppressLint("UnspecifiedRegisterReceiverFlag") // API 31-32 lack receiver export flags.
+    @SuppressLint("UnspecifiedRegisterReceiverFlag")
     static AppLink.Installed install(
             Context context,
             String packageName,
@@ -64,7 +59,6 @@ final class RunInstall {
         }
     }
 
-    /** Opens Android's prompt when it asks for the person, or returns how the install ended. */
     private static AppLink.Installed answered(Context context, Intent intent) {
         int status =
                 intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
@@ -83,7 +77,6 @@ final class RunInstall {
         return refused(status, detail);
     }
 
-    /** An aborted install is the person's no, unless Android's text says the phone blocked it. */
     static AppLink.Installed refused(int status, String detail) {
         FailureHelp help = FailureHelp.install(status, detail, false);
         return status == PackageInstaller.STATUS_FAILURE_ABORTED
@@ -92,12 +85,6 @@ final class RunInstall {
                 : AppLink.Installed.failed(help.reason);
     }
 
-    /**
-     * Waits for the person, for as long as Android's prompt covers the builder. The builder back on
-     * screen for {@code unansweredMillis} without an answer means the prompt was left behind. After
-     * an install it waits up to {@code returnMillis} for the builder to be back, so that a look can
-     * follow. Stop throws; a prompt still open then is the person's to answer.
-     */
     static AppLink.Installed await(
             BlockingQueue<AppLink.Installed> answer,
             BooleanSupplier onScreen,

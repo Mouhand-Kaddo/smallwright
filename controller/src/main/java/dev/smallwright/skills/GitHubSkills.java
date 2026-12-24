@@ -16,12 +16,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Finds the skills a GitHub link holds and downloads their Markdown files, without a token: one API
- * request for the commit, one for the file tree at that commit, then each {@code .md} file of each
- * skill from raw.githubusercontent.com at that commit, checked against the tree's blob hash.
- * Scripts and every other file are never downloaded.
- */
 public final class GitHubSkills {
     public static final int MAX_SKILLS = 100;
     public static final int MAX_SKILL_BYTES = 512 * 1024;
@@ -31,7 +25,6 @@ public final class GitHubSkills {
     private static final int MAX_DEPTH = 6;
     private static final String GITHUB = "GitHub";
 
-    /** Where GitHub's API and raw files are. */
     public static final class Endpoints {
         final String api, raw;
 
@@ -44,7 +37,6 @@ public final class GitHubSkills {
     public static final Endpoints PUBLIC =
             new Endpoints("https://api.github.com/", "https://raw.githubusercontent.com/");
 
-    /** One skill ready to add: its checked {@code SKILL.md} first, then its other files. */
     public static final class Found {
         public final String name;
         public final String description;
@@ -59,7 +51,6 @@ public final class GitHubSkills {
         }
     }
 
-    /** What a link held: the skills found, by name, and a plain line for each one skipped. */
     public static final class Result {
         public final String source;
         public final List<Found> found;
@@ -96,10 +87,6 @@ public final class GitHubSkills {
         return find(text, progress, null);
     }
 
-    /**
-     * Like {@link #find(String, Progress)}, but when a skill folder is named {@code name}, finds
-     * only the skill in it.
-     */
     public Result find(String text, Progress progress, String name) throws IOException {
         GitHubLink link = GitHubLink.parse(text);
         String commit = commit(link);
@@ -241,7 +228,6 @@ public final class GitHubSkills {
         return blobs;
     }
 
-    /** The skill's Markdown files, relative to its folder, outside any skill folder inside it. */
     private static List<String> files(
             String folder, List<String> folders, Map<String, Blob> blobs) {
         List<String> files = new ArrayList<>();

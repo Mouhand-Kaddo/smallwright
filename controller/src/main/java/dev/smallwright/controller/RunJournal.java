@@ -11,15 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Controller-private, append-only metadata for explicitly started runs, and what each working run
- * has shown so far, so process death can end it honestly when its project opens again.
- */
 final class RunJournal {
-    /**
-     * A run's states. {@code REPAIR_NEEDED} appears only in runs recorded before runs worked in
-     * steps; opening the project closes such a run.
-     */
     enum State {
         DRAFT,
         PLANNING,
@@ -51,16 +43,13 @@ final class RunJournal {
         }
     }
 
-    /** A working run's chat, the person's message and the builder steps shown so far. */
     static final class Progress {
         final String runId;
         final String chatId;
         final String request;
 
-        /** How many messages the chat held when the run started. */
         final int chatSize;
 
-        /** The steps so far, as the chat keeps them. */
         final String steps;
 
         Progress(String runId, String chatId, String request, int chatSize, String steps) {
@@ -233,10 +222,6 @@ final class RunJournal {
                     || state == State.REPAIR_NEEDED;
         }
 
-        /**
-         * Ends an interrupted run at the project's revision. A committed build keeps BUILDING, so
-         * it is built again; nothing is ever sent to the model again.
-         */
         Snapshot recover(int actualRevision) {
             if (!isActive()) return this;
             if (state == State.REPAIR_NEEDED && actualRevision > sourceRevision)
@@ -253,7 +238,6 @@ final class RunJournal {
         create(runId, sourceRevision, null);
     }
 
-    /** Starts a run and keeps what it shows until {@link #saved} says its chat has it. */
     void create(int sourceRevision, Progress started) {
         create(started.runId, sourceRevision, started);
     }
@@ -287,7 +271,6 @@ final class RunJournal {
         }
     }
 
-    /** Closes abandoned work after validating every event chain; no work is replayed. */
     int recover(int actualRevision) {
         if (actualRevision < 0) throw new IllegalArgumentException("Invalid source revision");
         try (SQLiteDatabase db = open()) {
@@ -314,11 +297,10 @@ final class RunJournal {
         try (SQLiteDatabase db = open()) {
             Snapshot snapshot = latest(db, projectId, runId);
             if (snapshot == null) throw new IllegalStateException("Unknown run");
-            return snapshot; // Reading never replays a provider request or installation.
+            return snapshot;
         }
     }
 
-    /** Atomically closes a known active build so a process restart cannot replay it. */
     StopBuildOutcome cancelActiveBuild(String runId, int expectedSequence) {
         validId(runId);
         try (SQLiteDatabase db = open()) {
@@ -337,7 +319,6 @@ final class RunJournal {
         }
     }
 
-    /** Pure half of the journal CAS, shared by the database path and host tests. */
     static BuildCancellation decideBuildCancellation(Snapshot current, int expectedSequence) {
         if (current == null) throw new IllegalArgumentException("Missing run");
         if (current.state == State.READY_TO_TEST)
@@ -376,7 +357,6 @@ final class RunJournal {
         }
     }
 
-    /** Recovery import may begin only before any local generation attempt was recorded. */
     boolean hasAnyAttempt() {
         try (SQLiteDatabase db = open()) {
             return !projectLatest(db, projectId).isEmpty();
@@ -419,7 +399,6 @@ final class RunJournal {
         }
     }
 
-    /** Records the steps a working run has shown so far. */
     void showed(String runId, String steps) {
         validId(runId);
         if (steps == null) throw new IllegalArgumentException("Missing steps");
@@ -430,7 +409,6 @@ final class RunJournal {
         }
     }
 
-    /** The chat holds this run's messages now. */
     void saved(String runId) {
         validId(runId);
         try (SQLiteDatabase db = open()) {
@@ -438,7 +416,6 @@ final class RunJournal {
         }
     }
 
-    /** This project's runs whose chat may not hold their messages yet. */
     List<Progress> unsaved() {
         List<Progress> runs = new ArrayList<>();
         try (SQLiteDatabase db = open();

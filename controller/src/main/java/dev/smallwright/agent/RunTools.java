@@ -11,10 +11,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * The tools a run offers the model and the strict parsing of its calls. A parsed call only names
- * what the model asked for; the controller checks every path and runs it.
- */
 public final class RunTools {
     public static final String LIST_FILES = "list_files";
     public static final String READ_FILE = "read_file";
@@ -91,12 +87,10 @@ public final class RunTools {
 
     private RunTools() {}
 
-    /** One tool call as the model made it. Unused fields are null, or 0 for numbers. */
     public static final class Call {
         public final String id, name, arguments;
         public final String path, query, content, oldText, newText, library, file, link;
 
-        /** The {@code name} argument: a skill's name, or the resource name of a picture. */
         public final String nameArgument;
 
         public final String description;
@@ -105,19 +99,13 @@ public final class RunTools {
         public final String symbol;
         public final String activity;
 
-        /** The {@code text} argument of write_brief: the whole project brief. */
         public final String brief;
 
         public final int offset, limit;
         public final boolean projectOnly;
 
-        /**
-         * Why this call cannot run, in words for the model, or null when it can. The other fields
-         * are then unset, and {@link #arguments} is an empty object.
-         */
         public final String problem;
 
-        /** A call that names no tool, or gives a tool arguments it does not take. */
         private Call(String id, String name, String problem) {
             this.id = id;
             this.name = name;
@@ -193,7 +181,6 @@ public final class RunTools {
                 throw new BadArgument(name + " must hold 1 to " + maxChars + " characters.");
         }
 
-        /** The call as the assistant message the conversation repeats back to the model. */
         JsonObject toJson() {
             JsonObject function = new JsonObject();
             function.addProperty("name", name);
@@ -206,14 +193,12 @@ public final class RunTools {
         }
     }
 
-    /** An argument the tool does not take; the message is for the model and quotes no value. */
     private static final class BadArgument extends IllegalArgumentException {
         BadArgument(String message) {
             super(message);
         }
     }
 
-    /** Fixed structural category only; never contains model arguments or project text. */
     static final class InvalidCall extends IOException {
         final String category;
 
@@ -272,10 +257,6 @@ public final class RunTools {
         }
     }
 
-    /**
-     * The call, or one whose {@link Call#problem} tells the model what to correct: a wrong tool
-     * name or argument is the model's to fix, so it does not end the run.
-     */
     private static Call checked(String id, String name, String arguments, JsonObject args) {
         if (!REQUIRED.containsKey(name))
             return new Call(
@@ -319,7 +300,6 @@ public final class RunTools {
         return names.isEmpty() ? "none" : String.join(", ", new TreeSet<>(names));
     }
 
-    /** The tool definitions sent with every request of a run. */
     public static JsonArray schemas() {
         JsonArray tools = new JsonArray();
         tools.add(tool(LIST_FILES, "List every file in the project with its size in bytes."));
@@ -620,10 +600,6 @@ public final class RunTools {
         return property;
     }
 
-    /**
-     * OpenRouter's own web search, run by OpenRouter within a request on Exa at $0.007 a search, at
-     * most three searches a request; the reply's cost includes it.
-     */
     static JsonObject webSearch() {
         JsonObject parameters = new JsonObject();
         parameters.addProperty("engine", "exa");

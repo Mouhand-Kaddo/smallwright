@@ -192,7 +192,6 @@ All commands below are FUTURE verification targets, not commands already execute
 **Objective:** Fix the supported experiment and avoid an unlicensed or obsolete foundation.
 
 **Files:**
-- Create `docs/adr/0001-local-build-boundary.md`.
 - Create `docs/toolchain-candidates.md`.
 - Create `docs/device-matrix.md`.
 - Create `toolchain/manifest.json` and `toolchain/NOTICE.txt` after selecting verified inputs.
@@ -479,7 +478,6 @@ All commands below are FUTURE verification targets, not commands already execute
 **Objective:** Invest only in the bottleneck supported by alpha evidence.
 
 **Files:**
-- Create `docs/adr/0002-post-alpha-scope.md`.
 - Create `docs/distribution-review.md`.
 
 **Candidates, in order of demonstrated need:**

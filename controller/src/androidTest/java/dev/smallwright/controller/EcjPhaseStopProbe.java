@@ -20,7 +20,6 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
 
-/** Real native UI and worker, with a host signal from an independent actual ECJ observer. */
 final class EcjPhaseStopProbe {
     private static final String PREFS = "ecj-phase-stop-fixture-v2";
     private static final String TITLE = "Actual ECJ Stop fixture";

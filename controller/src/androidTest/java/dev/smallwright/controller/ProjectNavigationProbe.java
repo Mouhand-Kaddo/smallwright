@@ -17,7 +17,6 @@ import java.lang.reflect.Field;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Exercises visible project creation, switching, and chat selection on a disposable emulator. */
 final class ProjectNavigationProbe {
     private ProjectNavigationProbe() {}
 
@@ -62,8 +61,6 @@ final class ProjectNavigationProbe {
                                             | Intent.FLAG_ACTIVITY_CLEAR_TASK);
             instrumentation.startActivitySync(launch);
             instrumentation.waitForIdleSync();
-            // Instrumentation can create the Activity behind the emulator launcher.
-            // Bring that same task forward before using its visible controls.
             try (ParcelFileDescriptor launched =
                             instrumentation
                                     .getUiAutomation()

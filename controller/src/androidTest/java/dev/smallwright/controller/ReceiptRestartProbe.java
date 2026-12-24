@@ -20,7 +20,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Runs in separate instrumentation invocations around external controller force-stops. */
 final class ReceiptRestartProbe {
     private static final String RECEIPT = "verified-artifact.properties";
     private static final String BACKUP = "verified-artifact.properties.receipt-probe-backup";

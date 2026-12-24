@@ -24,9 +24,6 @@ import java.nio.file.Files;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/**
- * Fixed normal-generation evaluation, untouched source0; no credential reads or developer edits.
- */
 final class A33SuiteCounterProbe {
     private static final String RUN = "a33_counter01_20261012_01";
     private static final String PREFS = "a33-suite-counter-" + RUN;

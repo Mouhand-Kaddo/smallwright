@@ -13,26 +13,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Brings the projects in a backup file back. A project that is already on this phone is never
- * changed, except the first project, which always exists: it is replaced while it never signed an
- * app. A restored project joins the project list last, after its source, key and version are saved,
- * so an interrupted restore leaves nothing half-restored in the list; restoring the same file again
- * finishes it.
- */
 final class BackupRestore {
-    /** The project facts that need Android. */
     interface Phone {
-        /** The certificate the project signs with now, or null when it has no key. */
         byte[] certificate(String projectId) throws Exception;
 
         void saveSigner(String projectId, PortableSigningIdentity signer, byte[] lineage)
                 throws Exception;
 
-        /**
-         * The version the project's next build needs; refused when an installed copy of its app
-         * could not be updated with the backed-up key.
-         */
         int nextVersion(ProjectBackup backup) throws Exception;
 
         int savedNextVersion(ProjectIdentity project) throws Exception;
@@ -41,17 +28,11 @@ final class BackupRestore {
 
         boolean hasRuns(String projectId) throws Exception;
 
-        /** Removes what an unfinished restore or deletion of an unlisted project left behind. */
         void discard(String projectId) throws Exception;
     }
 
-    /**
-     * One project in the file; {@code here} when this phone already has it, {@code replaces} when
-     * restoring it overwrites work in the first project.
-     */
     record Found(String projectId, String title, boolean here, boolean replaces) {}
 
-    /** Titles, in the file's order. */
     record Result(List<String> restored, List<String> kept, List<String> failed) {}
 
     private final ProjectRegistry registry;
@@ -62,7 +43,6 @@ final class BackupRestore {
         this.phone = phone;
     }
 
-    /** Reads and checks the whole file without changing anything. */
     List<Found> inspect(File file, BackupArchive.Key key) throws Exception {
         List<Found> found = new ArrayList<>();
         Set<String> ids = new HashSet<>();
@@ -84,7 +64,6 @@ final class BackupRestore {
         return found;
     }
 
-    /** Restores every project this phone does not have. */
     Result restore(File file, BackupArchive.Key key) throws Exception {
         List<Found> checked = inspect(file, key);
         List<String> restored = new ArrayList<>();
@@ -140,10 +119,8 @@ final class BackupRestore {
         source.initialize();
         boolean sameSource = same(source.readRevision(source.revision()), backup.files);
         byte[] certificate = phone.certificate(backup.projectId);
-        // Without a key it never signed an app, so no installed app depends on what is here.
         if (certificate == null) return true;
         boolean sameSigner = Arrays.equals(certificate, backup.signer.certificate().getEncoded());
-        // A project that was never built is backed up as version 1 and still has 1 as its next.
         if (sameSource && sameSigner && phone.savedNextVersion(original) >= backup.versionCode)
             return false;
         return (sameSource || source.isPristineDefaultSnapshot())
@@ -160,10 +137,6 @@ final class BackupRestore {
                         && !same(source.readRevision(source.revision()), backup.files);
     }
 
-    /**
-     * The first project always exists, so a backup of it is written over it. The key is saved last:
-     * until then an interrupted restore still counts as missing and can be repeated.
-     */
     private void restoreOriginal(ProjectBackup backup) throws Exception {
         ProjectIdentity original = registry.ensureLegacyProject();
         ProjectSourceStore source = new ProjectSourceStore(original);

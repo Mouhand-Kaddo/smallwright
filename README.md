@@ -30,42 +30,43 @@ Alpha, tested on real phones.
 ## Requirements
 
 - Android 12 or newer on a 64-bit ARM phone.
-- An [OpenRouter](https://openrouter.ai) account (sign in from the app, or
-  paste a key), or an API key for any OpenAI-compatible service. Requests are paid by you, per request, with no
-  spending limit set by the app. Your messages, the project's source files and
-  any pictures you attach are sent to that service and the model you pick.
-  Requests to OpenRouter name Smallwright as the app, so its use shows in
-  OpenRouter's public app rankings; nothing about you is added. Web search, app icons and pictures, attached pictures, cost totals and the
-  spending limit need OpenRouter.
+- An [OpenRouter](https://openrouter.ai) account, or an API key for any
+  OpenAI-compatible service.
+
+You pay the model service directly, per request. The app sets no spending limit
+unless you add one in Settings. Your messages, the project's source files and
+any pictures you attach are sent to that service and the model you pick.
+Requests to OpenRouter also name Smallwright as the app, which counts in its
+public app rankings; nothing about you is added.
+
+Web search, app icons and pictures, attached pictures, cost totals and the
+spending limit need OpenRouter.
 
 ## Install
 
-Download the builder APK from the
-[latest release](https://github.com/Mouhand-Kaddo/smallwright/releases/latest)
-and install it. The builder
-carries the worker: tap **Install the build worker** on its main screen and
-confirm Android's prompt. After a builder update, tap **Update the build
-worker** the same way.
+1. Download the APK from the
+   [latest release](https://github.com/Mouhand-Kaddo/smallwright/releases/latest)
+   and install it.
+2. Tap **Install the build worker** and confirm Android's prompt. After an
+   update, tap **Update the build worker**.
+3. Accept Google's Android SDK terms, so the phone can download Google's
+   Android platform files.
 
-To get updates, add `https://github.com/Mouhand-Kaddo/smallwright` in
+For updates, add `https://github.com/Mouhand-Kaddo/smallwright` in
 [Obtainium](https://github.com/ImranR98/Obtainium).
 
 ## How it works
 
-- **Builder** (`dev.smallwright.controller`) holds your projects, your model key
-  and the chat. The model decides when to ask, plan, edit and build, works in steps
-  until it is done, and can run in the background.
-- **Worker** (`dev.smallwright.worker`) compiles each project with ECJ, D8 and
-  AAPT2. It is a separate app with its own Android user and no Internet
-  permission, and it accepts only the builder signed with the same key.
-- Each project gets its own signing key. Installing an app goes through
-  Android's own confirmation screen. Generated code never runs inside the
-  builder.
-- **Settings > Back up all projects** saves every project and its signing key in
-  one file, encrypted with a phrase you choose. Without a backup, losing the
-  builder's data means the apps you made can no longer be updated.
-- On first start the builder shows Google's Android SDK terms and, once you
-  accept them, downloads Google's Android platform files to the phone.
+- The **builder** holds your projects, chats and model key. The model decides
+  when to ask, plan, edit and build, and works until it is done, also in the
+  background.
+- The **worker** is a separate app that compiles your project. It has no
+  Internet permission and accepts only the builder signed with the same key.
+- Each app gets its own signing key, and Android asks you before every install.
+  Generated code never runs inside the builder.
+- **Settings > Back up all projects** saves every project and its key in one
+  encrypted file. Without a backup, losing the builder's data means your apps
+  can no longer be updated.
 
 ## Build from source
 
@@ -77,14 +78,10 @@ source scripts/env.sh
 ./gradlew assembleDebug
 ```
 
-`bootstrap.sh` downloads a JDK, the Android SDK packages (you accept Google's
-licenses), and the pinned ECJ, R8 and AAPT2 into ignored folders, checking each
-file's SHA-256. AAPT2 is built from AOSP source by
-`scripts/build_aapt2_source_candidate.sh`; see
-[the build record](docs/validation/aapt2-source-build.md).
+`bootstrap.sh` downloads the build tools and checks each file it pins. You
+accept Google's licenses along the way.
 
-Debug builds are signed with your machine's Android debug key. For signed
-release builds, create a key once and keep a backup of `signing/`; without it
+For signed release builds, create a key once and back up `signing/`. Without it,
 installed apps cannot be updated:
 
 ```bash
@@ -92,14 +89,11 @@ scripts/create-signing.sh release
 ./gradlew assembleRelease
 ```
 
-Each builder APK carries the worker of the same build type, signed with the
-same key.
+## More
 
-## Docs
-
-- [Status](docs/STATUS.md) and [testing](docs/TESTING.md)
-- [Decisions](docs/adr/)
-- [Third-party licenses](toolchain/licenses/INDEX.md)
+[Status](docs/STATUS.md), [testing](docs/TESTING.md), [glossary](GLOSSARY.md),
+[project rules](AGENTS.md) and
+[third-party licenses](toolchain/licenses/INDEX.md).
 
 ## License
 

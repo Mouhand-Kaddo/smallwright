@@ -9,11 +9,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
-/**
- * Google's Android platform file for API 36, kept unchanged in worker-private storage. It is a
- * compile-only input for ECJ and AAPT2, checked against the pinned size and SHA-256 on every use
- * and never class-loaded.
- */
 final class PlatformInput {
     static final String SHA256 = "d9eb9da824d9e247a352f570f01e1169e725b2954bca9e283a71786c59b59f9a";
     static final long SIZE = 27_768_026L;
@@ -24,10 +19,6 @@ final class PlatformInput {
         this.directory = directory;
     }
 
-    /**
-     * Checks the controller's file against the pins. A copy is written only when the kept one is
-     * missing or changed; a wrong file is refused either way.
-     */
     void accept(InputStream input) throws IOException {
         boolean kept = matchesPins(jar());
         Files.createDirectories(directory.toPath());
@@ -62,7 +53,6 @@ final class PlatformInput {
         }
     }
 
-    /** The kept file, after checking its size and SHA-256 again. */
     File verified() throws IOException {
         if (!jar().isFile())
             throw new IOException("The compiler does not have the Android platform files");

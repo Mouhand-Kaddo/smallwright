@@ -19,9 +19,6 @@
 #endif
 _Static_assert(sizeof(void *) == 8, "Native 64-bit process required");
 
-/* Apply only to the single-threaded compiler launcher, never the Java worker.
- * Shared-VM threads remain allowed; separate processes and foreign ABIs do not.
- * This is a process-count policy, not a replacement for UID/manifest confinement. */
 static int install_child_process_policy(void) {
     const unsigned int thread_flags = CLONE_THREAD | CLONE_VM | CLONE_SIGHAND;
     struct sock_filter filter[] = {
@@ -30,7 +27,6 @@ static int install_child_process_policy(void) {
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
         BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
 #if defined(__x86_64__)
-        /* x32 shares the x86_64 audit arch but has a different syscall ABI. */
         BPF_JUMP(BPF_JMP | BPF_JSET | BPF_K, 0x40000000U, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_KILL_PROCESS),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_fork, 0, 1),
@@ -40,8 +36,6 @@ static int install_child_process_policy(void) {
 #endif
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_ptrace, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
-        /* clone3's pointed-to flags cannot be inspected safely by classic BPF.
-         * ENOSYS permits libc fallback to the inspectable legacy thread clone. */
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone3, 0, 1),
         BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | ENOSYS),
         BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_clone, 1, 0),

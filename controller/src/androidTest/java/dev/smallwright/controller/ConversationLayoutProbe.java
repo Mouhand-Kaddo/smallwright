@@ -8,7 +8,6 @@ import dev.smallwright.controller.ui.Control;
 import dev.smallwright.controller.ui.Labels;
 import dev.smallwright.controller.ui.Picker;
 
-/** Read-only layout checks suitable for the authorized physical phone. */
 final class ConversationLayoutProbe {
     static String run(Instrumentation instrumentation) throws Exception {
         Activity activity =

@@ -26,7 +26,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Disposable emulator proof of the controller's explicit PackageInstaller path. */
 final class ProjectInstallProbe {
     private static final String NOTE_SOURCE =
             "package %s;"
@@ -143,8 +142,6 @@ final class ProjectInstallProbe {
                         .performGlobalAction(
                                 android.accessibilityservice.AccessibilityService
                                         .GLOBAL_ACTION_BACK);
-                // Settings is a separate task on this emulator. Relaunching the app
-                // models the user returning from the launcher after approval.
                 try (ParcelFileDescriptor launched =
                                 instrumentation
                                         .getUiAutomation()
@@ -368,9 +365,7 @@ final class ProjectInstallProbe {
 
     private static void drain(InputStream input) throws IOException {
         byte[] buffer = new byte[256];
-        while (input.read(buffer) != -1) {
-            /* Wait for the fixed command to finish. */
-        }
+        while (input.read(buffer) != -1) {}
     }
 
     private static void waitEnabled(Instrumentation instrumentation, Control control)

@@ -7,7 +7,6 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.UUID;
 
-/** Disposable cache-only check of Android project metadata persistence and directory sync. */
 final class ProjectRegistryProbe {
     private ProjectRegistryProbe() {}
 

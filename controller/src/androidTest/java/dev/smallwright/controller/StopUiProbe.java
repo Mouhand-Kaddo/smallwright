@@ -14,10 +14,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Proves Stop prevents a queued local build from committing source or producing an APK, and that
- * leaving the screen does not stop it.
- */
 final class StopUiProbe {
     static void stopBeforeQueuedBuild(Instrumentation instrumentation) throws Exception {
         queuedBuild(instrumentation, false);

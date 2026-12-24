@@ -5,11 +5,6 @@ import android.content.Intent;
 import android.os.Bundle;
 import java.util.UUID;
 
-/**
- * The builder's own way to open a project or chat: the crash hand-off and run notifications start
- * it. Not exported, so no other app can. It passes the request on to the launcher activity with a
- * pass that exists only in this process; the launcher ignores those extras without it.
- */
 public final class OpenProjectActivity extends Activity {
     private static final String EXTRA_PASS = "dev.smallwright.controller.extra.OPEN_PASS";
     private static final String PASS = UUID.randomUUID().toString();
@@ -29,7 +24,6 @@ public final class OpenProjectActivity extends Activity {
         finish();
     }
 
-    /** True only for an intent this activity passed on in this process. */
     static boolean fromBuilder(Intent intent) {
         try {
             return PASS.equals(intent.getStringExtra(EXTRA_PASS));

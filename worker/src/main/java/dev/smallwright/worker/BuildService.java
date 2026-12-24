@@ -446,8 +446,6 @@ public final class BuildService extends Service {
                                     out.write(wire);
                                     out.flush();
                                 } catch (IOException unavailable) {
-                                    // Preserve the compile sentinel. The controller rejects a
-                                    // partial report.
                                 }
                             }
                         }
@@ -479,7 +477,6 @@ public final class BuildService extends Service {
         try {
             descriptor.close();
         } catch (IOException | RuntimeException ignored) {
-            // Closing a transferred descriptor must not replace the build result.
         }
     }
 
@@ -737,7 +734,6 @@ public final class BuildService extends Service {
         return apk;
     }
 
-    /** The R classes compiled for an Android library's package, and nothing else in it. */
     static List<File> rClassFiles(File classes, String packageName) {
         List<File> found = new ArrayList<>();
         File[] files = new File(classes, packageName.replace('.', '/')).listFiles();
@@ -750,7 +746,6 @@ public final class BuildService extends Service {
         return found;
     }
 
-    /** D8's output files in order: classes.dex, classes2.dex and so on, with no gaps or others. */
     static List<File> dexFiles(File directory) throws IOException {
         File[] files = directory.listFiles();
         if (files == null) throw new IOException("D8 produced no dex output");
@@ -801,19 +796,16 @@ public final class BuildService extends Service {
             List<File> sources, File classes, File bootClasspath, List<File> libraries)
             throws JavaCompileFailure {
         if (!compileResult(sources, classes, bootClasspath, libraries).success) {
-            // ECJ diagnostics can contain source text and private workspace paths.
             throw new JavaCompileFailure();
         }
     }
 
-    /** Reports numeric errors in the {@code admitted} project sources, keyed by project path. */
     static void compileJavaOrThrow(
             List<File> sources, File classes, File bootClasspath, SortedMap<String, File> admitted)
             throws JavaCompileFailure, IOException {
         compileJavaOrThrow(sources, classes, bootClasspath, admitted, Collections.emptyList());
     }
 
-    /** Compiles with the {@code libraries} JAR files on the class path after the platform. */
     static void compileJavaOrThrow(
             List<File> sources,
             File classes,
@@ -853,10 +845,6 @@ public final class BuildService extends Service {
         return results;
     }
 
-    /**
-     * AAPT2's R.java for the app's package, and the Manifest.java it adds when the manifest
-     * declares permissions; anything else is refused.
-     */
     static List<File> generatedResourceSources(File generatedJava, String packageName)
             throws IOException {
         File directory = new File(generatedJava, packageName.replace('.', '/'));
@@ -1019,13 +1007,6 @@ public final class BuildService extends Service {
         }
     }
 
-    /**
-     * The APK: AAPT2's resources, every dex file in order, the native libraries by their {@code
-     * lib/<abi>/} path (stored and 16 KB-aligned, so they load from the APK on 4 KB and 16 KB page
-     * devices), and the Java resources of the library JARs (the first JAR holding a path wins;
-     * classes, signatures, {@code .so} files and paths the APK owns are left out). A {@code .so}
-     * among AAPT2's resources or assets is refused.
-     */
     static void packageApk(
             File resourceApk,
             List<File> dexFiles,
@@ -1103,7 +1084,6 @@ public final class BuildService extends Service {
         }
     }
 
-    /** A library JAR entry the app keeps as a Java resource, such as META-INF/services files. */
     static boolean isJavaResource(String name) {
         if (name.length() > 512
                 || !JAVA_RESOURCE.matcher(name).matches()
@@ -1155,11 +1135,6 @@ public final class BuildService extends Service {
         return entry;
     }
 
-    /**
-     * Zipalign's extra field (ID 0xD935: the alignment, then zero padding) that makes an entry
-     * whose local header starts at {@code outputOffset} begin its data on {@code alignment} bytes.
-     * The signer reads the same field and keeps that alignment.
-     */
     static byte[] alignmentExtra(long outputOffset, String entryName, int alignment) {
         int nameLength = entryName.getBytes(StandardCharsets.UTF_8).length;
         int padding =
@@ -1360,7 +1335,6 @@ public final class BuildService extends Service {
             try {
                 input.close();
             } catch (IOException ignored) {
-                // The process is being terminated below; there is no output left to preserve.
             }
             if (process.isAlive()) {
                 process.destroyForcibly();

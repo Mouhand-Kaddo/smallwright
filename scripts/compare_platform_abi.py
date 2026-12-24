@@ -49,8 +49,8 @@ class ClassFile:
         reader = Reader(data)
         if reader.u4() != 0xCAFEBABE:
             raise ValueError(f"invalid class file: {expected_name}")
-        reader.u2()  # minor version
-        reader.u2()  # major version: output compiler version is not API surface
+        reader.u2()
+        reader.u2()
         pool_size = reader.u2()
         self.pool = [None] * pool_size
         index = 1

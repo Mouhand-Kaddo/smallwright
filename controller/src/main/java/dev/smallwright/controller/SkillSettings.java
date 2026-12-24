@@ -14,11 +14,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/**
- * The skills part of Settings: finds skills at a GitHub link, adds the ticked ones after asking
- * before any replaces a skill already here, and turns added skills on or off or removes them. The
- * list is read again each time Settings opens, since the builder may add skills in a run.
- */
 final class SkillSettings {
     private static final ExecutorService TASKS = Executors.newSingleThreadExecutor();
 

@@ -9,7 +9,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.junit.Test;
 
-/** The OpenRouter transport of a run's requests over fake connections; no provider calls. */
 public class ModelProtocolTest {
     static final String VALID =
             "{\"model\":\"deepseek/deepseek-v4.1-flash\",\"choices\":[{\"finish_reason\":\"stop\",\"message\":{\"role\":\"assistant\",\"content\":\"Hello\"}}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":5,\"total_tokens\":17,\"cost\":0}}";

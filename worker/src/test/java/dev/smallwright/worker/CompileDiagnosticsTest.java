@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
-/** Actual ECJ execution at the approved Java-compile seam, never diagnostic prose parsing. */
 public final class CompileDiagnosticsTest {
     private static final String MAIN = "java/p/MainActivity.java";
 

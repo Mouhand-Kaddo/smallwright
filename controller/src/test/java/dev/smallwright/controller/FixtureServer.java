@@ -9,7 +9,6 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 
-/** A one-file HTTP server on 127.0.0.1 only, so downloads can be tested against real sockets. */
 final class FixtureServer implements AutoCloseable {
     interface Handler {
         void serve(long rangeStart, OutputStream out) throws IOException;

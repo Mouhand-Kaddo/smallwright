@@ -6,10 +6,6 @@ import java.lang.reflect.Field;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * UI idleness alone does not wait for asynchronous project preparation. The probes work in the open
- * app's chat, so the wait ends there rather than on the list of apps the builder starts with.
- */
 final class ControllerUi {
     static void awaitProjectBinding(Instrumentation instrumentation, Activity activity)
             throws Exception {

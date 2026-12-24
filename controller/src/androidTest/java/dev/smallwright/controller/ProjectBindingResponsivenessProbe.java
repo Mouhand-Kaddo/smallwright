@@ -14,7 +14,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
-/** Delays real startup recovery without touching existing source, keys or journal state. */
 final class ProjectBindingResponsivenessProbe {
     static String run(Instrumentation instrumentation) throws Exception {
         Field field = MainActivity.class.getDeclaredField("RECOVERY_TASKS");

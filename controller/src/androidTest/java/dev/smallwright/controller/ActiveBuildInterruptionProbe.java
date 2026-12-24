@@ -34,9 +34,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * Actual recorded build interrupted externally during worker input; synthetic proposal, no model.
- */
 final class ActiveBuildInterruptionProbe {
     private static final String PREFS = "active-build-interruption-fixture-v2";
     private static final String REQUEST = "Change the fixture label to AfterControllerTermination";
@@ -324,7 +321,6 @@ final class ActiveBuildInterruptionProbe {
                             + sha
                             + "\n");
             inst.sendStatus(0, ready);
-            // The host must terminate this exact process, not release an injected exception.
             build.get(12, TimeUnit.SECONDS);
             throw new AssertionError("Controller termination did not occur");
         } finally {
@@ -379,7 +375,6 @@ final class ActiveBuildInterruptionProbe {
         return out.toString();
     }
 
-    /** Forward exact source bytes on phone, hold EOF until external death or bounded failure. */
     private static final class HeldInput extends IBuildService.Stub {
         final IBuildService real;
         final String packageName, sha;

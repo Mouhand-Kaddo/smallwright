@@ -1,6 +1,6 @@
 # The model writes the manifest, on the Galaxy A33, 2026-10-18
 
-Ticket #42 of spec #35 ([ADR 0004](../adr/0004-generated-apps-are-ordinary-android-apps.md)).
+Ticket #42 of spec #35 (ADR 0004).
 The model reads and writes `AndroidManifest.xml` with the file tools. Before
 every build the controller normalizes and checks it (`AppManifestPolicy`); a
 refusal comes back to the model as the build's tool result and nothing is built

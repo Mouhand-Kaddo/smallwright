@@ -12,11 +12,6 @@ import dev.smallwright.controller.ui.Picker;
 import dev.smallwright.controller.ui.UiState;
 import org.json.JSONObject;
 
-/**
- * One Send through the screen in a disposable project, with DeepSeek V4.1 Flash at the built-in
- * price and providers but a lowered context length, so the run reaches compaction quickly. The
- * person's saved choice is not touched; only this process's screen state is.
- */
 final class CompactionRunProbe {
     private static final long START_MILLIS = 15_000;
     private static final long RUN_MILLIS = 15 * 60_000;

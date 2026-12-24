@@ -1,4 +1,3 @@
-"""Host-only numeric process selector regression tests; no ADB or physical evidence."""
 import unittest
 from profile_phone_workspace import parse_children, parse_selection
 

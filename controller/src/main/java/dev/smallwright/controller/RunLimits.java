@@ -3,11 +3,6 @@ package dev.smallwright.controller;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
-/**
- * The optional limits a person sets in Settings for each run. Every limit is off unless set. A step
- * is one model request with the actions it asks for; spending is what OpenRouter reported for them.
- * A model server reports no cost, so a spending limit refuses a run with it.
- */
 final class RunLimits {
     static final RunLimits OFF = new RunLimits(0, null, false);
 
@@ -15,10 +10,8 @@ final class RunLimits {
     private static final int MAX_STEPS = 10_000;
     private static final BigDecimal MAX_COST_USD = new BigDecimal("10000");
 
-    /** Steps allowed in a run; 0 means no limit. */
     final int maxSteps;
 
-    /** Spending allowed in a run, in US dollars; null means no limit. */
     final BigDecimal maxCostUsd;
 
     final boolean stopWhenStuck;
@@ -29,7 +22,6 @@ final class RunLimits {
         this.stopWhenStuck = stopWhenStuck;
     }
 
-    /** A whole number of steps, or empty for no limit. */
     static int parseSteps(String text) {
         String trimmed = text.trim();
         if (trimmed.isEmpty()) return 0;
@@ -42,7 +34,6 @@ final class RunLimits {
                 "Steps: use a whole number from 1 to " + MAX_STEPS + ", or leave it empty.");
     }
 
-    /** Dollars such as 0.50 or $2, or empty for no limit. */
     static BigDecimal parseCostUsd(String text) {
         String trimmed = text.trim();
         if (trimmed.startsWith("$")) trimmed = trimmed.substring(1).trim();
@@ -56,7 +47,6 @@ final class RunLimits {
                 "Spending: use dollars above 0, such as 0.50 or 2, or leave it empty.");
     }
 
-    /** Why Send is refused for {@code model} with these limits, or null when it is not. */
     String refusal(dev.smallwright.agent.ModelChoice model) {
         if (maxCostUsd == null || model.provider.isOpenRouter()) return null;
         return "Your spending limit can't be kept with a model server, which doesn't report what"
@@ -73,7 +63,6 @@ final class RunLimits {
         return new Watch();
     }
 
-    /** What one run has done so far, against these limits. */
     final class Watch {
         private String lastError;
         private int sameErrors;
@@ -88,12 +77,10 @@ final class RunLimits {
             sameErrors = 0;
         }
 
-        /** The same build error has come back after the allowed number of fixes. */
         boolean stuck() {
             return stopWhenStuck && sameErrors > FIXES_BEFORE_STUCK;
         }
 
-        /** The builder's message naming the limit the run has reached, or null when none is. */
         String reached(int steps, BigDecimal spent) {
             String stopped;
             if (stuck())

@@ -7,7 +7,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.Test;
 
-/** An OpenAI-compatible server's model list, shaped like OpenAI's GET /models reply. */
 public class ServerCatalogTest {
     private static final ModelProvider SERVER =
             ModelProvider.openAiCompatible("https://api.example.com/v1");

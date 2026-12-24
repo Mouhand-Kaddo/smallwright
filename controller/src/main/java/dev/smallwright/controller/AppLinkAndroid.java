@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-/** The Android side of the app link (ADR 0008): package and signer facts, and the look itself. */
 final class AppLinkAndroid implements AppLink.Phone {
     private final Context context;
     private final ProjectIdentity project;
@@ -27,7 +26,6 @@ final class AppLinkAndroid implements AppLink.Phone {
         this.project = project;
     }
 
-    /** SHA-256 of the controller's own single signing certificate. */
     static byte[] controllerCertificateSha256(Context context) throws IOException {
         byte[][] signers = installedSigners(context, context.getPackageName());
         if (signers == null || signers.length != 1)
@@ -39,7 +37,6 @@ final class AppLinkAndroid implements AppLink.Phone {
         }
     }
 
-    /** The installed package's current signers, or null when it is not installed. */
     static byte[][] installedSigners(Context context, String packageName) {
         try {
             PackageInfo info =
@@ -66,10 +63,6 @@ final class AppLinkAndroid implements AppLink.Phone {
         }
     }
 
-    /**
-     * The project whose installed app Android named as the caller, when that app is signed by the
-     * project's own certificate alone; null otherwise.
-     */
     static ProjectIdentity sender(Context context, String callingPackage) throws Exception {
         if (callingPackage == null) return null;
         File files = context.getFilesDir();
@@ -83,7 +76,6 @@ final class AppLinkAndroid implements AppLink.Phone {
     private static boolean signedByProject(Context context, ProjectIdentity project)
             throws Exception {
         byte[][] installed = installedSigners(context, project.packageName());
-        // A backup can move the project to a new key while its installed app has the earlier one.
         boolean own =
                 installed != null
                         && installed.length == 1

@@ -7,13 +7,8 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 
-/** One paragraph or list item of a reply. [marker] is empty for a paragraph. */
 data class ReplyBlock(val marker: String, val text: AnnotatedString)
 
-/**
- * Reads the small Markdown subset builders write: bold, italic, inline code, bullet and numbered
- * lists and paragraphs. The marks are dropped; anything else stays exactly as written.
- */
 object ReplyText {
     private val BULLET = Regex("""^\s*[-*] +(.*)$""")
     private val NUMBERED = Regex("""^\s*(\d{1,3}[.)]) +(.*)$""")

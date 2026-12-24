@@ -24,7 +24,6 @@ import java.nio.file.Files;
 import java.util.List;
 import org.json.JSONObject;
 
-/** Fixed A33 counter feedback and frozen Reset evaluation; no developer source edits. */
 final class A33CounterFeedbackProbe {
     private static final String PREFS = "a33-counter01-feedback1-20261012";
     private static final String OBSERVATION =

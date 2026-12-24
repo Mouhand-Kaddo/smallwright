@@ -3,7 +3,6 @@ package dev.smallwright.controller;
 import dev.smallwright.controller.ui.Fix;
 import java.io.IOException;
 
-/** Fixed, nonsecret status for the boundary where a generation run stopped. */
 final class GenerationFailure {
     enum Stage {
         START,
@@ -55,7 +54,6 @@ final class GenerationFailure {
             "An earlier reply could not be saved in the chat, so nothing was sent. If your phone's"
                     + " storage is full, free some space on the phone, then send again.";
 
-    /** The closing chat message of a run that ended with {@code failure} instead of the reply. */
     static String runEnded(
             boolean stopped,
             boolean published,
@@ -74,7 +72,6 @@ final class GenerationFailure {
         return describe(stage, providerMessage);
     }
 
-    /** The tap that fixes what {@link #runEnded} describes, or null. */
     static Fix fix(boolean published, Exception failure, Stage stage) {
         if (published || failure instanceof StepRun.StaleRevision) return null;
         if (failure instanceof StepRun.StorageFull) return Fix.FREE_SPACE;

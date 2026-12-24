@@ -9,7 +9,6 @@ import dev.smallwright.controller.ui.Picker;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-/** Exercises visible chat creation and recovery on a disposable emulator install. */
 final class ChatUiProbe {
     static void run(Instrumentation instrumentation) throws Exception {
         Intent intent = new Intent(instrumentation.getTargetContext(), MainActivity.class);

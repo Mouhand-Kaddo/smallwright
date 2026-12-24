@@ -16,11 +16,6 @@ import android.util.Log;
 import dev.smallwright.controller.ui.Labels;
 import java.util.function.Supplier;
 
-/**
- * Keeps the controller running while a run works, even with the screen gone, and shows the run
- * notification. It holds the coordinator of a working run so the screen can attach to it again, and
- * keeps the compiler bound for that run. Everything here runs on the main thread.
- */
 public final class RunService extends Service {
     static final String EXTRA_PROJECT = "dev.smallwright.controller.extra.PROJECT";
     static final String EXTRA_CHAT = "dev.smallwright.controller.extra.CHAT";
@@ -46,13 +41,11 @@ public final class RunService extends Service {
                 public void onServiceDisconnected(ComponentName name) {}
             };
 
-    /** The coordinator whose work is still going, or a fresh one when nothing is. */
     static RunCoordinator coordinator(Supplier<RunCoordinator> fresh) {
         if (held == null || !held.isBusy()) held = fresh.get();
         return held;
     }
 
-    /** The screen that made this coordinator is gone; an idle one is not kept for the next. */
     static void release(RunCoordinator coordinator) {
         if (held == coordinator && !coordinator.isBusy()) held = null;
     }
@@ -78,7 +71,6 @@ public final class RunService extends Service {
         return START_NOT_STICKY;
     }
 
-    /** Android's daily limit for background data work was reached; the run itself goes on. */
     @Override
     public void onTimeout(int startId, int foregroundServiceType) {
         finish();
@@ -103,7 +95,6 @@ public final class RunService extends Service {
         return null;
     }
 
-    /** Shows run notices as Android notifications; the working one keeps this service running. */
     static final class Shade implements RunNotices.Shade {
         private final Context context;
 

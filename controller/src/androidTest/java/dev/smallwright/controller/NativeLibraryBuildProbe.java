@@ -29,12 +29,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Disposable project in an isolated registry using Conscrypt, an Android library with prebuilt
- * native code, built once by the real worker; no model request. The app keeps its native code in
- * the APK ({@code extractNativeLibs="false"}), hashes a text through BoringSSL and shows the
- * result.
- */
 final class NativeLibraryBuildProbe {
     static final String LIBRARIES = "org.conscrypt:conscrypt-android:2.7.0\n";
 

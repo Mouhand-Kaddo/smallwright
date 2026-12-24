@@ -7,11 +7,6 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Test assistance for functional checklists: reads, clicks and sets text in the foreground
- * generated app through accessibility actions, without injecting key events. Text entry through
- * ACTION_SET_TEXT bypasses the keyboard and must be labelled as assistance.
- */
 final class ForeignUiDriver {
     private ForeignUiDriver() {}
 

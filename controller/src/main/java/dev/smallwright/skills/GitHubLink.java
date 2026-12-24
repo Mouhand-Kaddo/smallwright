@@ -8,11 +8,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/**
- * A GitHub link to skills: a repository, a {@code tree/<ref>/<folder>} folder or one {@code
- * blob/<ref>/<folder>/SKILL.md}, turned into GitHub API and raw file addresses. A ref is one path
- * segment, so a branch whose name has a slash is read as that branch's first part.
- */
 public final class GitHubLink {
     private static final Pattern OWNER = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})");
     private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9._-]{1,100}");
@@ -23,13 +18,10 @@ public final class GitHubLink {
     public final String owner;
     public final String repo;
 
-    /** The branch, tag or commit, or null for the repository's default branch. */
     public final String ref;
 
-    /** The folder the link points at, without slashes at either end; empty for the whole repo. */
     public final String folder;
 
-    /** The link points at one SKILL.md, so it means the skill in {@link #folder} only. */
     public final boolean singleSkill;
 
     private GitHubLink(String owner, String repo, String ref, String folder, boolean singleSkill) {
@@ -87,17 +79,14 @@ public final class GitHubLink {
         return new GitHubLink(owner, repo, ref, String.join("/", path), false);
     }
 
-    /** Whether a path segment may be used in a link and on the phone. */
     static boolean safe(String segment) {
         return SEGMENT.matcher(segment).matches() && !segment.equals(".") && !segment.equals("..");
     }
 
-    /** Whether every segment of a repository path is {@link #safe}. */
     static boolean safePath(String path) {
         return !path.isEmpty() && Arrays.stream(path.split("/", -1)).allMatch(GitHubLink::safe);
     }
 
-    /** Asks for the commit the ref names, answered as bare text with the {@code sha} media type. */
     public String commitUrl(String apiBase) {
         return apiBase + "repos/" + owner + "/" + repo + "/commits/" + (ref == null ? "HEAD" : ref);
     }

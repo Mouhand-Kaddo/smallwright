@@ -11,14 +11,9 @@ import dev.smallwright.controller.ui.TextBox;
 import dev.smallwright.controller.ui.UiState;
 import java.util.concurrent.TimeUnit;
 
-/**
- * How probes reach the Compose screen. Reads go through the controller's state holders by field
- * name; taps go through accessibility, which is also what a finger does.
- */
 final class Ui {
     private Ui() {}
 
-    /** A field of the screen, or of the run coordinator the screen observes. */
     static Object field(Object activity, String name) throws ReflectiveOperationException {
         java.lang.reflect.Field value = declared(name);
         return value.get(holder(activity, value));
@@ -65,7 +60,6 @@ final class Ui {
         return (UiState) field(activity, "ui");
     }
 
-    /** The control whose label is shown, or an AssertionError naming the missing action. */
     static Control button(Activity activity, String label) throws Exception {
         for (java.lang.reflect.Field value : MainActivity.class.getDeclaredFields()) {
             if (value.getType() != Control.class) continue;
@@ -76,10 +70,6 @@ final class Ui {
         throw new AssertionError("Missing action: " + label);
     }
 
-    /**
-     * Taps the visible, enabled button with this label through accessibility. Call it from the
-     * instrumentation thread, never from the main thread.
-     */
     static void tap(Instrumentation in, Context target, String label) throws Exception {
         AccessibilityNodeInfo node = node(in, target, "android.widget.Button", label);
         if (!node.isEnabled()) throw new AssertionError("Action disabled: " + label);
@@ -98,14 +88,12 @@ final class Ui {
         return found != null && found.isVisibleToUser();
     }
 
-    /** Goes to the list of apps, where a new one is started, the way a person does. */
     static void openApps(Instrumentation in, Activity ui) throws Exception {
         if (state(ui).getToolsOpen() || state(ui).getSettingsOpen()) closePages(in, ui);
         if (state(ui).getAppsOpen()) return;
         tap(in, ui, Labels.APPS);
     }
 
-    /** Lists the chats of the open app: a tap on its name. */
     static void openChats(Instrumentation in, Activity ui) throws Exception {
         if (state(ui).getChatsOpen()) return;
         closePages(in, ui);
@@ -113,21 +101,18 @@ final class Ui {
         tap(in, ui, projects.getItems().get(projects.getSelectedItemPosition()));
     }
 
-    /** Opens the project tools the way a person does: the three dots beside the app's name. */
     static void showTools(Instrumentation in, Context target, Activity ui) throws Exception {
         if (state(ui).getToolsOpen()) return;
         closePages(in, ui);
         tap(in, target, Labels.TOOLS);
     }
 
-    /** Runs the control's action as a tap would, without the screen. Prefer tap. */
     static boolean click(Control control) {
         if (!control.isEnabled()) return false;
         control.getOnClick().run();
         return true;
     }
 
-    /** Closes every page and the lists of apps and chats, so the open app's chat shows. */
     static void closePages(Instrumentation in, Activity ui) {
         in.runOnMainSync(
                 () -> {
@@ -188,12 +173,6 @@ final class Ui {
         for (int i = 0; i < node.getChildCount(); i++) texts(node.getChild(i), into);
     }
 
-    /**
-     * Compose exposes a button's label on a child text node and the click on a plain clickable
-     * ancestor, so a button match starts at the label and climbs to the nearest node of the wanted
-     * type or, for buttons, the nearest clickable one. Exact text wins over a case-insensitive
-     * match, which platform dialog buttons need.
-     */
     static AccessibilityNodeInfo find(AccessibilityNodeInfo node, String type, String text) {
         java.util.List<AccessibilityNodeInfo> labelled = new java.util.ArrayList<>();
         byText(node, text, true, labelled);

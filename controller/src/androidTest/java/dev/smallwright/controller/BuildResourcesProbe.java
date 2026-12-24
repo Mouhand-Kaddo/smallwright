@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Six real UI builds, metadata-only owned-project storage and numeric process observations. */
 final class BuildResourcesProbe {
     private static final String PREFS = "build-resources-fixture-v2";
     private static final String TITLE = "Native build resources fixture";

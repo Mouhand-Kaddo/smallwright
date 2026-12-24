@@ -21,7 +21,7 @@ Updated 2026-11-02. The app is renamed Smallwright (`dev.smallwright.*`).
 - Adaptive launcher icons for both apps (a phone slab with a ">" for the
   builder, a cursor square for the worker), also used as the themed icon, and
   a 512 px store icon in `fastlane/metadata/android/en-US/images/icon.png`.
-- OpenAI-compatible model servers besides OpenRouter (ADR 0009), tested on the
+- OpenAI-compatible model servers besides OpenRouter, tested on the
   A33 with Claude Haiku 5.5 through Anthropic's endpoint.
 
 ## Published 2026-11-02
@@ -51,7 +51,7 @@ Updated 2026-11-02. The app is renamed Smallwright (`dev.smallwright.*`).
 
 - `v0.1.2` is GitHub's latest release, with `smallwright-0.1.2.apk`
   (`305ac165…`, version code 5) and `SHA256SUMS`. It adds OpenRouter sign-in
-  by a pasted code ([ADR 0010](adr/0010-openrouter-sign-in-by-pasted-code.md)).
+  by a pasted code.
 - On the A33 it installed over the sign-in test build, updated the worker from
   its main screen, built the starter app and kept the signed-in key.
 

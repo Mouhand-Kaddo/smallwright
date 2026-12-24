@@ -4,7 +4,6 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import java.math.BigDecimal;
 
-/** Keeps the run limits from Settings on this phone. Nothing is stored until a limit is set. */
 final class RunSettings {
     private static final String FILE = "run-limits";
     private static final String STEPS = "steps";

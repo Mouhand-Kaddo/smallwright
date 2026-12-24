@@ -3,7 +3,7 @@
 The user asked for the flow of Claude Code and Codex: one button that sends
 everything, a model that can discuss an idea before building it, feedback as
 a normal chat message, and build errors fixed with no button. The design is in
-[ADR 0001](../adr/0001-terminal-controller-ui-in-compose.md), section "Update,
+ADR 0001, section "Update,
 2026-10-17: one Send, answers in words, automatic fixes". AGENTS.md now says
 the tap on Send approves that message and its automatic fixes.
 

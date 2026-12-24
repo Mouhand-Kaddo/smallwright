@@ -7,12 +7,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 
-/**
- * The file side of {@code make_app_icon} and {@code make_image}: turns a checked PNG into the app's
- * launcher icon, or into a picture the app shows, in the run's working copy. The icon fills the
- * visible part of an Android adaptive icon, which the launcher then shapes, and the manifest is
- * pointed at it.
- */
 final class AppIcons {
     static final String IMAGE_PATH = "res/drawable-nodpi/app_icon_image.png";
     static final String ICON_PATH = "res/mipmap-anydpi-v26/app_icon.xml";
@@ -88,12 +82,10 @@ final class AppIcons {
                     + "    </foreground>\n"
                     + "</adaptive-icon>\n";
 
-    /** Decodes a PNG, JPEG or WebP and returns a PNG of its centred square, {@code side} pixels. */
     interface Square {
         byte[] png(byte[] image, int side) throws IOException;
     }
 
-    /** A picture ready for the project: its file bytes and size in pixels. */
     static final class Picture {
         final byte[] bytes;
         final int width, height;
@@ -105,7 +97,6 @@ final class AppIcons {
         }
     }
 
-    /** Decodes a PNG, JPEG or WebP and returns a WebP no larger than {@code maxSide} a side. */
     interface Fit {
         Picture picture(byte[] image, int maxSide) throws IOException;
     }
@@ -128,7 +119,6 @@ final class AppIcons {
         return "res/drawable-nodpi/" + name + ".webp";
     }
 
-    /** Why {@code name} cannot name a new picture in {@code files}, or null when it can. */
     static String pictureNameRefusal(String name, Map<String, byte[]> files) {
         if (!name.matches(PICTURE_NAME))
             return "Not made: the name must be a lower-case resource name of letters, digits and"
@@ -149,7 +139,6 @@ final class AppIcons {
         return null;
     }
 
-    /** What the image model is asked for, around the builder's description of a picture. */
     static String picturePrompt(String description) {
         return "A picture for an Android app: "
                 + ContextFilter.redact(description.trim())
@@ -157,7 +146,6 @@ final class AppIcons {
                 + " words or letters unless the description asks for them.";
     }
 
-    /** Writes the picture as a drawable; returns the tool result for the model. */
     String writePicture(String name, byte[] image, WorkingCopy files) throws IOException {
         Picture picture = fit.picture(image, PICTURE_MAX_SIDE);
         if (picture.bytes.length > PICTURE_MAX_BYTES)
@@ -182,7 +170,6 @@ final class AppIcons {
                 + " in Java. It is saved when you build.";
     }
 
-    /** What the image model is asked for, around the builder's description of the picture. */
     static String prompt(String description) {
         return "An app icon for an Android phone: "
                 + ContextFilter.redact(description.trim())
@@ -191,7 +178,6 @@ final class AppIcons {
                 + " border, no rounded corners, no shadow around it.";
     }
 
-    /** Writes the icon and points the manifest at it; returns the tool result for the model. */
     String write(byte[] image, WorkingCopy files) throws IOException {
         Map<String, byte[]> writes = new TreeMap<>();
         writes.put(IMAGE_PATH, square.png(image, SIDE));

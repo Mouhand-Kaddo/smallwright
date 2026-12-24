@@ -1,188 +1,52 @@
-# Smallwright
+# Glossary
 
-The shared language for projects, conversations and native apps built on the
-user's phone.
+The words this project uses, in the app, the code and issues.
 
-## Language
+## Projects
 
-**Project**:
-One generated app, its editable source, chats, build history and signing identity.
+- **Project**: one app the person is making, with its source, chats, builds and signing key.
+- **Chat**: one conversation in a project. All chats in a project share its source.
+- **Revision**: one saved version of a project's source.
+- **Snapshot**: the source of one revision, as given to a build.
+- **Generated app**: the finished Android app of a project. Not a "preview".
+- **App name**, **app icon**, **app picture**: what the person sees on the phone or inside the generated app. Icons and pictures are made by an image model, only when asked for or agreed to.
+- **Project brief**: what the person has decided about the app. The builder writes it and reads it at the start of every run.
+- **Project libraries**: the libraries an app uses, each at an exact version.
+- **Backup**: one encrypted file with every project's source, brief, app version and signing key. Not a "recovery file".
 
-**Chat**:
-A conversation within a project, with its own message history and the project's
-shared source and app history.
+## The two apps
 
-**Controller**:
-The trusted builder app that owns projects, conversations, model credentials
-and the approval, signing and installation flow. People using the app call it
-the Builder.
+- **Controller**: the main app. It holds projects, keys, chats and signing. People call it the **Builder**.
+- **Worker**: the separate app that compiles a snapshot into an unsigned APK.
+- **Harness**: the controller and worker together.
+- **Compiler**: the part of the worker that turns source into an app.
+- **Android platform files**: Google's own developer files for one Android version, downloaded from Google at setup. Not part of the compiler.
+- **Signed artifact receipt**: the record that ties a signed APK to its project, revision, build and signer. It doesn't mean the app was installed or works.
 
-**Worker**:
-The restricted compiler app that receives only the current project snapshot
-and produces an unsigned app artifact.
+## Runs
 
-**Generated app**:
-The standalone native Android app belonging to a project, with its own saved
-data and signing identity.
-_Avoid_: Preview, streamed app
+- **Run**: everything the builder does for one Send.
+- **Builder step**: one line in the chat saying what the builder did.
+- **Plan**: the builder's checklist in a run, shown as "3 of 7 done".
+- **Chat answer**: a reply in words, with no change and no build.
+- **Question round**: questions from the builder with answers to tap, the recommended one already picked. It ends the run.
+- **Compiler-error repair**: a change made because a build failed, followed by another build.
+- **Feedback update**: a change made because of how the app behaved.
+- **Undo last change**: the files from before the latest change, saved as a new revision.
+- **Run limit**: an optional cap on steps or spending.
+- **Stop when stuck**: an optional setting that ends a run when the same build error returns after three fixes.
+- **Run notification**: shows a run's state while the person is in another app.
 
-**Harness**:
-The controller and worker apps used to build and verify generated apps.
+## Models and skills
 
-**Project revision**:
-A committed version of a project's source, shared by its chats.
+- **Model choice**: the model the person picked. The one picked at the tap on Send is used for the whole run.
+- **Model server**: the one OpenAI-compatible server a person can add besides OpenRouter.
+- **Thinking level**: how much the model reasons before it answers: off, low, medium or high.
+- **Skill**: Markdown instructions for the builder, added from GitHub. Not a "plugin".
+- **Attached picture**: a picture sent with one chat message.
 
-**Snapshot**:
-The immutable project source for one exact revision used by a build.
+## Screens
 
-**Run**:
-Everything the builder does for one Send: its model requests, file reads and
-edits, builds and fixes, until the model says it is done or asks a question
-round, the person stops it, or a run limit they set is reached. It keeps going
-while the person is in another app.
-
-**Signed artifact receipt**:
-The verified record tying a signed app artifact to its project, source revision,
-build and signer; it does not establish installation or functional acceptance.
-
-**Backup**:
-One encrypted file holding every project's saved source, brief, app version and
-signing key, made and restored in Settings.
-_Avoid_: recovery file
-
-**Undo last change**:
-Putting the project's files back to how they were before the builder's latest
-change, as a new project revision; earlier revisions are kept, and undoing
-again goes one change further back. The chat gets a note the builder reads.
-The app on the phone changes only when the person installs again.
-_Avoid_: revert, rollback
-
-**Feedback update**:
-A new project change based on observed app behavior or explicitly selected
-diagnostics, sent as an ordinary chat message.
-
-**Compiler-error repair**:
-A change prompted by an actual failed build, followed by another build. It is
-a step within the run, repeated until the build passes, unless the person
-turned on stop when stuck.
-
-**Chat answer**:
-A reply in words from the model, with no source change and no build. The run
-ends in the `ANSWERED` state.
-
-**Question round**:
-Questions the builder asks the person at once, each with a few answers to tap
-and the one it recommends already picked. It ends the run. The person's picks,
-or their own words, go back as an ordinary chat message.
-_Avoid_: form, quiz, survey
-
-**Primary action**:
-The one filled button under the chat for the project's current state: Install
-on this phone, or It works, keep it. It steps back while the prompt holds words
-or a failure has its own button.
-
-**Apps list**:
-The screen the controller opens on: every project with its latest chat and
-where it stands (working, ready to install, installed, or when it last
-changed). New app and Settings are here.
-_Avoid_: menu, sidebar
-
-**Chat switcher**:
-The list of the open project's chats, opened by a tap on its name over the
-chat. New chat is here.
-
-**Compiler**:
-The part of the worker that turns a project's source into an app. It stays the
-same whatever Android version or libraries the app uses.
-_Avoid_: using it for the Android platform files
-
-**Android platform files**:
-Google's official developer files for one Android version, which tell the
-compiler everything Android offers. The person downloads them from Google
-during setup, after accepting Google's terms, and they are used unchanged.
-_Avoid_: compiler, stubs, our copy of Android
-
-**Project libraries**:
-The libraries a project uses, each at an exact version, from Google's Maven
-repository or Maven Central. The builder adds, updates and removes them; the
-phone downloads each one once and keeps it for offline builds.
-_Avoid_: built-in libraries, library set
-
-**Run limit**:
-An optional cap on a run's steps or spending, set by the person in Settings.
-There is none unless they set one.
-
-**Stop when stuck**:
-An optional setting, off by default, that ends a run when the same build error
-comes back after three fixes in a row.
-
-**Run notification**:
-The phone notification that shows a run's state while the person is elsewhere:
-working, needs your input, done or failed.
-
-**Model choice**:
-The model the person picked to write their apps: an OpenRouter model with its
-listed price in dollars per 1M tokens in and out, or a model at their model
-server, which lists no price. Every request uses the model picked at the tap;
-the default is DeepSeek V4.1 Flash on OpenRouter.
-
-**Model server**:
-One OpenAI-compatible server the person adds in Settings by its https address
-and API key, as the other place besides OpenRouter that models can come from.
-Icons, pictures, web search, the thinking level, attached pictures and a
-spending limit need an OpenRouter model.
-_Avoid_: provider plugin, custom provider
-
-**Thinking level**:
-How much the model reasons before it answers: off, low, medium or high, low by
-default, kept on the phone. It is shown beside the model choice only for models
-that OpenRouter lists with reasoning, taken at the tap with the model, and sent
-as OpenRouter's reasoning effort (off sends `none`).
-
-**Project brief**:
-The decisions the person settled about the app, in short plain words, which the builder
-writes and reads at the start of every run in the project. It is kept beside
-the project's chats, outside its revisions, so it is never built into the app
-and undo leaves it as it is.
-
-**Plan**:
-The builder's checklist for a big job in one run, ticked off as it works and
-shown in the chat as "3 of 7 done". Each update replaces the whole list.
-_Avoid_: to-do list, tasks
-
-**Builder step**:
-One line of what the builder did in a run (thinking, a tool call, a build),
-shown live in the chat and saved with it as a `tool` message.
-
-**App name**:
-The name a generated app shows under its icon on the phone: the one the person
-gave it, otherwise a short name the builder picks and tells them.
-
-**App icon**:
-The picture a generated app shows in the phone's launcher. The builder has one
-made by an image model only when the person asks for it; that request is paid
-like the run's other requests.
-_Avoid_: logo file, launcher asset
-
-**App picture**:
-A picture a generated app shows, such as a background or an illustration. The
-builder has one made by the image model, square, wide or tall, only when the
-person asked for pictures or agreed to them; each is paid like the run's other
-requests.
-_Avoid_: image asset, artwork file
-
-**Skill**:
-Instructions for the builder, in the Agent Skills format, for every project,
-or for one project when the person asks for that. The person adds one from a
-GitHub link in Settings, or asks the builder in a chat, by link or by name.
-Only its Markdown text is kept; nothing in it is run. The builder reads a skill
-when it fits the request, or the person starts one by beginning a message with
-`/name`.
-_Avoid_: plugin, script
-
-**Attached picture**:
-A picture the person adds to one chat message from Android's photo picker, at
-most four. The phone shrinks it to a JPEG and sends it with that message only,
-after the words. It is part of the context checked at the tap, and is saved
-with the message. Send is refused for a model whose listing lacks image input.
-_Avoid_: attachment file, upload
+- **Apps list**: the first screen, with every project and where it stands.
+- **Chat switcher**: the open project's chats, opened by tapping its name.
+- **Primary action**: the one filled button for what comes next, such as Install on this phone.

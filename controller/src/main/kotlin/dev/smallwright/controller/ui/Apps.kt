@@ -44,13 +44,8 @@ private const val MINUTE = 60_000L
 private const val HOUR = 60 * MINUTE
 private const val DAY = 24 * HOUR
 
-/** An app in the list and its place in the project picker. */
 internal data class AppLine(val position: Int, val name: String, val row: AppRow)
 
-/**
- * Every app, the one worked on last first. Empty while the rows do not match the picker, which is
- * only until they are read again.
- */
 internal fun appLines(ui: UiState): List<AppLine> {
     val names = ui.projectPicker.items
     val rows = ui.apps
@@ -61,7 +56,6 @@ internal fun appLines(ui: UiState): List<AppLine> {
         .sortedByDescending { it.row.changedAt }
 }
 
-/** How long ago something changed, as short as it can be said. */
 internal fun age(changedAt: Long, now: Long): String {
     val passed = (now - changedAt).coerceAtLeast(0)
     return when {
@@ -73,7 +67,6 @@ internal fun age(changedAt: Long, now: Long): String {
     }
 }
 
-/** The one or two words at the end of an app's row, and their hue; dim ones have no dot. */
 internal fun appState(row: AppRow, live: LiveRun?, now: Long): Pair<String, Color> =
     when (row.state) {
         AppRowState.WORKING ->
@@ -83,17 +76,12 @@ internal fun appState(row: AppRow, live: LiveRun?, now: Long): Pair<String, Colo
                 else -> "Working" to Ink.waiting
             }
         AppRowState.INSTALL -> "Install" to Ink.prompt
-        // An app that is installed and left alone needs no word; the list says when it changed.
         AppRowState.INSTALLED ->
             if (now - row.changedAt < DAY) "Installed" to Ink.done
             else age(row.changedAt, now) to Ink.dim
         AppRowState.IDLE -> age(row.changedAt, now) to Ink.dim
     }
 
-/**
- * Opens the app at [position]. False when the controller refuses to leave the app now open, whose
- * reason then shows over the list; a second tap after the list closed does nothing.
- */
 internal fun openApp(ui: UiState, position: Int): Boolean {
     val picker = ui.projectPicker
     if (!ui.appsOpen) return false
@@ -106,7 +94,6 @@ internal fun openApp(ui: UiState, position: Int): Boolean {
     return true
 }
 
-/** Every app with its latest chat and where it stands, and the key that starts a new one. */
 @Composable
 internal fun AppsPage(ui: UiState) {
     val focus = LocalFocusManager.current
@@ -124,7 +111,6 @@ internal fun AppsPage(ui: UiState) {
     ) {
         Column(Modifier.fillMaxSize()) {
             Title { ui.settingsOpen = true }
-            // Without a worker no app can be built; every other failure belongs to one app's chat.
             if (ui.fix == Fix.REINSTALL_WORKER) FixNeeded(ui)
             else if (ui.status.getText() != earlier) StatusLine(ui)
             WorkerNeeded(ui)
@@ -231,7 +217,6 @@ private val letterHues =
         Ink.failed,
     )
 
-/** The installed app's icon, or the first letter of its name in a hue it keeps. */
 @Composable
 private fun Tile(line: AppLine) {
     val shape = RoundedCornerShape(9.dp)
@@ -249,7 +234,6 @@ private fun Tile(line: AppLine) {
             style =
                 Type.title.copy(
                     color = letterHues[Math.floorMod(line.row.id.hashCode(), letterHues.size)],
-                    // The tile does not grow with the phone's text size, so its letter does not.
                     fontSize = with(LocalDensity.current) { 17.dp.toSp() },
                     fontWeight = FontWeight.Bold,
                 ),
@@ -258,7 +242,6 @@ private fun Tile(line: AppLine) {
     }
 }
 
-/** The first character a person sees in [name], such as a letter or a whole emoji. */
 internal fun firstLetter(name: String): String {
     val text = name.trim()
     if (text.isEmpty()) return ""

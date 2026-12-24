@@ -1,5 +1,4 @@
 package dev.smallwright.controller;
-
 import android.annotation.SuppressLint;
 import android.content.BroadcastReceiver;
 import android.content.Context;
@@ -23,7 +22,7 @@ final class InstallCoordinator {
         void onRemoved(boolean worker);
     }
 
-    private interface ApkWriter {
+    interface ApkWriter {
         void writeTo(OutputStream output) throws Exception;
     }
 
@@ -137,6 +136,31 @@ final class InstallCoordinator {
     }
 
     private void commit(String packageName, long length, ApkWriter apk) throws Exception {
+        commit(
+                context,
+                packageName,
+                length,
+                apk,
+                new Intent(ACTION_STATUS)
+                        .setPackage(context.getPackageName())
+                        .putExtra(
+                                EXTRA_WORKER,
+                                packageName.equals(BuildWorker.SERVICE.getPackageName())),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    /**
+     * Hands the APK to Android's installer, which always asks the person, and has it broadcast
+     * {@code status}.
+     */
+    static void commit(
+            Context context,
+            String packageName,
+            long length,
+            ApkWriter apk,
+            Intent status,
+            int statusFlags)
+            throws Exception {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params =
                 new PackageInstaller.SessionParams(
@@ -151,15 +175,7 @@ final class InstallCoordinator {
                 apk.writeTo(output);
                 session.fsync(output);
             }
-            Intent status =
-                    new Intent(ACTION_STATUS)
-                            .setPackage(context.getPackageName())
-                            .putExtra(
-                                    EXTRA_WORKER,
-                                    packageName.equals(BuildWorker.SERVICE.getPackageName()));
-            int flags =
-                    android.app.PendingIntent.FLAG_UPDATE_CURRENT
-                            | android.app.PendingIntent.FLAG_MUTABLE;
+            int flags = statusFlags | android.app.PendingIntent.FLAG_MUTABLE;
             IntentSender sender =
                     android.app.PendingIntent.getBroadcast(context, sessionId, status, flags)
                             .getIntentSender();

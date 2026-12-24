@@ -1,5 +1,4 @@
 package dev.smallwright.controller;
-
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.Intent;
@@ -141,6 +140,18 @@ final class AppLinkAndroid implements AppLink.Phone {
         ActivityManager.RunningAppProcessInfo state = new ActivityManager.RunningAppProcessInfo();
         ActivityManager.getMyMemoryState(state);
         return state.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND;
+    }
+
+    @Override
+    public boolean mayInstall() {
+        return context.getPackageManager().canRequestPackageInstalls();
+    }
+
+    @Override
+    public AppLink.Installed install(VerifiedArtifact artifact, BooleanSupplier active)
+            throws Exception {
+        return RunInstall.install(
+                context, project.packageName(), artifact, this::builderOnScreen, active);
     }
 
     @Override

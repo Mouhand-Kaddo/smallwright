@@ -1,11 +1,11 @@
 package dev.smallwright.controller;
 
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -73,6 +73,22 @@ public final class AppLinkRunTest {
         @Override
         public boolean builderOnScreen() {
             return onScreen;
+        }
+
+        boolean mayInstall = true;
+        AppLink.Installed answer = AppLink.Installed.DONE;
+        int prompts;
+
+        @Override
+        public boolean mayInstall() {
+            return mayInstall;
+        }
+
+        @Override
+        public AppLink.Installed install(VerifiedArtifact artifact, BooleanSupplier active) {
+            prompts++;
+            installed = answer == AppLink.Installed.DONE;
+            return answer;
         }
 
         @Override
@@ -307,6 +323,63 @@ public final class AppLinkRunTest {
         String result = toolResult(model.messages(1), 0);
         assertTrue(result, result.contains("not an activity the installed app declares"));
         assertTrue(phone.opened.isEmpty());
+    }
+
+    @Test
+    public void installsTheBuiltAppOnceConfirmedAndLooksAtItInTheSameRun() throws Exception {
+        phone.installed = false;
+        ScriptedModel model =
+                new ScriptedModel()
+                        .calls(RunTools.INSTALL_APP, "{}")
+                        .calls(RunTools.LOOK_AT_APP, "{}")
+                        .answer("It is on your phone.");
+        run(model, true);
+        assertEquals(1, phone.prompts);
+        assertTrue(toolResult(model.messages(1), 0).contains("The person confirmed"));
+        assertEquals(1, phone.opened.size());
+        assertTrue(shown().stream().anyMatch(step -> step.getText().equals("Installed the app")));
+    }
+
+    @Test
+    public void aCancelledOrAbandonedInstallIsNotAskedForAgainInTheRun() throws Exception {
+        for (AppLink.Installed answer :
+                List.of(AppLink.Installed.DECLINED, AppLink.Installed.UNANSWERED)) {
+            phone.installed = false;
+            phone.prompts = 0;
+            phone.answer = answer;
+            ScriptedModel model =
+                    new ScriptedModel()
+                            .calls(RunTools.INSTALL_APP, "{}")
+                            .calls(RunTools.INSTALL_APP, "{}")
+                            .answer("You can install it later.");
+            run(model, true);
+            assertEquals(1, phone.prompts);
+            assertTrue(toolResult(model.messages(2), 1).contains("was not opened again"));
+        }
+    }
+
+    @Test
+    public void saysWhyAnInstallCannotStartOrAndroidRefusedIt() throws Exception {
+        phone.installed = false;
+        phone.answer = AppLink.Installed.failed("INSTALL_FAILED_INSUFFICIENT_STORAGE");
+        assertInstallRefused("INSTALL_FAILED_INSUFFICIENT_STORAGE", 1);
+        phone.answer = AppLink.Installed.DONE;
+        phone.onScreen = false;
+        assertInstallRefused("not in the builder right now", 0);
+        phone.mayInstall = false;
+        assertInstallRefused("does not let the builder install apps yet", 0);
+        phone.built = null;
+        assertInstallRefused("not built yet", 0);
+    }
+
+    private void assertInstallRefused(String why, int prompts) throws Exception {
+        phone.prompts = 0;
+        ScriptedModel model =
+                new ScriptedModel().calls(RunTools.INSTALL_APP, "{}").answer("Not installed.");
+        run(model, true);
+        String result = toolResult(model.messages(1), 0);
+        assertTrue(result, result.contains(why));
+        assertEquals(prompts, phone.prompts);
     }
 
     @Test

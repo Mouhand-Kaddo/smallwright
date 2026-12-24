@@ -1,10 +1,8 @@
 package dev.smallwright.agent;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -37,6 +35,7 @@ public final class RunTools {
     public static final String FETCH_WEB = "fetch_web";
     public static final String LOOKUP_CODE = "lookup_code";
     public static final String READ_CRASH_REPORT = "read_crash_report";
+    public static final String INSTALL_APP = "install_app";
     public static final String LOOK_AT_APP = "look_at_app";
     public static final String WRITE_BRIEF = "write_brief";
     public static final String UPDATE_PLAN = "update_plan";
@@ -69,6 +68,7 @@ public final class RunTools {
                     Map.entry(FETCH_WEB, Set.of("url")),
                     Map.entry(LOOKUP_CODE, Set.of("symbol")),
                     Map.entry(READ_CRASH_REPORT, Set.of()),
+                    Map.entry(INSTALL_APP, Set.of()),
                     Map.entry(LOOK_AT_APP, Set.of()),
                     Map.entry(WRITE_BRIEF, Set.of("text")),
                     Map.entry(UPDATE_PLAN, Set.of("steps")));
@@ -512,6 +512,13 @@ public final class RunTools {
                         "Read the latest crash report the person sent from the app with Tell the"
                                 + " builder: the exception classes and the code lines, without"
                                 + " messages or values."));
+        tools.add(
+                tool(
+                        INSTALL_APP,
+                        "Install the app you built: opens Android's own install prompt and waits"
+                                + " for the person to confirm or cancel it. It needs a successful"
+                                + " build of the current files and the person in the builder."
+                                + " Installing an update keeps the app's saved data."));
         tools.add(
                 tool(
                         LOOK_AT_APP,

@@ -4,26 +4,22 @@ import static dev.smallwright.libraries.MavenFixture.dependencies;
 import static dev.smallwright.libraries.MavenFixture.dependency;
 
 import static org.junit.Assert.*;
-
 import com.google.gson.JsonObject;
-
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.controller.ui.StepLog;
 import dev.smallwright.libraries.MavenFixture;
-
-import org.junit.After;
-import org.junit.Before;
-import org.junit.Rule;
-import org.junit.Test;
-import org.junit.rules.TemporaryFolder;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 /** The library tools in a run, against a local fixture of the two Maven repositories. */
 public final class LibraryRunTest {

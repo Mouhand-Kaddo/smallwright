@@ -1,16 +1,17 @@
 package dev.smallwright.controller;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import dev.smallwright.controller.ui.StepKind;
+import dev.smallwright.security.ContextFilter;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * The run's read_crash_report and look_at_app tools (ADR 0008). It keeps at most one picture of the
- * app in the conversation: a newer look replaces the older picture with a line of text.
+ * The run's read_crash_report, look_at_app (ADR 0008) and install_app (ADR 0012) tools. It keeps at
+ * most one picture of the app in the conversation: a newer look replaces the older picture with a
+ * line of text.
  */
 final class AppLink {
     static final String PICTURE_NOTE =
@@ -18,6 +19,8 @@ final class AppLink {
                     + " the app's, not the person's.";
     static final String EARLIER_PICTURE = "(An earlier picture of the app was here.)";
     private static final String FAILED = "Could not look at the app";
+
+    private static final String NOT_INSTALLED = "The app was not installed";
 
     /** The phone side: everything that needs Android. */
     interface Phone {
@@ -36,11 +39,35 @@ final class AppLink {
         /** True while the builder is on the screen, so Android lets it open another app. */
         boolean builderOnScreen();
 
+        /** True when the person let the builder install apps in Android's settings. */
+        boolean mayInstall();
+
+        /** Opens Android's install prompt and waits for the person's answer; Stop ends the wait. */
+        Installed install(VerifiedArtifact artifact, BooleanSupplier active) throws Exception;
+
         /** Opens the activity in the app and waits for its answer; Stop ends the wait. */
         Reply look(String activity, BooleanSupplier active) throws Exception;
 
         /** The PNG decoded on this phone and saved again as a JPEG the model can be sent. */
         byte[] jpeg(byte[] png) throws IOException;
+    }
+
+    /** How an install the run asked for ended. */
+    static final class Installed {
+        static final Installed DONE = new Installed(null);
+        static final Installed DECLINED = new Installed(null);
+        static final Installed UNANSWERED = new Installed(null);
+
+        /** Android's reason when it refused the app; null for the fixed endings above. */
+        final String failure;
+
+        private Installed(String failure) {
+            this.failure = failure;
+        }
+
+        static Installed failed(String why) {
+            return new Installed(why);
+        }
     }
 
     /** The app's answer to a look: a PNG, or the result code it ended with. */
@@ -77,6 +104,7 @@ final class AppLink {
     private final String modelName;
     private final List<JsonObject> pictures = new ArrayList<>();
     private byte[] pending;
+    private boolean declined;
 
     AppLink(
             Phone phone,
@@ -98,6 +126,67 @@ final class AppLink {
     }
 
     /**
+     * Opens Android's install prompt for the app built from {@code revision}, or -1 when files
+     * changed since it, and waits for the person. Once they say no, or leave the prompt, it does
+     * not open again in this run.
+     */
+    String install(int revision, BooleanSupplier active, RunSteps steps) throws Exception {
+        if (phone == null) return refused(steps, NOT_INSTALLED, unavailable());
+        VerifiedArtifact built = revision < 0 ? null : phone.build(revision);
+        if (built == null)
+            return refused(
+                    steps,
+                    NOT_INSTALLED,
+                    "The app as it is now is not built yet. Build it before you install it.");
+        if (phone.installed(built)) return "This version of the app is already installed.";
+        if (declined)
+            return refused(
+                    steps,
+                    NOT_INSTALLED,
+                    "The person did not confirm an install in this run, so Android's prompt was not"
+                            + " opened again. They can tap Install on this phone.");
+        if (!phone.mayInstall())
+            return refused(
+                    steps,
+                    NOT_INSTALLED,
+                    "Android does not let the builder install apps yet. The person turns it on by"
+                            + " tapping Install on this phone, which opens the setting.");
+        if (!phone.builderOnScreen())
+            return refused(
+                    steps,
+                    NOT_INSTALLED,
+                    "The person is not in the builder right now, so Android's prompt cannot open."
+                            + " They can tap Install on this phone when they are back.");
+        steps.show(StepKind.RUNNING, "Waiting for you to confirm the install", "");
+        Installed answer;
+        try {
+            answer = phone.install(built, active);
+        } catch (IOException | RuntimeException failure) {
+            if (!active.getAsBoolean()) throw failure;
+            answer = Installed.failed(FailureHelp.installStart(failure).reason);
+        }
+        if (!active.getAsBoolean()) throw new IllegalStateException("Run is no longer active");
+        if (phone.installed(built)) {
+            steps.finishLast(StepKind.DONE, "Installed the app", "");
+            return "The person confirmed, and this version of the app is installed.";
+        }
+        String why;
+        if (answer == Installed.DECLINED || answer == Installed.UNANSWERED) {
+            declined = true;
+            why =
+                    answer == Installed.DECLINED
+                            ? "The install was cancelled in Android's prompt."
+                            : "Android's prompt was left without an answer.";
+        } else
+            why =
+                    answer.failure == null
+                            ? "Android reported an install, but this version is not on the phone."
+                            : ContextFilter.redact(answer.failure);
+        steps.finishLast(StepKind.FAILED, NOT_INSTALLED, why);
+        return why + " The person can still tap Install on this phone.";
+    }
+
+    /**
      * Opens the app at {@code activity} (null: its launcher) and keeps its picture for the next
      * request. {@code revision} is the project's revision, or -1 when files changed since it.
      */
@@ -115,21 +204,21 @@ final class AppLink {
             return refused(
                     steps,
                     FAILED,
-                    "The app has changes that are not built yet. Build it, and the person installs"
-                            + " it, before you look.");
+                    "The app has changes that are not built yet. Build and install it before you"
+                            + " look.");
         VerifiedArtifact built = phone.build(revision);
         if (built == null)
             return refused(
                     steps,
                     FAILED,
-                    "This version of the app is not built yet. Build it, and the person installs"
-                            + " it, before you look.");
+                    "This version of the app is not built yet. Build and install it before you"
+                            + " look.");
         if (!phone.installed(built))
             return refused(
                     steps,
                     FAILED,
-                    "The app on the phone is not the current version. Ask the person to install"
-                            + " it (Install on this phone, then confirm), then look again.");
+                    "The app on the phone is not the current version. Install it with install_app,"
+                            + " or ask the person to tap Install on this phone, then look again.");
         String target;
         try {
             target =

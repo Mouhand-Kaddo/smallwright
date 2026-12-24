@@ -3,21 +3,17 @@ package dev.smallwright.controller;
 import static org.junit.Assert.*;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-
 import dev.smallwright.controller.ui.LiveRun;
 import dev.smallwright.controller.ui.Step;
 import dev.smallwright.controller.ui.StepKind;
 import dev.smallwright.controller.ui.StepLog;
-
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /** A run driven by scripted model replies against a real project store; builds are simulated. */
 public final class StepRunTest {
@@ -122,7 +118,7 @@ public final class StepRunTest {
         assertTrue(first.contains("Make it better"));
         assertFalse(first.contains("installCrashHandler"));
         assertEquals("auto", model.sent.get(0).get("tool_choice").getAsString());
-        assertEquals(23, model.sent.get(0).getAsJsonArray("tools").size());
+        assertEquals(24, model.sent.get(0).getAsJsonArray("tools").size());
     }
 
     @Test

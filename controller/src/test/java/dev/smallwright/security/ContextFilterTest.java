@@ -4,13 +4,10 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
-
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-
-import org.junit.Test;
-
 import java.util.Map;
+import org.junit.Test;
 
 public final class ContextFilterTest {
     private static final String PACKAGE = "dev.smallwright.generated.counter";

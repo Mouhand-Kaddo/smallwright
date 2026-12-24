@@ -45,6 +45,11 @@ while the person is in another app.
 The verified record tying a signed app artifact to its project, source revision,
 build and signer; it does not establish installation or functional acceptance.
 
+**Backup**:
+One encrypted file holding every project's saved source, brief, app version and
+signing key, made and restored in Settings.
+_Avoid_: recovery file
+
 **Undo last change**:
 Putting the project's files back to how they were before the builder's latest
 change, as a new project revision; earlier revisions are kept, and undoing

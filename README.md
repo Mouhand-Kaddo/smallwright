@@ -61,6 +61,9 @@ To get updates, add `https://github.com/Mouhand-Kaddo/smallwright` in
 - Each project gets its own signing key. Installing an app goes through
   Android's own confirmation screen. Generated code never runs inside the
   builder.
+- **Settings > Back up all projects** saves every project and its signing key in
+  one file, encrypted with a phrase you choose. Without a backup, losing the
+  builder's data means the apps you made can no longer be updated.
 - On first start the builder shows Google's Android SDK terms and, once you
   accept them, downloads Google's Android platform files to the phone.
 

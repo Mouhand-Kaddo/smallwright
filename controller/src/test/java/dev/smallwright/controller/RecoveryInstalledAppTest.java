@@ -1,17 +1,16 @@
 package dev.smallwright.controller;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import com.android.apksig.SigningCertificateLineage;
 import java.security.GeneralSecurityException;
-import java.util.Map;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 public final class RecoveryInstalledAppTest {
-    private static final String JAVA = "java/dev/smallwright/generated/counter/MainActivity.java";
-    private static final String XML = "res/layout/empty.xml";
     private static PortableSigningIdentity oldSigner;
     private static PortableSigningIdentity currentSigner;
     private static PortableSigningIdentity unrelatedSigner;
@@ -25,12 +24,9 @@ public final class RecoveryInstalledAppTest {
 
     @Test
     public void absentAndExactSignerAdvanceVersion() throws Exception {
-        RecoveryBundle bundle = bundle(7, null);
-        assertEquals(8, RecoveryInstalledApp.nextVersionCode(bundle, null, 0));
-        assertEquals(
-                8, RecoveryInstalledApp.nextVersionCode(bundle, certificate(currentSigner), 3));
-        assertEquals(
-                13, RecoveryInstalledApp.nextVersionCode(bundle, certificate(currentSigner), 12));
+        assertEquals(8, next(null, null, 0));
+        assertEquals(8, next(null, certificate(currentSigner), 3));
+        assertEquals(13, next(null, certificate(currentSigner), 12));
         assertEquals(
                 13,
                 RecoveryInstalledApp.nextVersionCode(
@@ -41,38 +37,24 @@ public final class RecoveryInstalledAppTest {
     public void earlierSignerRequiresInstalledDataCapability() throws Exception {
         byte[] permitted = lineage(true);
         byte[] forbidden = lineage(false);
-        assertEquals(
-                11,
-                RecoveryInstalledApp.nextVersionCode(
-                        bundle(7, permitted), certificate(oldSigner), 10));
+        assertEquals(11, next(permitted, certificate(oldSigner), 10));
         assertThrows(
-                GeneralSecurityException.class,
-                () ->
-                        RecoveryInstalledApp.nextVersionCode(
-                                bundle(7, forbidden), certificate(oldSigner), 10));
+                GeneralSecurityException.class, () -> next(forbidden, certificate(oldSigner), 10));
     }
 
     @Test
     public void unrelatedOrInvalidCertificatesFailClosed() throws Exception {
         byte[] permitted = lineage(true);
-        RecoveryBundle bundle = bundle(7, permitted);
         assertThrows(
                 GeneralSecurityException.class,
-                () ->
-                        RecoveryInstalledApp.nextVersionCode(
-                                bundle, certificate(unrelatedSigner), 8));
+                () -> next(permitted, certificate(unrelatedSigner), 8));
+        assertThrows(
+                GeneralSecurityException.class, () -> next(permitted, new byte[] {1, 2, 3}, 8));
+        assertThrows(GeneralSecurityException.class, () -> next(permitted, new byte[0], 8));
+        assertThrows(GeneralSecurityException.class, () -> next(permitted, null, 8));
         assertThrows(
                 GeneralSecurityException.class,
-                () -> RecoveryInstalledApp.nextVersionCode(bundle, new byte[] {1, 2, 3}, 8));
-        assertThrows(
-                GeneralSecurityException.class,
-                () -> RecoveryInstalledApp.nextVersionCode(bundle, new byte[0], 8));
-        assertThrows(
-                GeneralSecurityException.class,
-                () -> RecoveryInstalledApp.nextVersionCode(bundle, null, 8));
-        assertThrows(
-                GeneralSecurityException.class,
-                () -> RecoveryInstalledApp.nextVersionCode(bundle, certificate(currentSigner), 0));
+                () -> next(permitted, certificate(currentSigner), 0));
     }
 
     @Test
@@ -116,13 +98,23 @@ public final class RecoveryInstalledAppTest {
                 () -> RecoveryInstalledApp.nextVersionCode(1, current, null, current, -1));
     }
 
-    private static RecoveryBundle bundle(int version, byte[] lineage) throws Exception {
-        return RecoveryBundle.create(
-                1,
-                version,
-                Map.of(JAVA, new byte[] {1}, XML, new byte[] {2}),
-                currentSigner,
-                lineage);
+    /** The next version for a backup made at version 7 with the current signer. */
+    private static int next(byte[] lineage, byte[] installed, long version) throws Exception {
+        return RecoveryInstalledApp.nextVersionCode(
+                7, certificate(currentSigner), lineage, installed, version);
+    }
+
+    @Test
+    public void onlyAnEarlierSignerWithInstalledDataCountsAsTheProjects() throws Exception {
+        SigningCertificateLineage moved = SigningCertificateLineage.readFromBytes(lineage(true));
+        assertTrue(ProjectSigner.isEarlierSigner(certificate(oldSigner), moved));
+        assertFalse(ProjectSigner.isEarlierSigner(certificate(currentSigner), moved));
+        assertFalse(ProjectSigner.isEarlierSigner(certificate(unrelatedSigner), moved));
+        assertFalse(ProjectSigner.isEarlierSigner(certificate(oldSigner), null));
+        assertFalse(
+                ProjectSigner.isEarlierSigner(
+                        certificate(oldSigner),
+                        SigningCertificateLineage.readFromBytes(lineage(false))));
     }
 
     private static byte[] certificate(PortableSigningIdentity signer) throws Exception {

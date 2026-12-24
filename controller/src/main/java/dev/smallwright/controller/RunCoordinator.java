@@ -158,10 +158,6 @@ final class RunCoordinator {
         return pendingRecovery;
     }
 
-    void forgetPendingRecovery() {
-        pendingRecovery = null;
-    }
-
     boolean recoveryQueued() {
         return recoveryQueued;
     }
@@ -231,6 +227,16 @@ final class RunCoordinator {
             // No installed generated app is visible to this controller.
         }
         return RunRecovery.nextVersionCode(stored, journal, installed);
+    }
+
+    /** The version saved for the project's next build; 1 before its first. */
+    int savedNextVersion(ProjectIdentity project) {
+        return versions.getInt(versionKey(project), 1);
+    }
+
+    /** Makes the project's next build use at least this version. */
+    void raiseNextVersion(ProjectIdentity project, int next) {
+        saveNextVersion(project, next - 1);
     }
 
     private static String versionKey(ProjectIdentity project) {

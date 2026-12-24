@@ -13,11 +13,15 @@ public final class ProjectIdentity {
     ProjectIdentity(String id, String title, File directory) {
         this.id = id;
         this.title = title;
-        this.packageName =
-                "counter-alpha".equals(id)
-                        ? "dev.smallwright.generated.counter"
-                        : "dev.smallwright.generated." + id;
+        this.packageName = packageName(id);
         this.directory = directory;
+    }
+
+    /** The package of the app a project with this id builds. */
+    public static String packageName(String id) {
+        return "counter-alpha".equals(id)
+                ? "dev.smallwright.generated.counter"
+                : "dev.smallwright.generated." + id;
     }
 
     public String id() {

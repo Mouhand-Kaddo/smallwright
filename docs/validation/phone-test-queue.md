@@ -164,7 +164,7 @@ See `docs/validation/aapt2-source-build.md` for its hashes and limits.
     descriptor closure, committed test-source preservation and no APK offer.
     It does not force a Binder-injected scratch-preparation failure.
 13. With only a disposable project and a second clean physical device or
-    Android profile, create an encrypted `.plbr` on the source phone, transfer
+    Android profile, create an encrypted `.swbackup` on the source phone, transfer
     that encrypted file through a user-selected device-to-device path, and
     restore it into an untouched controller project on the destination. If the
     generated app is already installed there, confirm its current certificate

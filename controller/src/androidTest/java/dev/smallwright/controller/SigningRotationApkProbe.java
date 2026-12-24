@@ -18,6 +18,7 @@ import com.android.apksig.ApkVerifier;
 import com.android.apksig.SigningCertificateLineage;
 import dev.smallwright.project.ProjectStore;
 import dev.smallwright.protocol.IBuildService;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.OutputStream;
 import java.math.BigInteger;
@@ -243,38 +244,34 @@ final class SigningRotationApkProbe {
         byte[] sealed = null;
         Uri document = null;
         String title =
-                "smallwright-installed-recovery-" + nonce + "-" + UUID.randomUUID() + ".plbr";
+                "smallwright-installed-recovery-" + nonce + "-" + UUID.randomUUID() + ".swbackup";
         try {
             sealed =
-                    RecoveryExport.prepare(
-                            isolated,
-                            source,
-                            new ProjectSigner(installedOldAlias(nonce), store),
-                            store,
-                            revision,
-                            1,
+                    seal(
+                            new ProjectBackup(
+                                            source.projectId(),
+                                            "Counter alpha",
+                                            1,
+                                            source.readRevision(revision),
+                                            "",
+                                            saved.signer(),
+                                            saved.publicLineage())
+                                    .encode(),
                             phrase);
-            RecoveryBundle opened = RecoveryBundle.open(sealed, phrase);
-            Map<String, byte[]> exact = source.readRecoverySources(revision);
-            Map<String, byte[]> recovered = opened.sources();
-            try {
-                if (opened.revision() != revision
-                        || opened.versionCode() != 1
-                        || !Arrays.equals(
-                                opened.signer().certificate().getEncoded(),
-                                saved.signer().certificate().getEncoded())
-                        || !Arrays.equals(opened.publicLineage(), saved.publicLineage())
-                        || !exact.keySet().equals(recovered.keySet())) {
-                    throw new AssertionError("Sealed installed recovery metadata differs");
+            ProjectBackup opened = ProjectBackup.decode(unseal(sealed, phrase));
+            Map<String, byte[]> exact = source.readRevision(revision);
+            if (opened.versionCode != 1
+                    || !Arrays.equals(
+                            opened.signer.certificate().getEncoded(),
+                            saved.signer().certificate().getEncoded())
+                    || !Arrays.equals(opened.lineage, saved.publicLineage())
+                    || !exact.keySet().equals(opened.files.keySet())) {
+                throw new AssertionError("Sealed installed backup metadata differs");
+            }
+            for (String path : exact.keySet()) {
+                if (!Arrays.equals(exact.get(path), opened.files.get(path))) {
+                    throw new AssertionError("Sealed installed backup source differs");
                 }
-                for (String path : exact.keySet()) {
-                    if (!Arrays.equals(exact.get(path), recovered.get(path))) {
-                        throw new AssertionError("Sealed installed recovery source differs");
-                    }
-                }
-            } finally {
-                for (byte[] value : exact.values()) Arrays.fill(value, (byte) 0);
-                for (byte[] value : recovered.values()) Arrays.fill(value, (byte) 0);
             }
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, title);
@@ -669,6 +666,33 @@ final class SigningRotationApkProbe {
         throw new AssertionError("Unsafe installed-app signing was accepted");
     }
 
+    private static byte[] seal(byte[] record, char[] phrase) throws Exception {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        BackupArchive.Key key = BackupArchive.newKey(phrase);
+        try {
+            BackupArchive.Writer archive = new BackupArchive.Writer(bytes, key);
+            archive.add(record);
+            archive.finish();
+        } finally {
+            key.erase();
+        }
+        return bytes.toByteArray();
+    }
+
+    private static byte[] unseal(byte[] sealed, char[] phrase) throws Exception {
+        BackupArchive.Key key =
+                BackupArchive.unlock(new java.io.ByteArrayInputStream(sealed), phrase);
+        try (BackupArchive.Reader archive =
+                new BackupArchive.Reader(new java.io.ByteArrayInputStream(sealed), key)) {
+            byte[] record = archive.next();
+            if (record == null || archive.next() != null)
+                throw new AssertionError("Backup does not hold one record");
+            return record;
+        } finally {
+            key.erase();
+        }
+    }
+
     private static void expectActivationRejected(ProjectSigner signer, Context controller)
             throws Exception {
         try {
@@ -794,7 +818,7 @@ final class SigningRotationApkProbe {
             if (portable) {
                 byte[] pkcs8 = software.exportPkcs8();
                 try {
-                    sealedKey = RecoveryEnvelope.seal(pkcs8, recoveryPassphrase);
+                    sealedKey = seal(pkcs8, recoveryPassphrase);
                     portableCertificate = software.certificate().getEncoded();
                 } finally {
                     Arrays.fill(pkcs8, (byte) 0);
@@ -807,7 +831,7 @@ final class SigningRotationApkProbe {
                     SigningCertificateLineage.readFromBytes(savedLineage);
             ApkSigner.SignerConfig afterRestoreSigner = newApkSigner;
             if (portable) {
-                byte[] opened = RecoveryEnvelope.open(sealedKey, recoveryPassphrase);
+                byte[] opened = unseal(sealedKey, recoveryPassphrase);
                 try {
                     afterRestoreSigner =
                             apkSigner(PortableSigningIdentity.restore(opened, portableCertificate));

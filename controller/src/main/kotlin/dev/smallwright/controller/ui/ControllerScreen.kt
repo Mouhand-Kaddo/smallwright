@@ -552,8 +552,6 @@ internal fun projectTools(ui: UiState): List<Control> =
         ui.previewContext,
         ui.exportApk,
         ui.exportSource,
-        ui.exportRecovery,
-        ui.importRecovery,
         ui.selectScreenshot,
         ui.importCrashReport,
         ui.clearCrashReport,
@@ -690,6 +688,8 @@ private fun SettingsPage(ui: UiState) {
                 "The builder asks in the chat before it adds a skill you asked for.",
                 style = Type.small.copy(color = Ink.dim),
             )
+
+            BackupSection(ui)
 
             Heading("notifications")
             BasicText(

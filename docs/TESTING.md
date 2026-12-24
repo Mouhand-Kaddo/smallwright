@@ -153,79 +153,26 @@ while v1 is installed, builds and installs v2, and checks retained counter data
 and Android's signing history. It refuses an already installed or retained
 generated package. It uses disposable test identities and ADB installs only.
 
-The inactive recovery-envelope component can be checked with dummy bytes on
-an API 31, 32 or 36 x86_64 emulator. After assembling the controller debug and
-androidTest APKs, run `./scripts/run-recovery-envelope-test.sh 31` (or the
-matching API level). It installs only the controller and test APKs and checks
-Unicode-passphrase round trip, wrong-passphrase rejection and tamper rejection.
-This does not export or import any actual project identity.
-
 The inactive portable-signing test uses only a fresh in-memory software RSA
 key. On an API 31, 32 or 36 x86_64 emulator with both controller APKs
 assembled, run `./scripts/run-portable-signer-test.sh 31` (or the matching API
 level). It checks certificate creation, key restore and signature matching,
 without signing or installing a generated app.
 
-The inactive recovery bundle and durable signer store have disposable tests on
-API 31 and 36 x86_64 emulators. After assembling both controller APKs, run
-`./scripts/run-recovery-bundle-test.sh 31` and
-`./scripts/run-portable-signer-store-test.sh 31` (or use `36` on a matching
-emulator). The bundle runner checks sealed dummy sources and a fresh test key;
-the store runner checks Android Keystore wrapping, tamper/missing-key failure
-and a valid public lineage. Neither action exports/imports an actual project
-or changes the production project signer. Both use test-only identities.
+The durable signer store has a disposable test on API 31 and 36 x86_64
+emulators: `./scripts/run-portable-signer-store-test.sh 31` (or `36`) checks
+Android Keystore wrapping, tamper/missing-key failure and a valid public
+lineage with test-only identities.
 
-The encrypted recovery export preparation has a disposable Android runtime
-probe on a fresh API 31 or 36 x86_64 AVD named
-`smallwright-recovery-export-*`. After building the controller debug and
-androidTest APKs, run `./scripts/run-recovery-export-test.sh 31` (or `36` on a
-matching AVD). The script refuses an installed or retained generated package.
-It verifies an invalid phrase cannot activate a signer, then seals a three-file
-snapshot twice with the same portable identity and checks the exact bytes after
-opening. It does not write an external recovery document.
-
-For the user-facing export, install matching controller and worker debug APKs
-on a disposable emulator, open the controller, tap **Create encrypted recovery
-file**, enter the same test phrase twice, and choose a location in Android's
-document picker. Success requires the controller to display **Encrypted
-recovery file saved and verified** after reading back the selected document.
-Keep the file on the emulator; do not move a generated app or signer to the
-laptop. This action may migrate the current project signer even if the picker
-is later canceled.
-
-For the import transaction, use a dedicated fresh API 31 or 36 x86_64 AVD
-named `smallwright-recovery-adoption-*` with no generated-app package state.
-After assembling the controller debug and androidTest APKs, run
-`./scripts/run-recovery-adoption-test.sh 31` or `... 36`. The guarded script
-installs the local controller harness, interrupts an import after encrypted
-signer storage, force-stops the controller, and verifies exact source bytes,
-signer, version floor and rejection of another bundle on restart. It also
-exercises a disposable orphaned Android Keystore wrapping key. It retains
-the emulator's test state for inspection.
-
-For the visible import path, install the matching controller, worker and
-androidTest APKs on a dedicated clean emulator. The test instrumentation
-argument `-e recoveryImportDocument true` writes a throwaway encrypted `.plbr`
-to that emulator's Downloads; its test phrase is defined in
-`RecoveryImportDocumentProbe`. Open the controller, tap **Restore encrypted
-recovery file**, choose that file in Android's picker, enter the test phrase,
-review package/revision/version/file count and signer prefix, then tap
-**Restore**. Build the restored source through the worker and use the
-controller's **Install verified APK** button plus Android's visible
-confirmation. A further build after controller restart should use a higher
-version and the same project signer. Never use an existing personal recovery
-file for this disposable test.
-
-Import requires an untouched default controller project with no prior signer,
-generation history or consumed version floor. An installed generated app is
-accepted only when its single current signing certificate matches the
-recovered signer or an earlier certificate in the recovered lineage with
-installed-data capability. The next build version rises above both saved and
-installed versions. Import does not overwrite the installed app or its data;
-Android still requires explicit installation confirmation. No cross-device
-transfer or physical-device pass has been verified yet. A recovery file carries
-source and the update signer, not generated-app data, model credentials or run
-history.
+Backups ([ADR 0011](adr/0011-one-encrypted-backup-of-every-project.md)) have
+host tests in `BackupArchiveTest` and `BackupRestoreTest`. After assembling the
+controller debug and androidTest APKs, `./scripts/run-backup-test.sh SERIAL`
+backs up a disposable project with its real Keystore-wrapped signer, deletes
+it, and restores it. For the visible path, on a phone or emulator with
+throwaway projects: build and install an app, tap **Settings > Back up all
+projects**, save the file, clear the builder's storage, tap **Restore a
+backup**, then build and install an update over the installed app and check that
+its saved data is kept.
 
 For the installed-app emulator check, use a **fresh** API 31 or 36 x86_64 AVD
 named `smallwright-rotation-installed-recovery-api31` or
@@ -243,14 +190,14 @@ instrumentation phases in this order using component
    visibly reads `Counter: 1`.
 2. `-e rotationInstalledProductV2ForRecoveryOnly true` rotates the disposable
    project signer while v1 stays installed. Do not install the fixture v2 APK.
-   Then `-e recoveryInstalledFixture true` writes an encrypted `.plbr` to
+   Then `-e recoveryInstalledFixture true` writes an encrypted `.swbackup` to
    Android Downloads. The throwaway phrase is
    `disposable installed recovery phrase`. The ordinary
    `rotationInstalledProductV2Only` probe still cleans up its fixture; use the
    recovery-specific key here.
-3. Open the actual controller, choose **Restore encrypted recovery file**, pick
-   that `.plbr` through Android's picker, enter the throwaway phrase, review
-   the signer and source summary, then tap **Restore**. Build in the controller
+3. Open the actual controller, choose **Settings > Restore a backup**, pick
+   that `.swbackup` through Android's picker, enter the throwaway phrase, then
+   tap **Restore**. Build in the controller
    and use **Install verified APK**. Allow this controller as an unknown-app
    source through Android Settings if prompted, then tap **Update** in
    PackageInstaller. `-e rotationInstalledVersion 2` checks the installed

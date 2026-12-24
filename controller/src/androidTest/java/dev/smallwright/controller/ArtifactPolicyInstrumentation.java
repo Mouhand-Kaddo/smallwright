@@ -1097,11 +1097,6 @@ public final class ArtifactPolicyInstrumentation extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
-            if (arguments != null && "true".equals(arguments.getString("recoveryEnvelopeOnly"))) {
-                result.putString("stream", RecoveryEnvelopeProbe.run());
-                finish(Activity.RESULT_OK, result);
-                return;
-            }
             if (arguments != null && "true".equals(arguments.getString("portableSignerOnly"))) {
                 result.putString("stream", PortableSigningIdentityProbe.run());
                 finish(Activity.RESULT_OK, result);
@@ -1113,39 +1108,8 @@ public final class ArtifactPolicyInstrumentation extends Instrumentation {
                 finish(Activity.RESULT_OK, result);
                 return;
             }
-            if (arguments != null && "true".equals(arguments.getString("recoveryBundleOnly"))) {
-                result.putString("stream", RecoveryBundleProbe.run());
-                finish(Activity.RESULT_OK, result);
-                return;
-            }
-            if (arguments != null && "true".equals(arguments.getString("recoveryExportOnly"))) {
-                result.putString("stream", RecoveryExportProbe.run(getTargetContext()));
-                finish(Activity.RESULT_OK, result);
-                return;
-            }
-            if (arguments != null && "prepare".equals(arguments.getString("recoveryAdoption"))) {
-                result.putString(
-                        "stream",
-                        "Recovery adoption ID: "
-                                + RecoveryAdoptionProbe.prepare(getTargetContext())
-                                + "\n");
-                finish(Activity.RESULT_OK, result);
-                return;
-            }
-            if (arguments != null && "verify".equals(arguments.getString("recoveryAdoption"))) {
-                result.putString(
-                        "stream",
-                        RecoveryAdoptionProbe.verify(
-                                getTargetContext(), arguments.getString("recoveryProbeId")));
-                finish(Activity.RESULT_OK, result);
-                return;
-            }
-            if (arguments != null && "true".equals(arguments.getString("recoveryImportDocument"))) {
-                result.putString(
-                        "stream",
-                        "Recovery UI file ready: "
-                                + RecoveryImportDocumentProbe.create(getTargetContext())
-                                + "\n");
+            if (arguments != null && "true".equals(arguments.getString("backupOnly"))) {
+                result.putString("stream", BackupProbe.run(getTargetContext()));
                 finish(Activity.RESULT_OK, result);
                 return;
             }

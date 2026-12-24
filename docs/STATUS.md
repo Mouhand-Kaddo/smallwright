@@ -1,6 +1,6 @@
 # Status
 
-Updated 2026-11-09 Dubai. The full history up to 2026-10-25 is in
+Updated 2026-12-24 Dubai. The full history up to 2026-10-25 is in
 [STATUS-2026-10-25.md](STATUS-2026-10-25.md) and, before that,
 [STATUS-2026-10-02.md](STATUS-2026-10-02.md). Execution boundaries are in
 [AGENTS.md](../AGENTS.md); standing approvals in
@@ -28,6 +28,13 @@ Updated 2026-11-09 Dubai. The full history up to 2026-10-25 is in
 - No GitHub issues are open (all six closed 2026-11-02 with reasons).
 
 ## Latest verification
+
+- 2026-12-24, host only: one encrypted backup of every project replaces the
+  recovery file ([ADR 0011](adr/0011-one-encrypted-backup-of-every-project.md)).
+  769 controller and 91 worker tests pass, lint has 0 errors, and the debug and
+  androidTest APKs build. It has not run on a phone or emulator yet: the
+  Keystore probe (`scripts/run-backup-test.sh`), the file pickers and an update
+  over an installed app after a restore are still to be checked on the A33.
 
 - 2026-11-09, A33, debug builds beside the release app: presses show, folded
   steps open in place, the menu keeps the finger's speed, and right-to-left

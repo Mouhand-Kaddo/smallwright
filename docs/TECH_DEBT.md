@@ -12,7 +12,7 @@ issue 1 of the earlier private tracker.
 ## Module design
 
 Preserve the existing `ProjectStore`, `GenerationRun`, `VerifiedArtifact`,
-`SignedArtifactReceipt`, `RecoveryAdoption` and worker admission seams.
+`SignedArtifactReceipt` and worker admission seams.
 The different-UID controller/worker boundary is required. The repairs make
 generation own its build identity and completion ordering, and worker
 admission own request lifetime. They introduce no provider framework,

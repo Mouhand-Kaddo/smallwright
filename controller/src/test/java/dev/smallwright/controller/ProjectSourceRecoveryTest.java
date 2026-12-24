@@ -30,7 +30,7 @@ public final class ProjectSourceRecoveryTest {
                                 "<View/>".getBytes(StandardCharsets.UTF_8)));
         assertTrue(sources.isPristineDefaultSnapshot());
         assertArrayEquals(
-                RecoveryAdoption.sourceDigest(
+                SourceSnapshotDigest.compute(
                         Map.of(
                                 "java/dev/smallwright/generated/counter/MainActivity.java",
                                 "package dev.smallwright.generated.counter; class MainActivity {}"

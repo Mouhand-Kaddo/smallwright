@@ -2,25 +2,17 @@ package dev.smallwright.controller;
 
 import android.app.AlertDialog;
 import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.content.pm.Signature;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.provider.Settings;
-import android.text.Editable;
-import android.text.InputType;
 import android.util.Log;
-import android.view.View;
-import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
-import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.result.ActivityResultLauncher;
@@ -51,8 +43,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.security.KeyStore;
-import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -80,8 +70,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final int APK_EXPORT_REQUEST = 7102;
     private static final int SOURCE_EXPORT_REQUEST = 7103;
     private static final int CRASH_IMPORT_REQUEST = 7104;
-    private static final int RECOVERY_EXPORT_REQUEST = 7105;
-    private static final int RECOVERY_IMPORT_REQUEST = 7106;
     private static final int NOTIFICATIONS_REQUEST = 7107;
 
     /** Shared by every screen, so work a screen started can finish after it is gone. */
@@ -125,8 +113,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private Control exportApk;
     private Control exportSource;
     private Control deleteProject;
-    private Control exportRecovery;
-    private Control importRecovery;
     private TextBox modelRequest;
     private Control previewContext;
     private Control generate;
@@ -146,9 +132,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private long screenshotSelectionSequence;
     private final java.util.Map<String, List<Bitmap>> thumbnailCache = new java.util.HashMap<>();
     private boolean exportInProgress;
-    private boolean recoveryImportInProgress;
-    private boolean recoveryImportPending;
-    private RecoveryAdoption recoveryAdoption;
+    private boolean backupInProgress;
     private ContextPreviewGate contextGate;
     private SkillSettings skills;
     private TextBox providerKey;
@@ -168,8 +152,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private boolean testAcceptanceInProgress;
     private VerifiedArtifact pendingApkExport;
     private SourceExport pendingSourceExport;
-    private byte[] pendingRecoveryExport;
-    private int pendingRecoveryRevision;
     private InstallCoordinator installs;
     private boolean startupBlocked;
     private boolean projectBindingInProgress;
@@ -198,6 +180,32 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                                         this::runOnUiThread,
                                         new RunNotices(
                                                 new RunService.Shade(getApplicationContext()))));
+        new BackupSettings(
+                this,
+                ui,
+                projects,
+                new BackupPhone(this, runs, this::finishDeletion),
+                RECOVERY_TASKS,
+                new BackupSettings.Host() {
+                    @Override
+                    public boolean idle() {
+                        return canBackUp();
+                    }
+
+                    @Override
+                    public void busy(boolean working) {
+                        backupInProgress = working;
+                        refreshControls();
+                    }
+
+                    @Override
+                    public void projectsRestored() {
+                        // The first project is filled in place, so it is opened again.
+                        if (isLegacyProject()) bindProject(activeProject);
+                        else restoreProjectPicker();
+                        refreshControls();
+                    }
+                });
         screen =
                 new RunCoordinator.Listener() {
                     @Override
@@ -269,8 +277,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         exportApk = ui.getExportApk();
         exportSource = ui.getExportSource();
         deleteProject = ui.getDeleteProject();
-        exportRecovery = ui.getExportRecovery();
-        importRecovery = ui.getImportRecovery();
         modelRequest = ui.getModelRequest();
         previewContext = ui.getPreviewContext();
         generate = ui.getGenerate();
@@ -304,8 +310,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         exportApk.setOnClickListener(() -> showApkExportPreview());
         exportSource.setOnClickListener(() -> showSourceExportPreview());
         deleteProject.setOnClickListener(() -> confirmDeleteProject());
-        exportRecovery.setOnClickListener(() -> showRecoveryExportPreview());
-        importRecovery.setOnClickListener(() -> showRecoveryImportIntro());
         previewContext.setOnClickListener(() -> showContextPreview());
         generate.setOnClickListener(() -> sendRequest(null));
         ui.setSendAnswers(
@@ -483,7 +487,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         ProjectIdentity running = runs.runningProject();
         projectBindingInProgress = true;
         startupBlocked = true;
-        recoveryImportPending = false;
         signedArtifact = null;
         buildAfterUndo = false;
         startupRecoveryMessage = "Opening saved project and checking recovery...";
@@ -577,8 +580,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     private static final class PreparedProject {
         final ProjectIdentity identity;
         final ProjectSourceStore source;
-        final RecoveryAdoption adoption;
-        final RecoveryAdoption.Status importStatus;
         final int revision;
         final String savedSource;
         final int recovered;
@@ -587,16 +588,12 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         PreparedProject(
                 ProjectIdentity identity,
                 ProjectSourceStore source,
-                RecoveryAdoption adoption,
-                RecoveryAdoption.Status importStatus,
                 int revision,
                 String savedSource,
                 int recovered,
                 RunJournal.Snapshot pending) {
             this.identity = identity;
             this.source = source;
-            this.adoption = adoption;
-            this.importStatus = importStatus;
             this.revision = revision;
             this.savedSource = savedSource;
             this.recovered = recovered;
@@ -609,44 +606,26 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             throws Exception {
         ProjectSourceStore nextSource = new ProjectSourceStore(identity);
         nextSource.initialize();
-        RecoveryAdoption nextAdoption = null;
-        RecoveryAdoption.Status importStatus = null;
-        if (LEGACY_PROJECT.equals(identity.id())) {
-            nextAdoption = createRecoveryAdoption(nextSource);
-            importStatus = nextAdoption.resume();
-        }
         int revision = nextSource.revision();
         String savedSource = nextSource.readSource();
         RunJournal journal = new RunJournal(getApplicationContext(), identity.id());
-        boolean settled = !working && importStatus != RecoveryAdoption.Status.PENDING_REIMPORT;
         int recovered =
-                settled ? InterruptedRuns.reopen(journal, chatStore, identity.id(), revision) : 0;
-        RunJournal.Snapshot pending = settled ? journal.pendingBuild(revision) : null;
+                working ? 0 : InterruptedRuns.reopen(journal, chatStore, identity.id(), revision);
+        RunJournal.Snapshot pending = working ? null : journal.pendingBuild(revision);
         if (!getPreferences(0).edit().putString(PROJECT_SELECTION, identity.id()).commit())
             throw new IOException("Could not save active project");
-        return new PreparedProject(
-                identity,
-                nextSource,
-                nextAdoption,
-                importStatus,
-                revision,
-                savedSource,
-                recovered,
-                pending);
+        return new PreparedProject(identity, nextSource, revision, savedSource, recovered, pending);
     }
 
     private void applyProject(PreparedProject prepared) throws Exception {
         ProjectIdentity identity = prepared.identity;
         ProjectSourceStore nextSource = prepared.source;
-        RecoveryAdoption nextAdoption = prepared.adoption;
-        RecoveryAdoption.Status importStatus = prepared.importStatus;
         int revision = prepared.revision;
         String savedSource = prepared.savedSource;
         int recovered = prepared.recovered;
         RunJournal.Snapshot pending = prepared.pending;
         activeProject = identity;
         sourceStore = nextSource;
-        recoveryAdoption = nextAdoption;
         contextGate = new ContextPreviewGate(nextSource, chatStore, identity.id(), skills.store);
         editorRevision = revision;
         source.setText(savedSource);
@@ -660,17 +639,14 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         selectedScreenshot = null;
         signedArtifact = null;
         if (!runs.isBusy()) runs.restore(pending);
-        startupBlocked = importStatus == RecoveryAdoption.Status.PENDING_REIMPORT;
-        recoveryImportPending = startupBlocked;
+        startupBlocked = false;
         startupRecoveryMessage =
-                startupBlocked
-                        ? "Recovery import is waiting for the same encrypted file and phrase."
-                        : pending != null
-                                ? "A committed revision is saved. Reconnecting to rebuild it locally."
-                                : recovered > 0
-                                        ? "An interrupted run was closed at its last saved"
-                                                + " version. Send a message to continue."
-                                        : null;
+                pending != null
+                        ? "A committed revision is saved. Reconnecting to rebuild it locally."
+                        : recovered > 0
+                                ? "An interrupted run was closed at its last saved"
+                                        + " version. Send a message to continue."
+                                : null;
         loadChats();
     }
 
@@ -713,7 +689,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                 && !startupBlocked
                 && pendingApkExport == null
                 && pendingSourceExport == null
-                && pendingRecoveryExport == null
                 && source.getText().toString().equals(savedSource());
     }
 
@@ -755,7 +730,7 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         "This removes the project's source, builds, chats and signing key from this"
                                 + " phone. "
                                 + "An installed copy of its app stays installed but can no longer"
-                                + " be updated. This cannot be undone.")
+                                + " be updated, unless you restore this project from a backup.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton(
                         "Delete project",
@@ -946,8 +921,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         runs.detach(screen);
         RunService.release(runs);
         installs.unregister();
-        if (pendingRecoveryExport != null) Arrays.fill(pendingRecoveryExport, (byte) 0);
-        pendingRecoveryExport = null;
         ui.setScreenshot(null);
         if (selectedScreenshot != null) selectedScreenshot.recycle();
         selectedScreenshot = null;
@@ -959,13 +932,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == RECOVERY_IMPORT_REQUEST) {
-            if (isLegacyProject()
-                    && resultCode == RESULT_OK
-                    && data != null
-                    && data.getData() != null) showRecoveryImportPhrase(data.getData());
-            return;
-        }
         if (requestCode == APK_EXPORT_REQUEST) {
             VerifiedArtifact selected = pendingApkExport;
             pendingApkExport = null;
@@ -978,25 +944,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
             pendingSourceExport = null;
             if (resultCode == RESULT_OK && data != null && data.getData() != null)
                 exportSourceToSelectedDocument(selected, data.getData());
-            return;
-        }
-        if (requestCode == RECOVERY_EXPORT_REQUEST) {
-            byte[] selected = pendingRecoveryExport;
-            int revision = pendingRecoveryRevision;
-            pendingRecoveryExport = null;
-            if (isLegacyProject()
-                    && resultCode == RESULT_OK
-                    && data != null
-                    && data.getData() != null) {
-                exportRecoveryToSelectedDocument(selected, revision, data.getData());
-            } else {
-                if (selected != null) Arrays.fill(selected, (byte) 0);
-                exportInProgress = false;
-                refreshControls();
-                setStatus(
-                        "Recovery file was not saved. The signing identity may already have "
-                                + "changed; retry export before relying on a backup.");
-            }
             return;
         }
         if (requestCode == CRASH_IMPORT_REQUEST) {
@@ -1264,606 +1211,6 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         }
     }
 
-    private void showRecoveryExportPreview() {
-        if (!isLegacyProject() || isBusy() || destroyed || startupBlocked) return;
-        final int revision;
-        try {
-            revision = sourceStore.revision();
-            if (revision != editorRevision
-                    || !source.getText().toString().equals(sourceStore.readSource())) {
-                setStatus("Save source with Build before creating a recovery file.");
-                return;
-            }
-        } catch (Exception failure) {
-            setStatus("Could not read the saved project for recovery export.");
-            return;
-        }
-        EditText phraseInput = recoveryPhraseInput("Recovery phrase (12 characters or more)");
-        EditText confirmationInput = recoveryPhraseInput("Repeat recovery phrase");
-        LinearLayout inputs = new LinearLayout(this);
-        inputs.setOrientation(LinearLayout.VERTICAL);
-        inputs.addView(phraseInput);
-        inputs.addView(confirmationInput);
-        String explanation =
-                "This encrypts all saved source files and the project's update signing "
-                        + "key. If an older generated app is installed, future builds move to a new key "
-                        + "with Android signing lineage. Keep both the file and phrase: neither can be "
-                        + "recovered if lost. Generated app data and the model API key are not included. "
-                        + "Android will ask where to save the file.";
-        new AlertDialog.Builder(this)
-                .setTitle("Create encrypted recovery file")
-                .setMessage(explanation)
-                .setView(inputs)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Encrypt",
-                        (dialog, which) -> {
-                            char[] phrase = readSecret(phraseInput);
-                            char[] confirmation = readSecret(confirmationInput);
-                            phraseInput.setText("");
-                            confirmationInput.setText("");
-                            try {
-                                if (phrase.length < 12
-                                        || phrase.length > 1024
-                                        || !Arrays.equals(phrase, confirmation)) {
-                                    Arrays.fill(phrase, '\0');
-                                    setStatus(
-                                            "Recovery phrases must match and have 12-1024 characters.");
-                                    return;
-                                }
-                                prepareRecoveryExport(revision, phrase);
-                            } finally {
-                                Arrays.fill(confirmation, '\0');
-                            }
-                        })
-                .show();
-    }
-
-    private EditText recoveryPhraseInput(String hint) {
-        EditText input = new EditText(this);
-        input.setHint(hint);
-        input.setSingleLine(true);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
-        input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        input.setSaveEnabled(false);
-        return input;
-    }
-
-    private static char[] readSecret(EditText input) {
-        Editable value = input.getText();
-        char[] characters = new char[value.length()];
-        value.getChars(0, value.length(), characters, 0);
-        return characters;
-    }
-
-    private RecoveryAdoption createRecoveryAdoption(ProjectSourceStore recoveringSource) {
-        Context app = getApplicationContext();
-        PortableSignerStore portable = new PortableSignerStore(app, "counter-alpha");
-        RecoveryAdoption.Project project =
-                new RecoveryAdoption.Project() {
-                    @Override
-                    public int revision() throws Exception {
-                        return recoveringSource.revision();
-                    }
-
-                    @Override
-                    public boolean isPristineDefaultSnapshot() throws Exception {
-                        return recoveringSource.isPristineDefaultSnapshot();
-                    }
-
-                    @Override
-                    public int stageExactSnapshot(int expected, java.util.Map<String, byte[]> files)
-                            throws Exception {
-                        return recoveringSource.stageRecoverySources(expected, files);
-                    }
-
-                    @Override
-                    public byte[] validatedStagedSnapshotDigest(int expected, int staged)
-                            throws Exception {
-                        return recoveringSource.validatedStagedRecoveryDigest(expected, staged);
-                    }
-
-                    @Override
-                    public int promoteStagedSnapshot(int expected, int staged) throws Exception {
-                        return recoveringSource.promoteRecoverySources(expected, staged);
-                    }
-                };
-        RecoveryAdoption.Signer signer =
-                new RecoveryAdoption.Signer() {
-                    @Override
-                    public RecoveryAdoption.StoredSigner load() throws Exception {
-                        PortableSignerStore.StoredIdentity stored = portable.load();
-                        return stored == null
-                                ? null
-                                : new RecoveryAdoption.StoredSigner(
-                                        stored.signer().certificate().getEncoded(),
-                                        stored.publicLineage());
-                    }
-
-                    @Override
-                    public void saveNew(PortableSigningIdentity identity, byte[] lineage)
-                            throws Exception {
-                        portable.saveNew(identity, lineage);
-                    }
-
-                    @Override
-                    public void saveForPendingRecovery(
-                            PortableSigningIdentity identity, byte[] lineage) throws Exception {
-                        portable.saveForPendingRecovery(identity, lineage);
-                    }
-                };
-        RecoveryAdoption.Preconditions preconditions =
-                () -> {
-                    if (runs.isBusy() || exportInProgress)
-                        throw new IllegalStateException("Finish the current work before restoring");
-                    KeyStore old = KeyStore.getInstance("AndroidKeyStore");
-                    old.load(null);
-                    if (old.containsAlias("generated-counter-alpha"))
-                        throw new SecurityException("An older project signer already exists");
-                    if (new RunJournal(app).hasAnyAttempt())
-                        throw new SecurityException("Generation history already exists");
-                };
-        RecoveryAdoption.InstalledApp installedApp =
-                (savedVersion, certificate, lineage) -> {
-                    PackageInfo installed;
-                    try {
-                        installed =
-                                getPackageManager()
-                                        .getPackageInfo(
-                                                ProjectSourceStore.PACKAGE_NAME,
-                                                PackageManager.GET_SIGNING_CERTIFICATES);
-                    } catch (PackageManager.NameNotFoundException absent) {
-                        return RecoveryInstalledApp.nextVersionCode(
-                                savedVersion, certificate, lineage, null, 0);
-                    }
-                    Signature[] current =
-                            installed.signingInfo == null
-                                    ? null
-                                    : installed.signingInfo.getApkContentsSigners();
-                    if (current == null || current.length != 1)
-                        throw new SecurityException("Installed app signer is unavailable");
-                    return RecoveryInstalledApp.nextVersionCode(
-                            savedVersion,
-                            certificate,
-                            lineage,
-                            current[0].toByteArray(),
-                            installed.getLongVersionCode());
-                };
-        RecoveryAdoption.VersionFloor floor =
-                new RecoveryAdoption.VersionFloor() {
-                    @Override
-                    public int nextVersion() {
-                        return getPreferences(0).getInt("next_version", 1);
-                    }
-
-                    @Override
-                    public void raiseToAtLeast(int next) {
-                        if (next < 2 || next >= Integer.MAX_VALUE)
-                            throw new IllegalArgumentException("Invalid recovered version");
-                        int current = nextVersion();
-                        if (current < 1 || current >= Integer.MAX_VALUE)
-                            throw new SecurityException("Invalid saved version floor");
-                        if (!getPreferences(0)
-                                .edit()
-                                .putInt("next_version", Math.max(current, next))
-                                .commit())
-                            throw new IllegalStateException(
-                                    "Could not save recovered version floor");
-                    }
-                };
-        return new RecoveryAdoption(
-                new File(app.getNoBackupFilesDir(), "recovery-adoption.marker"),
-                project,
-                signer,
-                installedApp,
-                preconditions,
-                floor);
-    }
-
-    private void showRecoveryImportIntro() {
-        if (!isLegacyProject() || isBusy() || destroyed || startupBlocked && !recoveryImportPending)
-            return;
-        new AlertDialog.Builder(this)
-                .setTitle("Restore encrypted recovery file")
-                .setMessage(
-                        "Restore the saved source and its update signing identity into a "
-                                + "clean controller project on this phone. An existing generated app "
-                                + "must have a compatible signing identity. Saved project edits, another "
-                                + "signer, or generation history block restore. It does not restore model "
-                                + "credentials, run history or generated "
-                                + "app data. You will review the file before adopting it.")
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Choose file",
-                        (dialog, which) -> {
-                            if (isBusy() || destroyed) return;
-                            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-                            intent.addCategory(Intent.CATEGORY_OPENABLE);
-                            intent.setType("application/octet-stream");
-                            try {
-                                startActivityForResult(intent, RECOVERY_IMPORT_REQUEST);
-                            } catch (Exception unavailable) {
-                                setStatus(
-                                        "Android's document picker is unavailable for recovery import.");
-                            }
-                        })
-                .show();
-    }
-
-    private void showRecoveryImportPhrase(android.net.Uri document) {
-        if (!isLegacyProject() || isBusy() || destroyed || startupBlocked && !recoveryImportPending)
-            return;
-        if (!"content".equals(document.getScheme())) {
-            setStatus("Select a recovery document through Android's file picker.");
-            return;
-        }
-        EditText input = recoveryPhraseInput("Recovery phrase");
-        new AlertDialog.Builder(this)
-                .setTitle("Unlock recovery file")
-                .setMessage(
-                        "The file and phrase are read on this phone. Nothing is changed "
-                                + "until you review the contents and tap Restore.")
-                .setView(input)
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton(
-                        "Open & review",
-                        (dialog, which) -> {
-                            char[] phrase = readSecret(input);
-                            input.setText("");
-                            if (phrase.length < 12 || phrase.length > 1024) {
-                                Arrays.fill(phrase, '\0');
-                                setStatus("Recovery phrase must have 12-1024 characters.");
-                                return;
-                            }
-                            openRecoveryForReview(document, phrase);
-                        })
-                .show();
-    }
-
-    private void openRecoveryForReview(android.net.Uri document, char[] phrase) {
-        if (!isLegacyProject() || isBusy() || destroyed) {
-            Arrays.fill(phrase, '\0');
-            return;
-        }
-        recoveryImportInProgress = true;
-        refreshControls();
-        setStatus("Opening encrypted recovery file on this phone...");
-        try {
-            executor.execute(
-                    () -> {
-                        try (InputStream input = getContentResolver().openInputStream(document)) {
-                            RecoveryBundle bundle = RecoveryFileReader.open(input, phrase);
-                            byte[] certificate = bundle.signer().certificate().getEncoded();
-                            String fingerprint =
-                                    shortHex(
-                                            MessageDigest.getInstance("SHA-256")
-                                                    .digest(certificate));
-                            runOnUiThread(() -> showRecoveryImportReview(bundle, fingerprint));
-                        } catch (Exception failure) {
-                            runOnUiThread(
-                                    () -> {
-                                        recoveryImportInProgress = false;
-                                        if (!destroyed) {
-                                            refreshControls();
-                                            setStatus(
-                                                    "Recovery file could not be opened. Check the file and phrase.");
-                                        }
-                                    });
-                        } finally {
-                            Arrays.fill(phrase, '\0');
-                        }
-                    });
-        } catch (RuntimeException unavailable) {
-            Arrays.fill(phrase, '\0');
-            recoveryImportInProgress = false;
-            refreshControls();
-            setStatus("Could not start recovery file verification.");
-        }
-    }
-
-    private void showRecoveryImportReview(RecoveryBundle bundle, String fingerprint) {
-        if (destroyed) return;
-        String details =
-                "Project: "
-                        + bundle.packageName()
-                        + "\nSaved source revision: "
-                        + bundle.revision()
-                        + "\nSaved app version: "
-                        + bundle.versionCode()
-                        + "\nSource files: "
-                        + bundle.sources().size()
-                        + "\nSigner SHA-256 prefix: "
-                        + fingerprint
-                        + "\n\nRestore will preserve the existing default revision, add these exact "
-                        + "source files as a new revision and save this signing identity on the phone. "
-                        + "No APK is installed. Cancel leaves the project unchanged.";
-        new AlertDialog.Builder(this)
-                .setTitle("Review recovery import")
-                .setMessage(details)
-                .setNegativeButton(
-                        "Cancel",
-                        (dialog, which) -> {
-                            recoveryImportInProgress = false;
-                            refreshControls();
-                            setStatus(
-                                    "Recovery import cancelled. No project change was requested.");
-                        })
-                .setPositiveButton("Restore", (dialog, which) -> adoptRecovery(bundle))
-                .setOnCancelListener(
-                        dialog -> {
-                            recoveryImportInProgress = false;
-                            refreshControls();
-                        })
-                .show();
-    }
-
-    private void adoptRecovery(RecoveryBundle bundle) {
-        if (!isLegacyProject() || destroyed) return;
-        setStatus("Restoring the saved project and signer on this phone...");
-        try {
-            RECOVERY_TASKS.execute(
-                    () -> {
-                        int before = editorRevision;
-                        try {
-                            if (recoveryAdoption.adopt(bundle) != RecoveryAdoption.Status.COMPLETE)
-                                throw new IllegalStateException(
-                                        "Recovery import needs the same file again");
-                            runOnUiThread(this::finishRecoveryImport);
-                        } catch (Exception failure) {
-                            settleRecoveryImportFailure(before);
-                        }
-                    });
-        } catch (RuntimeException unavailable) {
-            recoveryImportInProgress = false;
-            refreshControls();
-            setStatus("Could not start recovery import.");
-        }
-    }
-
-    private void finishRecoveryImport() {
-        try {
-            editorRevision = sourceStore.revision();
-            source.setText(sourceStore.readSource());
-            signedArtifact = null;
-            runs.forgetPendingRecovery();
-            startupBlocked = false;
-            recoveryImportPending = false;
-            startupRecoveryMessage = null;
-            recoveryImportInProgress = false;
-            refreshControls();
-            setStatus(
-                    "Recovery source and signing identity restored. Review the source, then "
-                            + "build locally. Installation still requires your approval.");
-        } catch (Exception failure) {
-            recoveryImportInProgress = false;
-            startupBlocked = true;
-            refreshControls();
-            setStatus("Recovery was saved, but the editor could not verify it. Reopen the app.");
-        }
-    }
-
-    private void settleRecoveryImportFailure(int before) {
-        try {
-            RecoveryAdoption.Status status = recoveryAdoption.resume();
-            int after = sourceStore.revision();
-            runOnUiThread(() -> showRecoveryImportSettlement(before, after, status));
-        } catch (Exception unresolved) {
-            runOnUiThread(
-                    () -> {
-                        startupBlocked = true;
-                        recoveryImportPending = false;
-                        startupRecoveryMessage =
-                                "Recovery import could not be verified. Builds are disabled "
-                                        + "to protect saved work.";
-                        setStatus(startupRecoveryMessage);
-                        recoveryImportInProgress = false;
-                        refreshControls();
-                    });
-        }
-    }
-
-    private void showRecoveryImportSettlement(
-            int before, int after, RecoveryAdoption.Status status) {
-        try {
-            if (status == RecoveryAdoption.Status.PENDING_REIMPORT) {
-                recoveryImportPending = true;
-                startupBlocked = true;
-                startupRecoveryMessage =
-                        "Recovery import is waiting for the same encrypted file "
-                                + "and phrase. Builds are disabled until it finishes.";
-                setStatus(startupRecoveryMessage);
-            } else if (after != before) {
-                finishRecoveryImport();
-                return;
-            } else {
-                setStatus(
-                        "Recovery was not adopted. Use an unchanged clean project and check "
-                                + "that any installed generated app has a compatible signing identity.");
-            }
-        } finally {
-            recoveryImportInProgress = false;
-            refreshControls();
-        }
-    }
-
-    private static String shortHex(byte[] bytes) {
-        char[] digits = "0123456789abcdef".toCharArray();
-        char[] result = new char[16];
-        for (int i = 0; i < 8; i++) {
-            result[2 * i] = digits[(bytes[i] & 255) >>> 4];
-            result[2 * i + 1] = digits[bytes[i] & 15];
-        }
-        return new String(result);
-    }
-
-    private void prepareRecoveryExport(int revision, char[] phrase) {
-        if (!isLegacyProject()
-                || isBusy()
-                || destroyed
-                || startupBlocked
-                || revision != editorRevision) {
-            Arrays.fill(phrase, '\0');
-            return;
-        }
-        final int lastVersion;
-        try {
-            lastVersion = Math.max(1, runs.nextVersionCode(activeProject) - 1);
-        } catch (Exception failure) {
-            Arrays.fill(phrase, '\0');
-            setStatus("Could not verify the generated app version for recovery export.");
-            return;
-        }
-        exportInProgress = true;
-        refreshControls();
-        setStatus("Encrypting the saved project and signing identity on this phone...");
-        try {
-            executor.execute(
-                    () -> {
-                        byte[] sealed = null;
-                        try {
-                            PortableSignerStore portable =
-                                    new PortableSignerStore(
-                                            getApplicationContext(), "counter-alpha");
-                            sealed =
-                                    RecoveryExport.prepare(
-                                            getApplicationContext(),
-                                            sourceStore,
-                                            new ProjectSigner(),
-                                            portable,
-                                            revision,
-                                            lastVersion,
-                                            phrase);
-                            byte[] ready = sealed;
-                            sealed = null;
-                            runOnUiThread(() -> chooseRecoveryDestination(ready, revision));
-                        } catch (Exception failure) {
-                            runOnUiThread(
-                                    () -> {
-                                        if (!destroyed)
-                                            setStatus(
-                                                    "Could not create a recovery file. "
-                                                            + "The signer may already have changed; check saved source and retry.");
-                                        exportInProgress = false;
-                                        if (!destroyed) refreshControls();
-                                    });
-                        } finally {
-                            Arrays.fill(phrase, '\0');
-                            if (sealed != null) Arrays.fill(sealed, (byte) 0);
-                        }
-                    });
-        } catch (RuntimeException unavailable) {
-            Arrays.fill(phrase, '\0');
-            exportInProgress = false;
-            refreshControls();
-            setStatus("Could not start recovery export.");
-        }
-    }
-
-    private void chooseRecoveryDestination(byte[] sealed, int revision) {
-        if (destroyed || !isLegacyProject() || sourceStore == null) {
-            Arrays.fill(sealed, (byte) 0);
-            return;
-        }
-        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("application/octet-stream");
-        intent.putExtra(Intent.EXTRA_TITLE, "smallwright-recovery-revision-" + revision + ".plbr");
-        pendingRecoveryExport = sealed;
-        pendingRecoveryRevision = revision;
-        try {
-            startActivityForResult(intent, RECOVERY_EXPORT_REQUEST);
-        } catch (Exception unavailable) {
-            Arrays.fill(sealed, (byte) 0);
-            pendingRecoveryExport = null;
-            exportInProgress = false;
-            refreshControls();
-            setStatus(
-                    "Android's document picker is unavailable. The signer may already "
-                            + "have changed; retry recovery export later.");
-        }
-    }
-
-    private void exportRecoveryToSelectedDocument(
-            byte[] sealed, int revision, android.net.Uri destination) {
-        if (sealed == null
-                || destroyed
-                || !isLegacyProject()
-                || destination == null
-                || !"content".equals(destination.getScheme())) {
-            if (sealed != null) Arrays.fill(sealed, (byte) 0);
-            exportInProgress = false;
-            refreshControls();
-            setStatus("Android did not return a document destination for recovery export.");
-            return;
-        }
-        try {
-            executor.execute(
-                    () -> {
-                        try {
-                            if (sourceStore.revision() != revision || destroyed) {
-                                throw new IOException("Saved source revision changed");
-                            }
-                            try (OutputStream output =
-                                    getContentResolver().openOutputStream(destination, "wt")) {
-                                if (output == null)
-                                    throw new IOException("Selected destination is unavailable");
-                                output.write(sealed);
-                            }
-                            verifyRecoveryDocument(destination, sealed);
-                            runOnUiThread(
-                                    () -> {
-                                        if (!destroyed)
-                                            setStatus(
-                                                    "Encrypted recovery file saved "
-                                                            + "and verified. Keep its phrase separately.");
-                                    });
-                        } catch (Exception failure) {
-                            runOnUiThread(
-                                    () -> {
-                                        if (!destroyed)
-                                            setStatus(
-                                                    "Could not verify the recovery file. "
-                                                            + "The selected document may be incomplete; remove it and retry.");
-                                    });
-                        } finally {
-                            Arrays.fill(sealed, (byte) 0);
-                            runOnUiThread(
-                                    () -> {
-                                        exportInProgress = false;
-                                        if (!destroyed) refreshControls();
-                                    });
-                        }
-                    });
-        } catch (RuntimeException unavailable) {
-            Arrays.fill(sealed, (byte) 0);
-            exportInProgress = false;
-            refreshControls();
-            setStatus("Could not start recovery file write.");
-        }
-    }
-
-    private void verifyRecoveryDocument(android.net.Uri destination, byte[] expected)
-            throws IOException {
-        try (InputStream input = getContentResolver().openInputStream(destination)) {
-            if (input == null) throw new IOException("Recovery destination cannot be read back");
-            byte[] buffer = new byte[4096];
-            int offset = 0;
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (count > expected.length - offset)
-                    throw new IOException("Recovery file length changed");
-                for (int i = 0; i < count; i++) {
-                    if (buffer[i] != expected[offset + i]) {
-                        throw new IOException("Recovery file contents changed");
-                    }
-                }
-                offset += count;
-            }
-            if (offset != expected.length) throw new IOException("Recovery file is incomplete");
-        }
-    }
-
     private void exportSourceToSelectedDocument(
             SourceExport selected, android.net.Uri destination) {
         if (selected == null
@@ -2087,9 +1434,19 @@ public class MainActivity extends androidx.activity.ComponentActivity {
         return projectBindingInProgress
                 || runs.isBusy()
                 || exportInProgress
-                || recoveryImportInProgress
+                || backupInProgress
                 || testAcceptanceInProgress
                 || undoInProgress;
+    }
+
+    /** Backups hold saved source, so unsaved edits are saved with Build first. */
+    private boolean canBackUp() {
+        return !isBusy()
+                && !destroyed
+                && !startupBlocked
+                && runs.pendingRecovery() == null
+                && !runs.recoveryQueued()
+                && !unsavedEdits();
     }
 
     private void refreshControls() {
@@ -2099,14 +1456,13 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         && runs.pendingRecovery() == null
                         && !runs.recoveryQueued()
                         && pendingApkExport == null
-                        && pendingSourceExport == null
-                        && pendingRecoveryExport == null;
+                        && pendingSourceExport == null;
         boolean canBrowseChats =
                 !projectBindingInProgress
                         && !destroyed
                         && !startupBlocked
                         && !exportInProgress
-                        && !recoveryImportInProgress;
+                        && !backupInProgress;
         projectPicker.setEnabled(canSwitch);
         newProject.setEnabled(canSwitch && source.getText().toString().equals(savedSource()));
         newChat.setEnabled(idle);
@@ -2152,12 +1508,8 @@ public class MainActivity extends androidx.activity.ComponentActivity {
                         && !LEGACY_PROJECT.equals(activeProject.id())
                         && projectList.size() > 1
                         && source.getText().toString().equals(savedSource()));
-        exportRecovery.setEnabled(idle && isLegacyProject());
-        importRecovery.setEnabled(
-                !isBusy()
-                        && !destroyed
-                        && (!startupBlocked || recoveryImportPending)
-                        && isLegacyProject());
+        ui.getBackUp().setEnabled(canBackUp());
+        ui.getRestoreBackup().setEnabled(canBackUp());
         importCrashReport.setEnabled(idle);
         clearCrashReport.setEnabled(idle && selectedCrashReport != null);
         ui.getAttachImages()

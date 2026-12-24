@@ -69,7 +69,7 @@ final class AppLinkAndroid implements AppLink.Phone {
 
     /**
      * The project whose installed app Android named as the caller, when that app is signed by the
-     * project's current certificate alone; null otherwise.
+     * project's own certificate alone; null otherwise.
      */
     static ProjectIdentity sender(Context context, String callingPackage) throws Exception {
         if (callingPackage == null) return null;
@@ -83,11 +83,14 @@ final class AppLinkAndroid implements AppLink.Phone {
 
     private static boolean signedByProject(Context context, ProjectIdentity project)
             throws Exception {
+        byte[][] installed = installedSigners(context, project.packageName());
+        // A backup can move the project to a new key while its installed app has the earlier one.
+        boolean own =
+                installed != null
+                        && installed.length == 1
+                        && new ProjectSigner(project).signed(context, installed[0]);
         return AppLinkRules.acceptsSender(
-                project.packageName(),
-                project.packageName(),
-                installedSigners(context, project.packageName()),
-                new ProjectSigner(project).currentCertificate(context));
+                project.packageName(), project.packageName(), installed, own ? installed[0] : null);
     }
 
     @Override

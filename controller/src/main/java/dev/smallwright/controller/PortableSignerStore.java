@@ -82,8 +82,8 @@ final class PortableSignerStore {
         }
     }
 
-    /** Completes a marker-bound recovery after a crash left only its wrapping key. */
-    void saveForPendingRecovery(PortableSigningIdentity identity, byte[] publicLineage)
+    /** Completes a save that was interrupted after it had made only the wrapping key. */
+    void saveOverOrphanedKey(PortableSigningIdentity identity, byte[] publicLineage)
             throws Exception {
         if (identity == null) throw new IllegalArgumentException("Missing portable signer");
         byte[] lineage = checkedLineage(publicLineage);

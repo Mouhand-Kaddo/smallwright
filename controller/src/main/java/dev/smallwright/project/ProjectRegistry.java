@@ -99,6 +99,46 @@ public final class ProjectRegistry {
         }
     }
 
+    /** Whether this is the first project, which every installation has. */
+    public static boolean isOriginal(String id) {
+        return LEGACY_ID.equals(id);
+    }
+
+    /**
+     * Makes the directory of a project that comes back from a backup under its old id. It is not in
+     * the catalog until {@link #publish}; until then it counts as an interrupted creation.
+     */
+    public ProjectIdentity reserve(String id, String title) throws IOException {
+        requireDeletable(id);
+        String checked = new String(checkedTitle(title), StandardCharsets.UTF_8);
+        synchronized (LOCK) {
+            ensureRoot();
+            if (listRegistered().size() >= MAX_PROJECTS)
+                throw new IOException("Project limit reached");
+            Path directory = root.resolve(id);
+            if (Files.exists(directory, LinkOption.NOFOLLOW_LINKS))
+                throw new IllegalStateException("Project directory already exists");
+            Files.createDirectory(directory);
+            syncDirectory(root);
+            return new ProjectIdentity(id, checked, directory.toFile());
+        }
+    }
+
+    /** Adds a reserved project to the catalog. */
+    public void publish(ProjectIdentity reserved) throws IOException {
+        requireDeletable(reserved.id());
+        synchronized (LOCK) {
+            ensureRoot();
+            Path directory = root.resolve(reserved.id());
+            requireDirectory(directory);
+            if (Files.exists(directory.resolve(METADATA), LinkOption.NOFOLLOW_LINKS))
+                throw new IllegalStateException("Project is already published");
+            if (listRegistered().size() >= MAX_PROJECTS)
+                throw new IOException("Project limit reached");
+            writeMetadata(directory, reserved.id(), reserved.title());
+        }
+    }
+
     /**
      * Removes the project from the catalog. Its directory stays as the marker for unfinished
      * deletion until {@link #purge} removes it.

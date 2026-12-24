@@ -95,6 +95,12 @@ final class ProjectSourceStore {
                         generatedManifest().getBytes(StandardCharsets.UTF_8)));
     }
 
+    /** Starts a restored project from its backed-up files instead of the starter app. */
+    void initialize(Map<String, byte[]> files) throws IOException {
+        if (store.isInitialized()) throw new IOException("Project already has source");
+        store.initialize(files);
+    }
+
     String mainPath() {
         return mainPath;
     }
